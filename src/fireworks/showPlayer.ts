@@ -1,3 +1,4 @@
+import { formatLocalized, t } from "../localization";
 import { AddNewsMessage } from "./helpers";
 import * as persistent from "./persistent";
 import { AddFireworksPlayer, ClearFireworksEffects, Play, Stop } from "./fireworksEffectsPlayer";
@@ -238,11 +239,11 @@ function getShowDurationTicks(show: Show): number
 
 function formatTickCountdown(ticksUntil: number): string
 {
-    if (ticksUntil <= 0) return "Imminent";
+    if (ticksUntil <= 0) return t("Imminent");
     const secondsLeft = Math.ceil(ticksUntil / 40);
-    if (secondsLeft < 120)       return `${secondsLeft}s`;
-    if (secondsLeft < 7200)      return `${Math.ceil(secondsLeft / 60)} min`;
-    return `${Math.ceil(secondsLeft / 3600)} hr`;
+    if (secondsLeft < 120)       return formatLocalized("{count}s", `${secondsLeft}s`, { count: secondsLeft });
+    if (secondsLeft < 7200)      return formatLocalized("{count} min", `${Math.ceil(secondsLeft / 60)} min`, { count: Math.ceil(secondsLeft / 60) });
+    return formatLocalized("{count} hr", `${Math.ceil(secondsLeft / 3600)} hr`, { count: Math.ceil(secondsLeft / 3600) });
 }
 
 /** Status (playing / time until next run) for every currently scheduled show. */
@@ -264,7 +265,7 @@ export function getScheduledShowsStatus(): ScheduledShowStatus[]
             const elapsedSinceFire = now - state.lastFireTicksElapsed;
             if (elapsedSinceFire >= 0 && elapsedSinceFire < durationTicks)
             {
-                results.push({ name: state.showName, status: "Playing", isPlaying: true });
+                results.push({ name: state.showName, status: t("Playing"), isPlaying: true });
                 continue;
             }
         }
@@ -288,13 +289,13 @@ export function getScheduledShowsStatus(): ScheduledShowStatus[]
             const elapsedSinceFire = now % 528; // ticks into the current in-game day
             if (elapsedSinceFire < durationTicks)
             {
-                results.push({ name: state.showName, status: "Playing", isPlaying: true });
+                results.push({ name: state.showName, status: t("Playing"), isPlaying: true });
                 continue;
             }
         }
 
         const daysLeft = daysUntilNextDateTrigger(show.trigger, firedToday);
-        const status   = daysLeft === 0 ? "Today" : `${daysLeft} day${daysLeft !== 1 ? "s" : ""}`;
+        const status   = daysLeft === 0 ? t("Today") : formatLocalized(daysLeft === 1 ? "{count} day" : "{count} days", `${daysLeft} day${daysLeft !== 1 ? "s" : ""}`, { count: daysLeft });
         results.push({ name: state.showName, status, isPlaying: false });
     }
 
