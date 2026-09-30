@@ -4,12 +4,15 @@ import { CometEffect } from "../../fireworks/structures/effects/burstEffects/com
 import { CometFanEffect } from "../../fireworks/structures/effects/burstEffects/cometFanEffect";
 import { CrackleEffect } from "../../fireworks/structures/effects/EmitterEffects/crackleEffect";
 import { FountainEffect } from "../../fireworks/structures/effects/EmitterEffects/fountainEffect";
+import { RomanCandleEffect } from "../../fireworks/structures/effects/EmitterEffects/romanCandleEffect";
 import { MicroBurstEffect } from "../../fireworks/structures/effects/burstEffects/microBurstEffect";
 import { PictEffect } from "../../fireworks/structures/effects/burstEffects/pictEffect";
 import { RingEffect } from "../../fireworks/structures/effects/burstEffects/ringEffect";
 import { FlyingFishEffect } from "../../fireworks/structures/effects/burstEffects/flyingFishEffect";
 import { TourbillionRisingWispEffect } from "../../fireworks/structures/effects/EmitterEffects/tourbillionRisingWispEffect";
 import { SphereEffect } from "../../fireworks/structures/effects/burstEffects/sphereEffect";
+import { DiaboloEffect } from "../../fireworks/structures/effects/burstEffects/diaboloEffect";
+import { PrecisionBurstEffect } from "../../fireworks/structures/effects/burstEffects/precisionBurstEffect";
 import { SprayEffectFromGround } from "../../fireworks/structures/effects/burstEffects/sprayEffect";
 import { SprayFanEffect } from "../../fireworks/structures/effects/burstEffects/sprayFanEffect";
 import { StarEffect } from "../../fireworks/structures/effects/burstEffects/starEffect";
@@ -21,10 +24,13 @@ import { openFlyingFishEffectWindow } from "./flyingFishEffectWindow";
 import { openTourbillionRisingWispEffectWindow } from "./tourbillionRisingWispEffectWindow";
 import { openCrackleEffectWindow } from "./crackleEffectWindow";
 import { openFountainEffectWindow } from "./fountainEffectWindow";
+import { openRomanCandleEffectWindow } from "./romanCandleEffectWindow";
 import { openMicroBurstEffectWindow } from "./microBurstEffectWindow";
 import { openPictEffectWindow } from "./pictEffectWindow";
 import { openRingEffectWindow } from "./ringEffectWindow";
 import { openSphereEffectWindow } from "./sphereEffectWindow";
+import { openDiaboloEffectWindow } from "./diaboloEffectWindow";
+import { openPrecisionBurstEffectWindow } from "./precisionBurstEffectWindow";
 import { openSprayEffectWindow } from "./sprayEffectWindow";
 import { openSprayFanEffectWindow } from "./sprayFanEffectWindow";
 import { openStarEffectWindow } from "./starEffectWindow";
@@ -74,6 +80,9 @@ export function openEffectEditorWindowForType(effectType: EffectType, onSave: (e
 		case EffectType.Fountain:
 			openFountainEffectWindow(undefined, onSave, onClose);
 			return;
+		case EffectType.RomanCandle:
+			openRomanCandleEffectWindow(undefined, onSave, onClose);
+			return;
 		case EffectType.MicroBurst:
 			openMicroBurstEffectWindow(undefined, onSave, onClose);
 			return;
@@ -85,6 +94,12 @@ export function openEffectEditorWindowForType(effectType: EffectType, onSave: (e
 			return;
 		case EffectType.Sphere:
 			openSphereEffectWindow(undefined, onSave, false, onClose);
+			return;
+		case EffectType.Diabolo:
+			openDiaboloEffectWindow(undefined, onSave, false, onClose);
+			return;
+		case EffectType.PrecisionBurst:
+			openPrecisionBurstEffectWindow(undefined, onSave, false, onClose);
 			return;
 		case EffectType.Spray:
 			openSprayEffectWindow(undefined, onSave, onClose);
@@ -136,6 +151,9 @@ export function openEffectEditorWindowForEffect(effect: Effect, onSave: (effect:
 		case EffectType.Fountain:
 			openFountainEffectWindow(effect as FountainEffect, onSave, onClose);
 			return;
+		case EffectType.RomanCandle:
+			openRomanCandleEffectWindow(effect as RomanCandleEffect, onSave, onClose);
+			return;
 		case EffectType.MicroBurst:
 			openMicroBurstEffectWindow(effect as MicroBurstEffect, onSave, onClose);
 			return;
@@ -147,6 +165,12 @@ export function openEffectEditorWindowForEffect(effect: Effect, onSave: (effect:
 			return;
 		case EffectType.Sphere:
 			openSphereEffectWindow(effect as SphereEffect, onSave, true, onClose);
+			return;
+		case EffectType.Diabolo:
+			openDiaboloEffectWindow(effect as DiaboloEffect, onSave, true, onClose);
+			return;
+		case EffectType.PrecisionBurst:
+			openPrecisionBurstEffectWindow(effect as PrecisionBurstEffect, onSave, true, onClose);
 			return;
 		case EffectType.Spray:
 			openSprayEffectWindow(effect as SprayEffectFromGround, onSave, onClose);

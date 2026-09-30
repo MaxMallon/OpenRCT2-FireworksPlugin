@@ -10,6 +10,7 @@ export interface NumberInputSpinnerOptions {
 	minimum?: Bindable<number>;
 	maximum?: Bindable<number>;
 	step?: number;
+	inputPrecision?: number;
 	width?: number;
 	key?: string;
 	disabled?: Bindable<boolean>;
@@ -25,7 +26,8 @@ export function openNumberInputWindow(
 	minimum?: Bindable<number>,
 	maximum?: Bindable<number>,
 	step: number = 1,
-	onChange?: (value: number) => void
+	onChange?: (value: number) => void,
+	inputPrecision?: number
 ): void {
 	if (typeof ui === "undefined") {
 		return;
@@ -36,7 +38,8 @@ export function openNumberInputWindow(
 	const titleText = labelText.trim() ? labelText : "Value";
 	const stepText = `${step}`;
 	const decimalPointIndex = stepText.indexOf(".");
-	const precision = decimalPointIndex >= 0 ? stepText.length - decimalPointIndex - 1 : 0;
+	const stepPrecision = decimalPointIndex >= 0 ? stepText.length - decimalPointIndex - 1 : 0;
+	const precision = Math.max(stepPrecision, inputPrecision ?? stepPrecision);
 	const precisionScale = Math.pow(10, precision);
 
 	const normalizeValue = (val: number): number => {
@@ -83,6 +86,7 @@ export function numberInputSpinner(options: NumberInputSpinnerOptions) {
 		minimum,
 		maximum,
 		step = 1,
+	inputPrecision,
 		width = 90,
 		onChange,
 		disabled,
@@ -96,7 +100,8 @@ export function numberInputSpinner(options: NumberInputSpinnerOptions) {
 
 	const stepText = `${step}`;
 	const decimalPointIndex = stepText.indexOf(".");
-	const precision = decimalPointIndex >= 0 ? stepText.length - decimalPointIndex - 1 : 0;
+	const stepPrecision = decimalPointIndex >= 0 ? stepText.length - decimalPointIndex - 1 : 0;
+	const precision = Math.max(stepPrecision, inputPrecision ?? stepPrecision);
 
 	const format = (val: number): string => {
 		return precision > 0 ? val.toFixed(precision) : `${val}`;
@@ -124,7 +129,8 @@ export function numberInputSpinner(options: NumberInputSpinnerOptions) {
 				minimum,
 				maximum,
 				step,
-				onChange
+				onChange,
+				inputPrecision
 			);
 		};
 		return control;

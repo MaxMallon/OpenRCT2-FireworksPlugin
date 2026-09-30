@@ -1,26 +1,70 @@
-import { LoadColours, ShellColours } from "../../ColourStructures";
-import { counterGravity1sec, DegreeToRad } from "../../../helpers";
+import { ColourOverridable, LoadColours, ShellColours } from "../../ColourStructures";
+import { counterGravity1sec, DegreeToRad, SlerpTiltAzimuth } from "../../../helpers";
 import { SpawnLight } from "../../../particleSpawner";
 import { Colour } from "openrct2-flexui";
 import { MicroBurstEffect } from "../burstEffects/microBurstEffect";
-import { EmitterEffect, EffectType } from "../../Effect";
+import { ColourOverrideResolver, EmitterEffect, Effect, EffectType } from "../../Effect";
 import { Shell, ShotHeadType } from "../../Firework";
 import { ShellLoad } from "../../ShellLoad";
 import { Load } from "../../Load";
 import { GetColouredEffectSprite, sprite } from "../../../../img/images";
 export class FountainEffectPhase{
-	constructor (public density: number, public maxHeight: number, public colour1: Colour, public colour2: Colour, public colour3: Colour, public crackleColour: Colour, public crackle: boolean, public angularSize: number, public duration: number){}
+	public colour1: ColourOverridable;
+	public colour2: ColourOverridable;
+	public colour3: ColourOverridable;
+	public crackleColour: ColourOverridable;
+
+	constructor (
+		public density: number,
+		public maxHeight: number,
+		colour1: Colour | ColourOverridable,
+		colour2: Colour | ColourOverridable,
+		colour3: Colour | ColourOverridable,
+		crackleColour: Colour | ColourOverridable,
+		public crackle: boolean,
+		public angularSize: number,
+		public tilt: number,
+		public azimuth: number,
+		public duration: number
+	) {
+		this.colour1 = ColourOverridable.fromParkData(colour1);
+		this.colour2 = ColourOverridable.fromParkData(colour2);
+		this.colour3 = ColourOverridable.fromParkData(colour3);
+		this.crackleColour = ColourOverridable.fromParkData(crackleColour);
+	}
 }
 
 export class FountainEffect extends EmitterEffect {
 	override readonly className: string = "FountainEffect";
 
-	constructor(public phases: FountainEffectPhase[], public tilt: number, public azimuth: number, timeLeft: number, position: string | CoordsXYZ, public currentPhaseIndex: number = -1) {
+	constructor(public phases: FountainEffectPhase[], timeLeft: number, position: string | CoordsXYZ, public currentPhaseIndex: number = -1) {
 		super(EffectType.Fountain, phases[0].duration, timeLeft,  0 as unknown as LoadColours, position);
 	}
 
+	override applyColourOverride(resolve: ColourOverrideResolver): void {
+		for (const phase of this.phases) {
+			phase.colour1 = resolve(phase.colour1);
+			phase.colour2 = resolve(phase.colour2);
+			phase.colour3 = resolve(phase.colour3);
+			phase.crackleColour = resolve(phase.crackleColour);
+		}
+	}
+
+	override cloneNestedState(clone: Effect): void {
+		(clone as FountainEffect).phases = this.phases.map(phase => new FountainEffectPhase(
+			phase.density, phase.maxHeight, ColourOverridable.fromParkData(phase.colour1),
+			ColourOverridable.fromParkData(phase.colour2), ColourOverridable.fromParkData(phase.colour3),
+			ColourOverridable.fromParkData(phase.crackleColour), phase.crackle, phase.angularSize,
+			phase.tilt, phase.azimuth, phase.duration
+		));
+	}
+
 	static fromParkData(effect: any): FountainEffect {
-		const fe = new FountainEffect(effect.phases.map((phase: any) => new FountainEffectPhase(phase.density, phase.maxHeight, phase.colour1, phase.colour2, phase.colour3, phase.crackleColour, phase.crackle, phase.angularSize, phase.duration)), effect.tilt, effect.azimuth, effect.timeLeft, effect.position, effect.currentPhaseIndex ?? -1);
+		// v1.0 saves stored a single tilt/azimuth for the whole effect instead of per-phase - apply it to every phase.
+		const legacyTilt = effect.tilt ?? 0;
+		const legacyAzimuth = effect.azimuth ?? 0;
+		const phases = effect.phases.map((phase: any) => new FountainEffectPhase(phase.density, phase.maxHeight, phase.colour1, phase.colour2, phase.colour3, phase.crackleColour, phase.crackle, phase.angularSize, phase.tilt ?? legacyTilt, phase.azimuth ?? legacyAzimuth, phase.duration));
+		const fe = new FountainEffect(phases, effect.timeLeft, effect.position, effect.currentPhaseIndex ?? -1);
 		if (fe.currentPhaseIndex >= 0 && fe.currentPhaseIndex < fe.phases.length) {
 			fe.duration = fe.phases[fe.currentPhaseIndex].duration;
 		}
@@ -50,7 +94,8 @@ export class FountainEffect extends EmitterEffect {
 		}
 		const crackle = t >= 0.5 ? phase2.crackle : phase1.crackle;
 		const angularSize = phase1.angularSize + (phase2.angularSize - phase1.angularSize) * t;
-		return new FountainEffectPhase(density, maxHeight, colour1, colour2, colour3, crackleColour, crackle, angularSize, 0);
+		const { tilt, azimuth } = SlerpTiltAzimuth(phase1.azimuth, phase1.tilt, phase2.azimuth, phase2.tilt, t);
+		return new FountainEffectPhase(density, maxHeight, colour1, colour2, colour3, crackleColour, crackle, angularSize, tilt, azimuth, 0);
 	}
 
 	override Make(_posOri: CoordsXYZ, _velocity: CoordsXYZ): EmitterEffect | undefined {
@@ -61,7 +106,7 @@ export class FountainEffect extends EmitterEffect {
 			//Add a final phase to wind down effect.
 			const lastPhase = this.phases[this.phases.length - 1];
 			this.phases = [...this.phases, new FountainEffectPhase(0, 0, lastPhase.colour1,
-				lastPhase.colour2, lastPhase.colour3, lastPhase.crackleColour, false, 0, 1)];
+				lastPhase.colour2, lastPhase.colour3, lastPhase.crackleColour, false, 0, lastPhase.tilt, lastPhase.azimuth, 1)];
 			this.LoadColoursFromSequence();
 		}
 		let ratio = 1 - this.timeLeft / this.duration;
@@ -70,16 +115,16 @@ export class FountainEffect extends EmitterEffect {
 			const currentPhase = this.phases[this.currentPhaseIndex];
 			const interpolatedPhase = this.InterpolateFountainEffectPhase(currentPhase, nextPhase, ratio);
 		
-			let colour = interpolatedPhase.colour1;
-			if (interpolatedPhase.colour2 != Colour.Invisible && Math.random() < 0.5)
-				colour = interpolatedPhase.colour2;
-			else if (interpolatedPhase.colour3 != Colour.Invisible && Math.random() < 0.33)
-				colour = interpolatedPhase.colour3;
+			let colour = interpolatedPhase.colour1.colour;
+				if (interpolatedPhase.colour2.colour != Colour.Invisible && Math.random() < 0.5)
+					colour = interpolatedPhase.colour2.colour;
+				else if (interpolatedPhase.colour3.colour != Colour.Invisible && Math.random() < 0.33)
+					colour = interpolatedPhase.colour3.colour;
 
 			// Pre-compute rotation terms once per tick, outside the per-particle loop
 			const spreadRad = DegreeToRad(interpolatedPhase.angularSize / 2);
-			const tiltRad = DegreeToRad(this.tilt + 3);
-			const azimuthRad = DegreeToRad(this.azimuth);
+			const tiltRad = DegreeToRad(interpolatedPhase.tilt + 3);
+			const azimuthRad = DegreeToRad(interpolatedPhase.azimuth);
 			const sinTilt = Math.sin(tiltRad);
 			const cosTilt = Math.cos(tiltRad);
 			const sinAz = Math.sin(azimuthRad);
@@ -129,7 +174,7 @@ export class FountainEffect extends EmitterEffect {
 		return undefined;
 	}
 	override GetSpriteString(): string {
-		return sprite(GetColouredEffectSprite("effectFountain", this.phases[0].colour1));
+		return sprite(GetColouredEffectSprite("effectFountain", this.phases[0].colour1.colour));
 	}
 }
 

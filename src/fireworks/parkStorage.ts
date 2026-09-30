@@ -7,11 +7,14 @@ import { PalmEffect, SprayBurstEffect } from "./structures/effects/burstEffects/
 import { PictEffect } from "./structures/effects/burstEffects/pictEffect";
 import { RingEffect } from "./structures/effects/burstEffects/ringEffect";
 import { SphereEffect } from "./structures/effects/burstEffects/sphereEffect";
+import { DiaboloEffect } from "./structures/effects/burstEffects/diaboloEffect";
+import { PrecisionBurstEffect } from "./structures/effects/burstEffects/precisionBurstEffect";
 import { SprayEffectFromAir, SprayEffectFromGround } from "./structures/effects/burstEffects/sprayEffect";
 import { SprayFanEffect } from "./structures/effects/burstEffects/sprayFanEffect";
 import { StarEffect } from "./structures/effects/burstEffects/starEffect";
 import { CrackleEffect } from "./structures/effects/EmitterEffects/crackleEffect";
 import { FountainEffect } from "./structures/effects/EmitterEffects/fountainEffect";
+import { RomanCandleEffect } from "./structures/effects/EmitterEffects/romanCandleEffect";
 import { UnknownEffect } from "./structures/effects/unknownEffect";
 import { CometEffect } from "./structures/effects/burstEffects/cometEffect";
 import { FlyingFishEffect } from "./structures/effects/burstEffects/flyingFishEffect";
@@ -28,6 +31,7 @@ import { pluginVersion } from "../pluginInfo";
 
 interface SerializedPlayerState {
 	fireworksToBeShot: any[];
+	inheritedPalette?: (Colour | null)[];
 }
 
 interface SerializedExplosion {
@@ -166,6 +170,8 @@ export function decodeEffect(effect: any): Effect {
 			return CrackleEffect.fromParkData(effect);
 		case "FountainEffect":
 			return FountainEffect.fromParkData(effect);
+		case "RomanCandleEffect":
+			return RomanCandleEffect.fromParkData(effect);
 		case "MicroBurstEffect":
 			return MicroBurstEffect.fromParkData(effect);
 		case "PictEffect":
@@ -174,6 +180,10 @@ export function decodeEffect(effect: any): Effect {
 			return RingEffect.fromParkData(effect);
 		case "SphereEffect":
 			return SphereEffect.fromParkData(effect);
+		case "DiaboloEffect":
+			return DiaboloEffect.fromParkData(effect);
+		case "PrecisionBurstEffect":
+			return PrecisionBurstEffect.fromParkData(effect);
 		case "SprayEffectFromAir":
 			return SprayEffectFromAir.fromParkData(effect);
 		case "SprayEffectFromGround":

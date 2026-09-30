@@ -1,3 +1,5 @@
+import { Colour } from "openrct2-flexui";
+import { GetColouredEffectSprite, sprite } from "../../../img/images";
 import { LoadColours } from "../ColourStructures";
 import { Effect, EffectType } from "../Effect";
 
@@ -32,5 +34,9 @@ export class UnknownEffect extends Effect
 	{
 		console.log("Warning: Unknown effect type: " + this.typeName);
 		return undefined;
+	}
+
+	override GetSpriteString(): string {
+		return sprite(GetColouredEffectSprite("effectUnknown", Colour.OrangeLight));
 	}
 }

@@ -1,4 +1,4 @@
-import { store } from "openrct2-flexui";
+import { checkbox, store } from "openrct2-flexui";
 import { SphereEffect } from "../../fireworks/structures/effects/burstEffects/sphereEffect";
 import { applyLoadColoursEditor, createEffectSizePresetRow, createLoadColoursEditor, createNamedColourPickerRows, createNumberRow, createPatternDropdownRow, createSequenceDropdownRowWithReverse, ExplanationParagraph, normalizePatternSelection , openEffectWindow } from "./effectWindowTemplate";
 import { Effect } from "../../fireworks/structures/Effect";
@@ -8,6 +8,9 @@ const explanation: ExplanationParagraph[] = [
 	{ term: "Density", description: "Affects number of particles", height: 14 },
 	{ term: "Size", description: "Physical size of effect, affects duration\nof the effect", height: 28 },
 	{ term: "Extra Longevity", description: "Additional persistence in ticks", height: 14 },
+	{ term: "Azimuth", description: "Orientation of the effect in the horizontal plane", height: 14 },
+	{ term: "Tilt", description: "Orientation of the effect in the vertical plane", height: 14 },
+	{ term: "Random Angle", description: "Ignores azimuth and tilt, using a random\norientation each time the effect fires", height: 28 },
 	{ term: "Colour pattern", description: "Determines the sequence and arrangement\nof colours", height: 28 },
 	{ term: "   one-pair", description: "Sphere made of a single type of particle", height: 14 },
 	{ term: "   2-halves", description: "Two halve spheres of different colours", height: 14 },
@@ -26,6 +29,9 @@ export function openSphereEffectWindow(effect: SphereEffect | undefined, onSave:
 	const size = store(effect?.size ?? 40);
 	const physicalSize = store(effect?.physicalSize ?? 2.5);
 	const extraLongevity = store(effect?.extraLongevity ?? 20);
+	const azimuth = store(effect?.azimuth ?? 0);
+	const tilt = store(effect?.tilt ?? 0);
+	const randomAngle = store(effect?.randomAngle ?? false);
 	const colours = createLoadColoursEditor(effect?.colours, ["colour1", "colour2", "colour1A", "colour2A", "colour1B", "colour2B", "colour1C", "colour2C", "baseColour", "colour3", "colour4", "colour5", "colour6"]);
 	const patternOptions = ["one-pair", "2-halves", "2-mixed", "3-mixed", "random", "blinking-uniform-1zone", "blinking-uniform-2zones", "blinking-uniform-4zones", "blinking-uniform-6zones", "colour-sequence-layered"];
 	const sizePresets = [
@@ -58,13 +64,13 @@ export function openSphereEffectWindow(effect: SphereEffect | undefined, onSave:
 		applyLoadColoursEditor(colours);
 		isReopening = true;
 		handle?.close();
-		openSphereEffectWindow(new SphereEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours), onSave, isEditing, onClose);
+		openSphereEffectWindow(new SphereEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours, azimuth.get(), tilt.get(), randomAngle.get()), onSave, isEditing, onClose);
 	};
 
 	handle = openEffectWindow({
 		title: "Sphere Effect",
 		width: 320,
-		height: 590,
+		height: 640,
 		saveText: isEditing ? "Update Effect" : "Add Effect",
 		explanation,
 		onClose: () => {
@@ -84,13 +90,16 @@ export function openSphereEffectWindow(effect: SphereEffect | undefined, onSave:
 				physicalSize.set(preset.physicalSize);
 				extraLongevity.set(preset.extraLongevity);
 			}),
+			createNumberRow("Azimuth", azimuth, 0, 360),
+			createNumberRow("Tilt", tilt, 0, 360),
+			checkbox({ text: "Random Angle", isChecked: randomAngle, onChange: value => randomAngle.set(value) }),
 			createPatternDropdownRow(colours.pattern, patternOptions, reopenForPatternChange),
 			...(usesSequence ? [createSequenceDropdownRowWithReverse(colours.sequenceName, colours.reverseSequence)] : []),
 			...colourRows
 		],
 		onSave: () => {
 			applyLoadColoursEditor(colours);
-			onSave(new SphereEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours));
+			onSave(new SphereEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours, azimuth.get(), tilt.get(), randomAngle.get()));
 		}
 	});
 }

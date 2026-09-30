@@ -9,7 +9,9 @@ export class ShellLoad extends PersistentDataObject {
         public loadName: string,
         public timeTillExplode: number = ShellLoad.explodeAtEnd, //Time since launch of shot.
         public particle: CrashedVehicleParticle | undefined = undefined,
-        public runtimeLoad?: Load // Not persisted; used by the player for anonymous/inline loads
+        public runtimeLoad?: Load, // Not persisted; used by the player for anonymous/inline loads
+        public loadAzimuth: number = 0, // Not persisted; carries the firing shell's (already-rolled) load orientation until explosion
+        public loadTilt: number = 0 // Not persisted; carries the firing shell's (already-rolled) load orientation until explosion
     ) {
         super();
     }
@@ -18,7 +20,9 @@ export class ShellLoad extends PersistentDataObject {
         return {
             ...super.toParkData(),
             particle: undefined,
-            runtimeLoad: undefined
+            runtimeLoad: undefined,
+            loadAzimuth: undefined,
+            loadTilt: undefined
         };
     }
 

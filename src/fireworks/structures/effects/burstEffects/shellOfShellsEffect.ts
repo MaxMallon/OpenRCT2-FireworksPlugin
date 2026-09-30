@@ -1,7 +1,7 @@
 
 import { LoadColours, ShellColours } from "../../ColourStructures";
 import { counterGravity1sec, tilePerSecond } from "../../../helpers";
-import { BurstEffect, Effect, EffectType } from "../../Effect";
+import { BurstEffect, Effect, EffectCloneLoad, EffectCloneShellLoad, EffectType } from "../../Effect";
 import { Shell, ShotHeadType } from "../../Firework";
 import { Load } from "../../Load";
 import { ShellLoad } from "../../ShellLoad";
@@ -17,13 +17,18 @@ export class ShellOfShellsEffect extends BurstEffect {
 
 	constructor(public subSize: number, public subPhysicalSize: number, physicalSize: number, public numberSubShots: number, extraLongevity: number, colours: LoadColours, public subLoads: ShellLoad[] = []) {
 		super(EffectType.ShellOfShells, 0, physicalSize, extraLongevity, colours);
-		if (colours.colourList.length < 1){
-			for (const key in colours.namedColours) {
-				if (Object.prototype.hasOwnProperty.call(colours.namedColours, key)) {
-					if (colours.namedColours[key] != Colour.Invisible)
-						colours.colourList.push(colours.namedColours[key]);
-				}
+		// Rebuild colourList from the named colours (excluding "heads") every time so
+		// edits to the colours in the editor are always reflected in random selection.
+		const namedColourValues: LoadColours["colourList"] = [];
+		for (const key in colours.namedColours) {
+			if (Object.prototype.hasOwnProperty.call(colours.namedColours, key) && key !== "heads") {
+				const value = colours.namedColours[key];
+				if (value.colour != Colour.Invisible)
+					namedColourValues.push(value);
 			}
+		}
+		if (namedColourValues.length > 0) {
+			colours.setColourList(namedColourValues);
 		}
 	}
 
@@ -64,8 +69,20 @@ export class ShellOfShellsEffect extends BurstEffect {
 		);
 	}
 
+	override cloneNestedState(clone: Effect, _cloneLoad: EffectCloneLoad, cloneShellLoad: EffectCloneShellLoad): void {
+		(clone as ShellOfShellsEffect).subLoads = this.subLoads.map(cloneShellLoad);
+	}
+
+	override applyNestedLoadOverrides(resolveLoad: (name: string) => Load | undefined, applyLoad: (load: Load) => Load): void {
+		for (const subLoad of this.subLoads) {
+			const sourceLoad = subLoad.runtimeLoad ?? resolveLoad(subLoad.loadName);
+			if (sourceLoad) subLoad.runtimeLoad = applyLoad(sourceLoad);
+		}
+	}
+
 	override getDuration(): number {
-		// Make() always resets extraLongevity to 0 before computing each sub-shot's ascent delay (100 + up to 20).
+		// Make() spends the extra longevity on the first sub-shot's burst only; every
+		// sub-shot's ascent delay is a flat 100 + up to 20.
 		const subShotDelay = 120;
 
 		let effectDuration = this.extraLongevity + this.subPhysicalSize * 35;
@@ -94,35 +111,34 @@ export class ShellOfShellsEffect extends BurstEffect {
 			switch (this.colours.pattern) {
 				default:
 				case "mono-colour-spheres": {
-					let c = this.colours.colourList[Math.floor(Math.random() * this.colours.colourList.length)];
+					let c = this.colours.getColourList()[Math.floor(Math.random() * this.colours.colourList.length)];
 						effect = new SphereEffect(this.subSize, this.subPhysicalSize, this.extraLongevity, new LoadColours([], "", false, "one-pair", { "colour1": c, "colour2": c }));
 				} break;
 				case "mono-colour-stars": {
-					let c = this.colours.colourList[Math.floor(Math.random() * this.colours.colourList.length)];
+					let c = this.colours.getColourList()[Math.floor(Math.random() * this.colours.colourList.length)];
 						effect = new StarEffect(this.subSize, this.subPhysicalSize, this.extraLongevity, new LoadColours([], "", false, "one-pair", { "colour1": c, "colour2": c }), 5);
 				} break;
 				case "duo-colour-spheres": {
-					let c1 = this.colours.colourList[Math.floor(Math.random() * this.colours.colourList.length)];
-					let c2 = this.colours.colourList[Math.floor(Math.random() * this.colours.colourList.length)];
+					let c1 = this.colours.getColourList()[Math.floor(Math.random() * this.colours.colourList.length)];
+					let c2 = this.colours.getColourList()[Math.floor(Math.random() * this.colours.colourList.length)];
 						effect = new SphereEffect(this.subSize, this.subPhysicalSize, this.extraLongevity, new LoadColours([], "", false, "2-mixed", { "colour1A": c1, "colour2A": c1, "colour1B": c2, "colour2B": c2 }));
 				} break;
 				case "duo-colour-stars": {
-					let c1 = this.colours.colourList[Math.floor(Math.random() * this.colours.colourList.length)];
-					let c2 = this.colours.colourList[Math.floor(Math.random() * this.colours.colourList.length)];
+					let c1 = this.colours.getColourList()[Math.floor(Math.random() * this.colours.colourList.length)];
+					let c2 = this.colours.getColourList()[Math.floor(Math.random() * this.colours.colourList.length)];
 						effect = new StarEffect(this.subSize, this.subPhysicalSize, this.extraLongevity, new LoadColours([], "", false, "2-mixed", { "colour1A": c1, "colour2A": c1, "colour1B": c2, "colour2B": c2 }), 5);
 				} break;
 			}
-			this.extraLongevity = 0;
 			if (this.colours.pattern == "custom-load"){
 				const subLoad = this.subLoads[Math.floor(Math.random() * this.subLoads.length)];
-				load = new ShellLoad(subLoad.loadName, ShellLoad.explodeAtEnd);
+				load = new ShellLoad(subLoad.loadName, ShellLoad.explodeAtEnd, undefined, subLoad.runtimeLoad);
 			}
 			else
 				load = new ShellLoad("", ShellLoad.explodeAtEnd, undefined, new Load([effect]));
 
 			const shell = Shell.fromBurst("", load, [], ShotHeadType.Small, false, 0, 0, posOri, new ShellColours(this.colours.getColour("heads")), 
 			{ x: tilePerSecond * x, y: tilePerSecond * y, z: 1.5 * counterGravity1sec + tilePerSecond * z }, 
-				this.extraLongevity + 100 + Math.random() * 20);
+				100 + Math.random() * 20);
 			shell.Light();
 		}
 		return undefined;
@@ -131,9 +147,9 @@ export class ShellOfShellsEffect extends BurstEffect {
 	override GetSpriteString(): string {
 		if (this.colours.pattern == "custom-load" && this.subLoads.length > 0) {
 			const subLoad = this.subLoads[0];
-			const load = GetLoadByName(subLoad.loadName);
+			const load = subLoad.runtimeLoad ?? GetLoadByName(subLoad.loadName);
 			return sprite(GetColouredEffectSprite("effectShellOfShells", Colour.Yellow))  + load?.GetSpriteString();
 		}
-		return sprite(GetColouredEffectSprite("effectShellOfShells", this.colours.colourList[0]));
+		return sprite(GetColouredEffectSprite("effectShellOfShells", this.colours.getColourList()[0]));
 	}
 }

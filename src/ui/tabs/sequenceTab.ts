@@ -1,5 +1,5 @@
 import { store, compute, OpenWindow, LayoutDirection, label, textbox, listview, flexible, dropdown, groupbox, box, Colour } from "openrct2-flexui";
-import { LoadFireworks, Play, Stop, flattenScheduledEntryToShots } from "../../fireworks/fireworksEffectsPlayer";
+import { LoadFireworks, Play, Stop } from "../../fireworks/fireworksEffectsPlayer";
 import { ResetCounts } from "../../fireworks/particleSpawner";
 import { getEditSequence, setEditSequence, resolveSequence, getSequenceList, setSequenceList, getShellList, getGroundEffectList, effectTick, definedSequences } from "../../fireworks/persistent";
 import { Shell, GroundEffect } from "../../fireworks/structures/Firework";
@@ -15,6 +15,11 @@ import { SerializedSequenceEditorState } from "../../fireworks/parkStorage";
 import { confirmDiscardChanges } from "../discardChangesWindow";
 import { cloneSequence } from "../../fireworks/cloneHelpers";
 import { applySortOrder, createSortOrderStore, sortToggleButton } from "../sortToggleButton";
+import { deepEqual } from "../../fireworks/helpers";
+import { addSequenceEntryAfterIndex, addSequenceEntryAt, deleteSequenceEntry, SequenceEntryEditorOptions } from "../SequenceEditor/sequenceEntryEditor";
+import { createCompactSequenceRows, createExpandedSequenceRows, flattenSequenceEntriesWithParents } from "../SequenceEditor/sequenceEntryRows";
+import { entryEditDelayText, entryEditDraft, entryEditIndexText, entryEditItemLabel, entryEditTimeText, getEntryEditorParkData, hasLastUsedItem, resetEntryEditor as resetEntryDraft, selectEntry, selectLastUsedItem, setEntryEditorFromParkData } from "../SequenceEditor/sequenceEntryEditorModel";
+import { openSequenceEntryOverridesPopup } from "../SequenceEditor/sequenceEntryOverrides";
 
 /** Group for the sequence tab's "add item" pickers: only one open at a time, opening another switches to it. */
 const SEQUENCE_PICKER_GROUP = "sequence-picker";
@@ -28,13 +33,6 @@ const DEFAULT_SEQUENCE_EDITOR = {
     selectedExpandedIndex: undefined as number | undefined,
     isDeleteMode: false,
     lockOnTime: false,
-    entryEditTimeText: "",
-    entryEditDelayText: "",
-    entryEditIndexText: "",
-    entryEditItemLabel: "[Empty]",
-    entryEditItemName: undefined as string | undefined,
-    entryEditItemType: undefined as SequenceItemType | undefined,
-    entryEditNextItemAfterEnd: true,
     isExpandedView: false
 };
 
@@ -42,10 +40,6 @@ const selectedSequenceIndex = store<number | undefined>(DEFAULT_SEQUENCE_EDITOR.
 const editedSequenceName = store(DEFAULT_SEQUENCE_EDITOR.name);
 const editedSequenceItems = store<SequenceEntry[]>(DEFAULT_SEQUENCE_EDITOR.items);
 const lockOnTime = store(DEFAULT_SEQUENCE_EDITOR.lockOnTime); // false = lock delay mode, true = lock time mode
-const entryEditTimeText = store(DEFAULT_SEQUENCE_EDITOR.entryEditTimeText);
-const entryEditDelayText = store(DEFAULT_SEQUENCE_EDITOR.entryEditDelayText);
-const entryEditIndexText = store(DEFAULT_SEQUENCE_EDITOR.entryEditIndexText);
-const entryEditItemLabel = store(DEFAULT_SEQUENCE_EDITOR.entryEditItemLabel);
 const isDeleteMode = store(DEFAULT_SEQUENCE_EDITOR.isDeleteMode);
 const isExpandedView = store(DEFAULT_SEQUENCE_EDITOR.isExpandedView);
 const playingRelTick = store(-1); // -1 = not playing; >=0 = ticks since test started
@@ -53,128 +47,23 @@ const selectedEntryIndex = store<number | undefined>(DEFAULT_SEQUENCE_EDITOR.sel
 const selectedExpandedIndex = store<number | undefined>(DEFAULT_SEQUENCE_EDITOR.selectedExpandedIndex);
 const playStartRow = store<number>(0); // 0-based index of the first item being played
 const isPlaying = compute(playingRelTick, tick => tick >= 0);
+let playTickSubscription: { dispose(): void } | undefined;
 const sequencesSearch = store("");
 const filteredSequences = compute(sequencesSearch, definedSequences, () => {
-    const q = sequencesSearch.get().trim().toLowerCase();
+    const query = sequencesSearch.get().trim().toLowerCase();
     const all = definedSequences.get();
-    if (!q) return all;
-    return all.filter(s => s.name.trim().toLowerCase().indexOf(q) === 0);
+    return query ? all.filter(sequence => sequence.name.trim().toLowerCase().indexOf(query) === 0) : all;
 });
-const textColourNormal = "{PALEGOLD}"; //text and normal buttons
-const textColour2Normal = "{WHITE}"; //coloured buttons
-const textColourPlaying = "{GREY}"; //all buttons when disabled
-
-let entryEditItemName: string | undefined = DEFAULT_SEQUENCE_EDITOR.entryEditItemName;
-let entryEditItemType: SequenceItemType | undefined = DEFAULT_SEQUENCE_EDITOR.entryEditItemType;
-let entryEditNextItemAfterEnd: boolean = DEFAULT_SEQUENCE_EDITOR.entryEditNextItemAfterEnd;
-let playTickSubscription: { dispose(): void } | undefined;
-
-// Remembers the last shell/ground effect/sequence picked, so "Same as Last" can reuse it.
-let lastUsedItemName: string | undefined = undefined;
-let lastUsedItemType: SequenceItemType | undefined = undefined;
-let lastUsedItemLabel: string = DEFAULT_SEQUENCE_EDITOR.entryEditItemLabel;
-let lastUsedNextItemAfterEnd: boolean = DEFAULT_SEQUENCE_EDITOR.entryEditNextItemAfterEnd;
-const hasLastUsedItem = store(false);
-
-function setLastUsedItem(name: string, type: SequenceItemType, label: string, nextItemAfterEnd: boolean): void {
-    lastUsedItemName = name;
-    lastUsedItemType = type;
-    lastUsedItemLabel = label;
-    lastUsedNextItemAfterEnd = nextItemAfterEnd;
-    hasLastUsedItem.set(true);
-}
-
-// ---- Short time format ----
-
-function pad2(n: number): string {
-    return n < 10 ? "0" + n : String(n);
-}
-
-/**
- * Compact time string: omits leading zero units and trailing zero units.
- * Examples: 0t, 5t, 1s, 1s05t, 1m, 1m01s, 1m01s05t, 1m00s05t
- */
-function ticksToShortTimeString(ticks: number): string {
-    const t = isFinite(ticks) ? Math.max(0, Math.floor(ticks)) : 0;
-    const totalSec = Math.floor(t / 40);
-    const mins = Math.floor(totalSec / 60);
-    const secs = totalSec % 60;
-    const tcks = t % 40;
-
-    const parts: string[] = [];
-    if (mins > 0) {
-        parts.push(`${mins}m`);
-    }
-    if (secs > 0 || (mins > 0 && tcks > 0)) {
-        parts.push(`${mins > 0 ? pad2(secs) : secs}s`);
-    }
-    if (tcks > 0) {
-        parts.push(`${parts.length > 0 ? pad2(tcks) : tcks}t`);
-    }
-    else if (parts.length === 0) {
-        parts.push("0t");
-    }
-    return parts.join("");
-}
-
-// ---- Time parsing ----
-
-/**
- * Parse a human-readable time string to ticks (40 ticks/sec).
- * Accepts: plain number (ticks), "2s", "80t", "1m30s", "1m30s5t", "00m30s00t", etc.
- * Returns undefined for invalid input, 0 for empty.
- */
-function parseTimeString(input: string): number | undefined {
-    const cleaned = input.replace(/\s+/g, "");
-    if (!cleaned) {
-        return 0;
-    }
-    if (/^\d+$/.test(cleaned)) {
-        return parseInt(cleaned, 10);
-    }
-    let remaining = cleaned.toLowerCase();
-    let minutes = 0;
-    let seconds = 0;
-    let ticks = 0;
-    let found = false;
-    const mMatch = remaining.match(/^(\d+)m/);
-    if (mMatch) {
-        minutes = parseInt(mMatch[1], 10);
-        remaining = remaining.slice(mMatch[0].length);
-        found = true;
-    }
-    const sMatch = remaining.match(/^(\d+)s/);
-    if (sMatch) {
-        seconds = parseInt(sMatch[1], 10);
-        remaining = remaining.slice(sMatch[0].length);
-        found = true;
-    }
-    const tMatch = remaining.match(/^(\d+)t/);
-    if (tMatch) {
-        ticks = parseInt(tMatch[1], 10);
-        remaining = remaining.slice(tMatch[0].length);
-        found = true;
-    }
-    if (!found || remaining.length > 0) {
-        return undefined;
-    }
-    return (minutes * 60 + seconds) * 40 + ticks;
-}
-
-// ---- Sync helpers ----
+const textColourNormal = "{PALEGOLD}";
+const textColour2Normal = "{WHITE}";
+const textColourPlaying = "{GREY}";
 
 function syncEditorItems(): void {
     editedSequenceItems.set([...(getEditSequence()?.items ?? [])]);
 }
 
 function resetEntryEditor(): void {
-    entryEditTimeText.set(DEFAULT_SEQUENCE_EDITOR.entryEditTimeText);
-    entryEditDelayText.set(DEFAULT_SEQUENCE_EDITOR.entryEditDelayText);
-    entryEditIndexText.set(DEFAULT_SEQUENCE_EDITOR.entryEditIndexText);
-    entryEditItemLabel.set(DEFAULT_SEQUENCE_EDITOR.entryEditItemLabel);
-    entryEditItemName = DEFAULT_SEQUENCE_EDITOR.entryEditItemName;
-    entryEditItemType = DEFAULT_SEQUENCE_EDITOR.entryEditItemType;
-    entryEditNextItemAfterEnd = DEFAULT_SEQUENCE_EDITOR.entryEditNextItemAfterEnd;
+    resetEntryDraft();
 }
 
 export function getSequenceEditorState(): SerializedSequenceEditorState {
@@ -182,19 +71,9 @@ export function getSequenceEditorState(): SerializedSequenceEditorState {
     return {
         sequence: sequence ? { ...sequence.toParkData(), name: editedSequenceName.get() } : undefined,
         lockOnTime: lockOnTime.get(),
-        entryEditTimeText: entryEditTimeText.get(),
-        entryEditDelayText: entryEditDelayText.get(),
-        entryEditIndexText: entryEditIndexText.get(),
-        entryEditItemLabel: entryEditItemLabel.get(),
-        entryEditItemName: entryEditItemName,
-        entryEditItemType: entryEditItemType,
-        entryEditNextItemAfterEnd: entryEditNextItemAfterEnd,
+        ...getEntryEditorParkData(),
         isDeleteMode: isDeleteMode.get(),
-        isExpandedView: isExpandedView.get(),
-        lastUsedItemName: lastUsedItemName,
-        lastUsedItemType: lastUsedItemType,
-        lastUsedItemLabel: lastUsedItemLabel,
-        lastUsedNextItemAfterEnd: lastUsedNextItemAfterEnd
+        isExpandedView: isExpandedView.get()
     };
 }
 
@@ -203,40 +82,29 @@ export function restoreSequenceEditorState(state?: SerializedSequenceEditorState
         resetSequenceEditor();
         return;
     }
-    const seq = Sequence.fromParkData(state.sequence);
-    seq.recalculateCumulativeTimes(0, resolveSequence);
-    setEditSequence(seq);
-    editedSequenceName.set(seq.name);
-    selectedSequenceIndex.set(DEFAULT_SEQUENCE_EDITOR.selectedIndex);
-    selectedEntryIndex.set(DEFAULT_SEQUENCE_EDITOR.selectedEntryIndex);
-    selectedExpandedIndex.set(DEFAULT_SEQUENCE_EDITOR.selectedExpandedIndex);
+    const sequence = Sequence.fromParkData(state.sequence);
+    sequence.recalculateCumulativeTimes(0, resolveSequence);
+    setEditSequence(sequence);
+    editedSequenceName.set(sequence.name);
+    selectedSequenceIndex.set(undefined);
+    selectedEntryIndex.set(undefined);
+    selectedExpandedIndex.set(undefined);
     syncEditorItems();
-    lockOnTime.set(typeof state.lockOnTime === "boolean" ? state.lockOnTime : DEFAULT_SEQUENCE_EDITOR.lockOnTime);
-    entryEditTimeText.set(state.entryEditTimeText ?? DEFAULT_SEQUENCE_EDITOR.entryEditTimeText);
-    entryEditDelayText.set(state.entryEditDelayText ?? DEFAULT_SEQUENCE_EDITOR.entryEditDelayText);
-    entryEditIndexText.set(state.entryEditIndexText ?? DEFAULT_SEQUENCE_EDITOR.entryEditIndexText);
-    entryEditItemLabel.set(state.entryEditItemLabel ?? DEFAULT_SEQUENCE_EDITOR.entryEditItemLabel);
-    entryEditItemName = state.entryEditItemName !== undefined ? state.entryEditItemName : DEFAULT_SEQUENCE_EDITOR.entryEditItemName;
-    entryEditItemType = (state.entryEditItemType as SequenceItemType | undefined) ?? DEFAULT_SEQUENCE_EDITOR.entryEditItemType;
-    entryEditNextItemAfterEnd = typeof state.entryEditNextItemAfterEnd === "boolean" ? state.entryEditNextItemAfterEnd : DEFAULT_SEQUENCE_EDITOR.entryEditNextItemAfterEnd;
-    isDeleteMode.set(typeof state.isDeleteMode === "boolean" ? state.isDeleteMode : DEFAULT_SEQUENCE_EDITOR.isDeleteMode);
-    isExpandedView.set(typeof state.isExpandedView === "boolean" ? state.isExpandedView : DEFAULT_SEQUENCE_EDITOR.isExpandedView);
-    lastUsedItemName = state.lastUsedItemName;
-    lastUsedItemType = state.lastUsedItemType as SequenceItemType | undefined;
-    lastUsedItemLabel = state.lastUsedItemLabel ?? DEFAULT_SEQUENCE_EDITOR.entryEditItemLabel;
-    lastUsedNextItemAfterEnd = typeof state.lastUsedNextItemAfterEnd === "boolean" ? state.lastUsedNextItemAfterEnd : DEFAULT_SEQUENCE_EDITOR.entryEditNextItemAfterEnd;
-    hasLastUsedItem.set(lastUsedItemName !== undefined && lastUsedItemType !== undefined);
+    lockOnTime.set(typeof state.lockOnTime === "boolean" ? state.lockOnTime : false);
+    setEntryEditorFromParkData(state);
+    isDeleteMode.set(typeof state.isDeleteMode === "boolean" ? state.isDeleteMode : false);
+    isExpandedView.set(typeof state.isExpandedView === "boolean" ? state.isExpandedView : false);
 }
 
 export function resetSequenceEditor(): void {
-    setEditSequence(new Sequence(DEFAULT_SEQUENCE_EDITOR.name));
-    editedSequenceName.set(DEFAULT_SEQUENCE_EDITOR.name);
-    selectedSequenceIndex.set(DEFAULT_SEQUENCE_EDITOR.selectedIndex);
-    selectedEntryIndex.set(DEFAULT_SEQUENCE_EDITOR.selectedEntryIndex);
-    selectedExpandedIndex.set(DEFAULT_SEQUENCE_EDITOR.selectedExpandedIndex);
-    isDeleteMode.set(DEFAULT_SEQUENCE_EDITOR.isDeleteMode);
-    lockOnTime.set(DEFAULT_SEQUENCE_EDITOR.lockOnTime);
-    isExpandedView.set(DEFAULT_SEQUENCE_EDITOR.isExpandedView);
+    setEditSequence(new Sequence(""));
+    editedSequenceName.set("");
+    selectedSequenceIndex.set(undefined);
+    selectedEntryIndex.set(undefined);
+    selectedExpandedIndex.set(undefined);
+    isDeleteMode.set(false);
+    lockOnTime.set(false);
+    isExpandedView.set(false);
     syncEditorItems();
     resetEntryEditor();
 }
@@ -244,25 +112,20 @@ export function resetSequenceEditor(): void {
 export function isSequenceEditorDirty(): boolean {
     const currentName = editedSequenceName.get().trim();
     const currentItems = getEditSequence()?.items ?? [];
-
-    if (!currentName) {
-        return currentItems.length > DEFAULT_SEQUENCE_EDITOR.items.length;
-    }
-
+    if (!currentName) return currentItems.length > 0;
     const saved = resolveSequence(currentName);
-    if (!saved) {
-        return true;
-    }
-
-    const getComparableItem = (entry: SequenceEntry) => ({
+    if (!saved) return true;
+    const comparable = (entry: SequenceEntry) => ({
         itemName: entry.itemName,
         itemType: entry.itemType,
         timeTillLight: entry.timeTillLight,
-        nextItemAfterEnd: entry.nextItemAfterEnd
+        nextItemAfterEnd: entry.nextItemAfterEnd,
+        positionOverride: entry.positionOverride,
+        colourOverrideMode: entry.colourOverrideMode,
+        colourOverrideSequenceName: entry.colourOverrideSequenceName,
+        colourOverrides: entry.colourOverrides
     });
-    const currentData = currentItems.map(getComparableItem);
-    const savedData = saved.items.map(getComparableItem);
-    return JSON.stringify(currentData) !== JSON.stringify(savedData);
+    return !deepEqual(currentItems.map(comparable), saved.items.map(comparable));
 }
 
 function loadSelectedSequence(index: number): void {
@@ -289,178 +152,6 @@ function showError(title: string, message: string): void {
     else {
         console.log(`Error [${title}]: ${message}`);
     }
-}
-
-// ---- Insertion with lock logic ----
-
-function insertWithLock(insertIndex: number, delay: number): void {
-    if (!entryEditItemName || !entryEditItemType) {
-        showError("Invalid entry", "Select a shell, ground effect, or sequence before adding.");
-        return;
-    }
-    const seq = getEditSequence()!;
-    const clamped = Math.min(Math.max(0, Math.floor(insertIndex)), seq.items.length);
-    const normalizedDelay = isFinite(delay) ? Math.floor(delay) : 0;
-
-    if (lockOnTime.get()) {
-        seq.recalculateCumulativeTimesFromIndex(0, 0, resolveSequence);
-
-        // Compute the intended absolute fire time: effective base at clamped plus the user's delay.
-        let requestedBase = 0;
-        if (clamped > 0) {
-            const prevItem = seq.items[clamped - 1];
-            requestedBase = prevItem.cumulativeTimeTillLight;
-            if (prevItem.itemType === SequenceItemType.Sequence && prevItem.nextItemAfterEnd) {
-                const prevSeq = resolveSequence(prevItem.itemName);
-                if (prevSeq) requestedBase += prevSeq.getEndCumulativeTime(resolveSequence);
-            }
-        }
-        const newItemAbsoluteTime = requestedBase + normalizedDelay;
-
-        // Advance the insert position past any items that fire strictly before the new one.
-        let actualInsert = clamped;
-        while (actualInsert < seq.items.length && seq.items[actualInsert].cumulativeTimeTillLight < newItemAbsoluteTime) {
-            actualInsert++;
-        }
-
-        // Compute timeTillLight relative to the actual insert position's effective base.
-        let actualBase = 0;
-        if (actualInsert > 0) {
-            const prevAtInsert = seq.items[actualInsert - 1];
-            actualBase = prevAtInsert.cumulativeTimeTillLight;
-            if (prevAtInsert.itemType === SequenceItemType.Sequence && prevAtInsert.nextItemAfterEnd) {
-                const prevSeq = resolveSequence(prevAtInsert.itemName);
-                if (prevSeq) actualBase += prevSeq.getEndCumulativeTime(resolveSequence);
-            }
-        }
-        const actualTimeTillLight = newItemAbsoluteTime - actualBase;
-
-        const entryBelow = seq.items[actualInsert];
-        const oldCumulativeBelow = entryBelow?.cumulativeTimeTillLight;
-        const newEntry = new SequenceEntry(entryEditItemName, entryEditItemType, actualTimeTillLight, 0, entryEditNextItemAfterEnd);
-        seq.items.splice(actualInsert, 0, newEntry);
-        seq.recalculateCumulativeTimesFromIndex(actualInsert, 0, resolveSequence);
-
-        if (entryBelow !== undefined && oldCumulativeBelow !== undefined) {
-            const belowIndex = actualInsert + 1;
-            if (belowIndex < seq.items.length) {
-                const newItem = seq.items[actualInsert];
-                let newItemEffectiveBase = newItem.cumulativeTimeTillLight;
-                if (newItem.itemType === SequenceItemType.Sequence && newItem.nextItemAfterEnd) {
-                    const insertedSeq = resolveSequence(newItem.itemName);
-                    if (insertedSeq) newItemEffectiveBase += insertedSeq.getEndCumulativeTime(resolveSequence);
-                }
-                seq.items[belowIndex].timeTillLight = oldCumulativeBelow - newItemEffectiveBase;
-                seq.recalculateCumulativeTimesFromIndex(belowIndex, 0, resolveSequence);
-            }
-        }
-    }
-    else {
-        seq.addItemAt(entryEditItemName, entryEditItemType, normalizedDelay, clamped, undefined, entryEditNextItemAfterEnd, resolveSequence);
-    }
-
-    syncEditorItems();
-}
-
-// ---- Add-at-time button handler ----
-
-function onAddAt(): void {
-    if (!entryEditItemName || !entryEditItemType) {
-        showError("Invalid entry", "Select a shell, ground effect, or sequence before adding.");
-        return;
-    }
-    const timeStr = entryEditTimeText.get().trim();
-    const absoluteTime = parseTimeString(timeStr);
-    if (absoluteTime === undefined) {
-        showError("Invalid time", `"${timeStr}" is not a valid time. Examples: 2s, 80t, 1m30s, 01m30s10t`);
-        return;
-    }
-
-    const seq = getEditSequence()!;
-    seq.recalculateCumulativeTimesFromIndex(0, 0, resolveSequence);
-    let insertIndex = seq.items.length;
-    for (let i = 0; i < seq.items.length; i++) {
-        if (seq.items[i].cumulativeTimeTillLight > absoluteTime) {
-            insertIndex = i;
-            break;
-        }
-    }
-    let prevTime: number;
-    if (insertIndex === 0) {
-        prevTime = 0;
-    } else {
-        const prevEntry = seq.items[insertIndex - 1];
-        prevTime = prevEntry.cumulativeTimeTillLight;
-        if (prevEntry.itemType === SequenceItemType.Sequence && prevEntry.nextItemAfterEnd) {
-            const prevSeq = resolveSequence(prevEntry.itemName);
-            if (prevSeq) prevTime += prevSeq.getEndCumulativeTime(resolveSequence);
-        }
-    }
-    const delay = absoluteTime - prevTime;
-    insertWithLock(insertIndex, delay);
-    resetEntryEditor();
-}
-
-// ---- Add-after-index button handler ----
-
-function onAddAfterIndex(): void {
-    if (!entryEditItemName || !entryEditItemType) {
-        showError("Invalid entry", "Select a shell, ground effect, or sequence before adding.");
-        return;
-    }
-    const delayStr = entryEditDelayText.get().trim();
-    const delay = parseTimeString(delayStr || "0");
-    if (delay === undefined) {
-        showError("Invalid delay", `"${delayStr}" is not a valid delay. Examples: 2s, 80t, 1m30s`);
-        return;
-    }
-    const indexStr = entryEditIndexText.get().trim();
-    const seq = getEditSequence()!;
-    let insertIndex: number;
-    if (!indexStr) {
-        insertIndex = seq.items.length;
-    }
-    else {
-        const parsed = parseInt(indexStr, 10);
-        if (!isFinite(parsed) || parsed < 1) {
-            insertIndex = seq.items.length;
-        }
-        else {
-            insertIndex = Math.min(parsed, seq.items.length);
-        }
-    }
-    insertWithLock(insertIndex, delay);
-    resetEntryEditor();
-}
-
-// ---- Delete entry ----
-
-function onDeleteEntryClick(row: number): void {
-    const seq = getEditSequence()!;
-
-    if (lockOnTime.get() && row + 1 < seq.items.length) {
-        // In lock-on-time mode: preserve the absolute time of the entry below.
-        const savedCumulativeBelow = seq.items[row + 1].cumulativeTimeTillLight;
-        seq.removeItemAt(row, resolveSequence);
-
-        if (row < seq.items.length) {
-            // Compute the effective base for the entry now at 'row' (same logic as recalculation).
-            let effectiveBase = row === 0 ? 0 : seq.items[row - 1].cumulativeTimeTillLight;
-            if (row > 0) {
-                const prevEntry = seq.items[row - 1];
-                if (prevEntry.itemType === SequenceItemType.Sequence && prevEntry.nextItemAfterEnd) {
-                    const prevSeq = resolveSequence(prevEntry.itemName);
-                    if (prevSeq) effectiveBase += prevSeq.getEndCumulativeTime(resolveSequence);
-                }
-            }
-            seq.items[row].timeTillLight = savedCumulativeBelow - effectiveBase;
-            seq.recalculateCumulativeTimesFromIndex(row, 0, resolveSequence);
-        }
-    } else {
-        seq.removeItemAt(row, resolveSequence);
-    }
-
-    syncEditorItems();
 }
 
 // ---- Sequence CRUD ----
@@ -869,36 +560,6 @@ function openSequencePickerWindow(onSelect: (seqName: string, nextItemAfterEnd: 
     }, SEQUENCE_PICKER_GROUP);
 }
 
-// ---- Launch site helpers ----
-
-function getLaunchSiteName(entry: SequenceEntry): string {
-    if (entry.itemType === SequenceItemType.Sequence) return "-";
-    if (entry.itemType === SequenceItemType.Shell) {
-        const shell = getShellList().find(s => s.name === entry.itemName);
-        if (!shell) return "-";
-        return typeof shell.position === "string" && shell.position.trim() ? shell.position.trim() : "-";
-    }
-    if (entry.itemType === SequenceItemType.GroundEffect) {
-        const ge = getGroundEffectList().find(g => g.name === entry.itemName);
-        if (!ge) return "-";
-        return ge.position.trim() || "-";
-    }
-    return "-";
-}
-
-function computeFlattenedDisplayItems(items: SequenceEntry[]): SequenceEntry[] {
-    const result: SequenceEntry[] = [];
-    for (const item of items) {
-        const shots = flattenScheduledEntryToShots(item);
-        for (const shot of shots) {
-            result.push(shot);
-        }
-    }
-
-    result.sort((a, b) => a.cumulativeTimeTillLight - b.cumulativeTimeTillLight);
-    return result;
-}
-
 // ---- Dynamic "Add after" button label ----
 
 const addAfterButtonLabel = compute(
@@ -913,6 +574,21 @@ const addAfterButtonLabel = compute(
         return `Add ${delayDisplay} after ${indexIsValid ? String(parsedIndex) : "last"}`;
     }
 );
+
+function getSequenceEntryEditorOptions(): SequenceEntryEditorOptions {
+    return {
+        itemName: entryEditDraft.itemName,
+        itemType: entryEditDraft.itemType,
+        nextItemAfterEnd: entryEditDraft.nextItemAfterEnd,
+        lockOnTime: lockOnTime.get(),
+        timeText: entryEditTimeText.get(),
+        delayText: entryEditDelayText.get(),
+        indexText: entryEditIndexText.get(),
+        syncItems: syncEditorItems,
+        resetEntry: resetEntryEditor,
+        showError
+    };
+}
 
 // ---- Tab creation ----
 const textColour = store("{PALEGOLD}");
@@ -1000,12 +676,12 @@ export function createSequenceTab() {
                                                         content: [
                                                             colouredButton({
                                                                 text: compute(textColour, c => `${c}Add at`), width: 85, height: 22,
-                                                                colour: Colour.DarkPurple, colourDark: Colour.Black, colourLight: Colour.LightPurple, disabled: isPlaying, onClick: onAddAt
+                                                                colour: Colour.DarkPurple, colourDark: Colour.Black, colourLight: Colour.LightPurple, disabled: isPlaying, onClick: () => addSequenceEntryAt(getSequenceEntryEditorOptions())
                                                             }),
                                                             label({ text: compute(textColour, c => `${c}or`), width: 20 }),
                                                             colouredButton({
                                                                 text: compute(addAfterButtonLabel, textColour, (l, c) => `${c}${l}`), width: 155, height: 22,
-                                                                colour: Colour.DarkPurple, colourDark: Colour.Black, colourLight: Colour.LightPurple, disabled: isPlaying, onClick: onAddAfterIndex
+                                                                colour: Colour.DarkPurple, colourDark: Colour.Black, colourLight: Colour.LightPurple, disabled: isPlaying, onClick: () => addSequenceEntryAfterIndex(getSequenceEntryEditorOptions())
                                                             }),
                                                             label({ text: "", width: 52 }),
                                                             colouredButton({
@@ -1014,11 +690,7 @@ export function createSequenceTab() {
                                                                 colour: Colour.DarkPurple, colourDark: Colour.Black, colourLight: Colour.LightPurple,
                                                                 disabled: compute(isPlaying, hasLastUsedItem, (playing, hasLast) => playing || !hasLast),
                                                                 onClick: () => {
-                                                                    if (!lastUsedItemName || !lastUsedItemType) return;
-                                                                    entryEditItemName = lastUsedItemName;
-                                                                    entryEditItemType = lastUsedItemType;
-                                                                    entryEditNextItemAfterEnd = lastUsedNextItemAfterEnd;
-                                                                    entryEditItemLabel.set(lastUsedItemLabel);
+                                                                    selectLastUsedItem();
                                                                 }
                                                             })
                                                             
@@ -1037,11 +709,7 @@ export function createSequenceTab() {
                                                         disabled: isPlaying,
                                                         onClick: () => openShellPickerWindow(s => {
                                                             const name = s.name.trim() || "[Unnamed]";
-                                                            entryEditItemName = s.name.trim();
-                                                            entryEditItemType = SequenceItemType.Shell;
-                                                            entryEditNextItemAfterEnd = true;
-                                                            entryEditItemLabel.set(name);
-                                                            setLastUsedItem(entryEditItemName, entryEditItemType, name, entryEditNextItemAfterEnd);
+                                                            selectEntry(s.name.trim(), SequenceItemType.Shell, name, true);
                                                         })
                                                     }),
                                                     colouredButton({
@@ -1051,11 +719,7 @@ export function createSequenceTab() {
                                                         disabled: isPlaying,
                                                         onClick: () => openGroundEffectPickerWindow(ge => {
                                                             const name = ge.name.trim() || "[Unnamed]";
-                                                            entryEditItemName = ge.name.trim();
-                                                            entryEditItemType = SequenceItemType.GroundEffect;
-                                                            entryEditNextItemAfterEnd = true;
-                                                            entryEditItemLabel.set(name);
-                                                            setLastUsedItem(entryEditItemName, entryEditItemType, name, entryEditNextItemAfterEnd);
+                                                            selectEntry(ge.name.trim(), SequenceItemType.GroundEffect, name, true);
                                                         })
                                                     }),
                                                     colouredButton({
@@ -1065,11 +729,7 @@ export function createSequenceTab() {
                                                         disabled: isPlaying,
                                                         onClick: () => openSequencePickerWindow((seqName, nextAfterEnd) => {
                                                             const name = seqName || "[Unnamed]";
-                                                            entryEditItemName = seqName;
-                                                            entryEditItemType = SequenceItemType.Sequence;
-                                                            entryEditNextItemAfterEnd = nextAfterEnd;
-                                                            entryEditItemLabel.set(name);
-                                                            setLastUsedItem(entryEditItemName, entryEditItemType, name, entryEditNextItemAfterEnd);
+                                                            selectEntry(seqName, SequenceItemType.Sequence, name, nextAfterEnd);
                                                         })
                                                     })
                                                 ]
@@ -1086,14 +746,27 @@ export function createSequenceTab() {
                                     content: flexible({
                                         direction: LayoutDirection.Vertical,
                                         content: [
-                                            // Name
-                                            label({ text: compute(textColour, c => `${c}Name`) }),
-                                            textbox({
-                                                text: editedSequenceName,
-                                                onChange: v => editedSequenceName.set(v),
-                                                width: 370,
-                                                maxLength: 64,
-                                                disabled: isPlaying
+                                            flexible({
+                                                direction: LayoutDirection.Horizontal,
+                                                height: 22,
+                                                content: [
+                                                    label({ text: compute(textColour, c => `${c}Name`), width: 42 }),
+                                                    textbox({
+                                                        text: editedSequenceName,
+                                                        onChange: v => editedSequenceName.set(v),
+                                                        width: '1w',
+                                                        maxLength: 64,
+                                                        disabled: isPlaying
+                                                    }),
+                                                    colouredButton({
+                                                        text: compute(textColour, c => `${c}Entry Overrides`),
+                                                        width: 105,
+                                                        height: 20,
+                                                        colour: Colour.DarkPurple, colourDark: Colour.Black, colourLight: Colour.LightPurple,
+                                                        disabled: isPlaying,
+                                                        onClick: () => openSequenceEntryOverridesPopup({ selectedEntryIndex, editedItems: editedSequenceItems, isPlaying, textColour, syncItems: syncEditorItems })
+                                                    })
+                                                ]
                                             }),
                                             // Lock mode toggle buttons: "Lock:" [Time] [Delay]
                                             // Positioned to align with Time (x=38) and Delay (x=110) columns
@@ -1127,38 +800,12 @@ export function createSequenceTab() {
                                             listview({
                                                 visibility: compute(isExpandedView, v => v ? "none" : "visible"),
                                                 items: compute(editedSequenceItems, playingRelTick, isDeleteMode, playStartRow, lockOnTime,
-                                                    (items, relTick, delMode, startRow, lockIsTime) => {
-                                                        const offset = startRow > 0 && startRow < items.length
-                                                            ? items[startRow].cumulativeTimeTillLight
-                                                            : 0;
-                                                        return items.map((entry, i) => {
-                                                            const adjCum = entry.cumulativeTimeTillLight - offset;
-                                                            const adjNext = (i < items.length - 1) ? items[i + 1].cumulativeTimeTillLight - offset : Infinity;
-                                                            const isRowPlaying = relTick >= 0
-                                                                && i >= startRow
-                                                                && relTick >= adjCum
-                                                                && relTick < adjNext;
-                                                            const color = relTick >= 0 ? (isRowPlaying ? "{BABYBLUE}" : "") : (delMode ? "{RED}" : "{WHITE}");
-                                                            const timeColor = color || (lockIsTime ? "{TOPAZ}" : "");
-                                                            const delayColor = color || (!lockIsTime ? "{TOPAZ}" : "");
-                                                            const typeLabel = entry.itemType === SequenceItemType.Sequence ? "Seq."
-                                                                : entry.itemType === SequenceItemType.Shell ? "Shell"
-                                                                    : entry.itemType === SequenceItemType.GroundEffect ? "G.E."
-                                                                        : "Unknown";
-                                                            return [
-                                                                isRowPlaying ? ">" : "",
-                                                                `${color}${String(i + 1)}`,
-                                                                `${timeColor}${ticksToShortTimeString(entry.cumulativeTimeTillLight)}`,
-                                                                `${delayColor}${ticksToShortTimeString(entry.timeTillLight)}`,
-                                                                `${color}${(() => { const s = entry.itemType === SequenceItemType.Sequence ? resolveSequence(entry.itemName) : undefined; return s ? ticksToShortTimeString(s.getEndCumulativeTime(resolveSequence)) : "-"; })()}`,
-                                                                `${color}${entry.itemName || "[Unnamed]"}`,
-                                                                `${color}${entry.GetSpriteString()}`,
-                                                                `${color}${typeLabel}`,
-                                                                `${color}${getLaunchSiteName(entry)}`,
-                                                                `${color}${entry.itemType === SequenceItemType.Sequence ? (entry.nextItemAfterEnd ? "end" : "start") : ""}`
-                                                            ];
-                                                        });
-                                                    }),
+                                                    (items, relativeTick, deleteMode, startRow, lockIsTime) => createCompactSequenceRows(items, {
+                                                        relativeTick,
+                                                        startRow,
+                                                        deleteMode,
+                                                        lockOnTime: lockIsTime
+                                                    })),
                                                 columns: [
                                                     { header: "", width: 14 },
                                                     { header: "{WHITE}#", width: 24 },
@@ -1177,7 +824,7 @@ export function createSequenceTab() {
                                                 onClick: row => {
                                                     if (isPlaying.get()) return;
                                                     if (isDeleteMode.get()) {
-                                                        onDeleteEntryClick(row);
+                                                        deleteSequenceEntry(row, lockOnTime.get(), syncEditorItems);
                                                         selectedEntryIndex.set(undefined);
                                                         entryEditIndexText.set("");
                                                     } else {
@@ -1190,27 +837,7 @@ export function createSequenceTab() {
                                             listview({
                                                 visibility: compute(isExpandedView, v => v ? "visible" : "none"),
                                                 items: compute(editedSequenceItems, playingRelTick,
-                                                    (items, relTick) => {
-                                                        const flat = computeFlattenedDisplayItems(items);
-                                                        return flat.map((entry, i) => {
-                                                            const adjCum = entry.cumulativeTimeTillLight;
-                                                            const adjNext = (i < flat.length - 1) ? flat[i + 1].cumulativeTimeTillLight : Infinity;
-                                                            const playing = relTick >= 0 && relTick >= adjCum && relTick < adjNext;
-                                                            const color = playing ? "{BABYBLUE}" : "{WHITE}";
-                                                            const typeLabel = entry.itemType === SequenceItemType.Shell ? "Shell"
-                                                                : entry.itemType === SequenceItemType.GroundEffect ? "G.E."
-                                                                    : "Unknown";
-                                                            return [
-                                                                playing ? ">" : "",
-                                                                `${color}${String(i + 1)}`,
-                                                                `${color}${ticksToShortTimeString(entry.cumulativeTimeTillLight)}`,
-                                                                `${color}${entry.itemName || "[Unnamed]"}`,
-                                                                `${color}${entry.GetSpriteString()}`,
-                                                                `${color}${typeLabel}`,
-                                                                `${color}${getLaunchSiteName(entry)}`
-                                                            ];
-                                                        });
-                                                    }),
+                                                    (items, relativeTick) => createExpandedSequenceRows(items, relativeTick)),
                                                 columns: [
                                                     { header: "", width: 14 },
                                                     { header: "{WHITE}#", width: 24 },
@@ -1225,15 +852,8 @@ export function createSequenceTab() {
                                                 selectedCell: compute(selectedExpandedIndex, i => i === undefined ? null : { row: i, column: 0 }),
                                                 onClick: row => {
                                                     const items = editedSequenceItems.get();
-                                                    const withParent: { parentIndex: number, cumTime: number }[] = [];
-                                                    for (let i = 0; i < items.length; i++) {
-                                                        const shots = flattenScheduledEntryToShots(items[i]);
-                                                        for (const shot of shots) {
-                                                            withParent.push({ parentIndex: i, cumTime: shot.cumulativeTimeTillLight });
-                                                        }
-                                                    }
-                                                    withParent.sort((a, b) => a.cumTime - b.cumTime);
-                                                    const clicked = withParent[row];
+                                                    const flattened = flattenSequenceEntriesWithParents(items);
+                                                    const clicked = flattened[row];
                                                     if (!clicked) return;
                                                     const parentIdx = clicked.parentIndex;
                                                     selectedEntryIndex.set(parentIdx);

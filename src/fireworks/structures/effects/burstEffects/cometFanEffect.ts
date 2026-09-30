@@ -40,17 +40,17 @@ export class CometFanEffect extends BurstEffect {
 					break;
 				case "colour-sequence-trail":
 					{
-						let col = this.colours.colourList[Math.min(Math.round(this.colours.colourList.length / this.numberComets * i), this.colours.colourList.length - 1)];
+						let col = this.colours.getColourList()[Math.min(Math.round(this.colours.colourList.length / this.numberComets * i), this.colours.colourList.length - 1)];
 						shotColours = new ShellColours(this.colours.getColour("head"), col, col);
 					} break;
 				case "colour-sequence-head":
 					{
-						let col = this.colours.colourList[Math.min(Math.round(this.colours.colourList.length / this.numberComets * i), this.colours.colourList.length - 1)];
+						let col = this.colours.getColourList()[Math.min(Math.round(this.colours.colourList.length / this.numberComets * i), this.colours.colourList.length - 1)];
 						shotColours = new ShellColours(col, this.colours.getColour("trail1"), this.colours.getColour("trail2"));
 					} break;
 				case "colour-sequence":
 					{
-						let col = this.colours.colourList[Math.min(Math.round(this.colours.colourList.length / this.numberComets * i), this.colours.colourList.length - 1)];
+						let col = this.colours.getColourList()[Math.min(Math.round(this.colours.colourList.length / this.numberComets * i), this.colours.colourList.length - 1)];
 						shotColours = new ShellColours(col, col, col);
 					} break;
 			}
@@ -75,11 +75,11 @@ export class CometFanEffect extends BurstEffect {
 			case "2-col-alternating":
 				return sprite(GetColouredEffectSprite("effectCometFan", this.colours.getColour("trail1A")));
 			case "colour-sequence-trail":
-				return sprite(GetColouredEffectSprite("effectCometFan", this.colours.colourList[0]));	
+				return sprite(GetColouredEffectSprite("effectCometFan", this.colours.getColourList()[0]));
 			case "colour-sequence-head":
-				return sprite(GetColouredEffectSprite("effectCometFan", this.colours.colourList[0]));
+				return sprite(GetColouredEffectSprite("effectCometFan", this.colours.getColourList()[0]));
 			case "colour-sequence":
-				return sprite(GetColouredEffectSprite("effectCometFan", this.colours.colourList[0]));
+				return sprite(GetColouredEffectSprite("effectCometFan", this.colours.getColourList()[0]));
 		}
 	}
 }

@@ -16,6 +16,7 @@ import { colouredButton } from "../ColouredButton";
 import { beginPaletteTest } from "../../fireworks/testPaletteMode";
 import { SerializedLoadEditorState } from "../../fireworks/parkStorage";
 import { confirmDiscardChanges } from "../discardChangesWindow";
+import { deepEqual } from "../../fireworks/helpers";
 
 const DEFAULT_LOAD_EDITOR = {
 	name: "",
@@ -55,6 +56,8 @@ function getAddEffectTypeLabels(): string[] {
 			sprite(GetColouredEffectSprite("effectMicroBurst", Colour.BrightRed)) + " Micro Burst",
 			sprite(GetColouredEffectSprite("effectCrackle", Colour.BrightYellow)) + " Crackle",
 			sprite(GetColouredEffectSprite("effectFlyingFish", 9)) + " Flying Fish",
+			sprite(GetColouredEffectSprite("effectDiabolo", 30)) + " Diabolo",
+			sprite(GetColouredEffectSprite("effectPrecisionBurst", Colour.BrightYellow)) + " Precision Burst",
 		];
 	}
 	return addEffectTypeLabels;
@@ -70,6 +73,8 @@ const addEffectTypes: EffectType[] = [
 	EffectType.MicroBurst,
 	EffectType.Crackle,
 	EffectType.FlyingFish,
+	EffectType.Diabolo,
+	EffectType.PrecisionBurst,
 ];
 
 function onTestLoadsButtonClick() {
@@ -169,7 +174,7 @@ export function isLoadEditorDirty(): boolean {
 
 	const currentData = currentEffects.map(e => e.toParkData());
 	const savedData = saved.effects.map(e => e.toParkData());
-	return JSON.stringify(currentData) !== JSON.stringify(savedData);
+	return !deepEqual(currentData, savedData);
 }
 
 function loadSelectedLoad(index: number): void {

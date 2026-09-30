@@ -17,6 +17,7 @@ import { colouredButton } from "../ColouredButton";
 import { beginPaletteTest } from "../../fireworks/testPaletteMode";
 import { SerializedGroundEffectEditorState } from "../../fireworks/parkStorage";
 import { confirmDiscardChanges } from "../discardChangesWindow";
+import { deepEqual } from "../../fireworks/helpers";
 
 const DEFAULT_GROUND_EFFECT_EDITOR = {
 	name: "",
@@ -54,6 +55,7 @@ function getAddEffectTypeLabels(): string[] {
 			sprite(GetColouredEffectSprite("effectCometMine", Colour.LightPurple)) + " Comet Mine",
 			sprite(GetColouredEffectSprite("effectCometFan", Colour.BrightGreen)) + " Comet Fan",
 			sprite(GetColouredEffectSprite("effectFountain", Colour.LightOrange)) + " Fountain",
+			sprite(GetColouredEffectSprite("effectRomanCandle", Colour.BrightRed)) + " Roman Candle",
 			sprite(GetColouredEffectSprite("effectWisp", Colour.White)) + " Tourbillion Rising Wisp",
 		];
 	}
@@ -66,6 +68,7 @@ const addEffectTypes: EffectType[] = [
 	EffectType.Comet,
 	EffectType.CometFan,
 	EffectType.Fountain,
+	EffectType.RomanCandle,
 	EffectType.TourbillionRisingWisp,
 ];
 
@@ -266,7 +269,7 @@ export function isGroundEffectEditorDirty(): boolean {
 	};
 	const currentData = currentEffects.map(comparableData);
 	const savedData = saved.effects.map(comparableData);
-	return JSON.stringify(currentData) !== JSON.stringify(savedData);
+	return !deepEqual(currentData, savedData);
 }
 
 function resetEditor(): void {

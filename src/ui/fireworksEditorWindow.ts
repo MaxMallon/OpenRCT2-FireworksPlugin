@@ -85,7 +85,7 @@ function getFireworksWindow()
 			}),
 			tab({
 				onOpen: () => { setMainWindowColours([Colour.DarkBlue, Colour.LightBrown]); collapseAscendEffectsPanel(); },
-				onClose: () => resizeFireworksWindow(640, 425),
+				onClose: () => resizeFireworksWindow(640, 450),
 				image: 	customImageFor("shellTab"),
 				content: createShellsTab()
 			}),

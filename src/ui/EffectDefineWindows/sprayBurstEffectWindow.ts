@@ -8,6 +8,8 @@ const explanation: ExplanationParagraph[] = [
 	{ term: "Density", description: "Affects number of comets", height: 14 },
 	{ term: "Size", description: "Physical size of effect, affects duration\nof the effect", height: 28 },
 	{ term: "Extra Longevity", description: "Additional persistence in ticks", height: 14 },
+	{ term: "Angle", description: "Spread angle of each spray", height: 14 },
+	{ term: "Vertical Spread", description: "Controls the variation in spray speed", height: 14 },
 	{ term: "Colour Sequence", description: "The colours of sprays to use in random order", height: 14 },
 ];
 
@@ -16,6 +18,8 @@ export function openSprayBurstEffectWindow(effect: SprayBurstEffect | undefined,
 	const size = store(effect?.size ?? 80);
 	const physicalSize = store(effect?.physicalSize ?? 3);
 	const extraLongevity = store(effect?.extraLongevity ?? 0);
+	const sprayAngle = store(effect?.sprayAngle ?? 2);
+	const verticalSpread = store(effect?.verticalSpread ?? 0.92);
 	const sizePresets = [
 		{ label: "S", size: 60, physicalSize: 2, extraLongevity: 0 },
 		{ label: "M", size: 80, physicalSize: 3, extraLongevity: 20 },
@@ -45,6 +49,8 @@ export function openSprayBurstEffectWindow(effect: SprayBurstEffect | undefined,
 			createNumberRow("Density", size, 50, 150),
 			createNumberRow("Size", physicalSize, 1, 6, 0.1),
 			createNumberRow("Extra Longevity", extraLongevity, 0, 100),
+			createNumberRow("Angle", sprayAngle, 0, 180, 1),
+			createNumberRow("Vertical Spread", verticalSpread, 0, 1, 0.01),
 			createEffectSizePresetRow(sizePresets, preset => {
 				size.set(preset.size);
 				physicalSize.set(preset.physicalSize);
@@ -54,7 +60,7 @@ export function openSprayBurstEffectWindow(effect: SprayBurstEffect | undefined,
 		],
 		onSave: () => {
 			applyLoadColoursEditor(colours);
-			onSave(new SprayBurstEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours));
+			onSave(new SprayBurstEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours, sprayAngle.get(), verticalSpread.get()));
 		}
 	});
 }

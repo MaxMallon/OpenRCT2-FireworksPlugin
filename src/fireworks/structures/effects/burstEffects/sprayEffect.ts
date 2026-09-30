@@ -80,40 +80,34 @@ export class SprayEffectFromAir extends SprayEffect {
 
 
 	override Make(posOri: CoordsXYZ, _velocity: CoordsXYZ): Effect | undefined {
-		// baseDir should be a vector {x, y, z} specifying the *direction* you want to shoot
-		this.spread = DegreeToRad(this.spread);
-
-		// normalize baseDir
-		let mag = Math.sqrt(this.baseDir.x * this.baseDir.x + this.baseDir.y * this.baseDir.y + this.baseDir.z * this.baseDir.z);
-		let bx = this.baseDir.x / mag;
-		let by = this.baseDir.y / mag;
-		let bz = this.baseDir.z / mag;
-		let speedFactor = (this.thicknessSpread + Math.random() * (1 - this.thicknessSpread));
+		// Sample a cone in local space (+Z is the spray axis), then rotate it to baseDir.
+		// Use the configured diameter as the visible cone deviation limit. This keeps
+		// small nonzero angles distinguishable while spread=0 remains a line.
+		const spreadRad = DegreeToRad(this.spread);
+		const magnitude = Math.sqrt(this.baseDir.x * this.baseDir.x + this.baseDir.y * this.baseDir.y + this.baseDir.z * this.baseDir.z) || 1;
+		const bx = this.baseDir.x / magnitude;
+		const by = this.baseDir.y / magnitude;
+		const bz = this.baseDir.z / magnitude;
+		const tilt = Math.acos(bz);
+		const azimuth = Math.atan2(bx, by);
+		const sinTilt = Math.sin(tilt);
+		const cosTilt = Math.cos(tilt);
+		const sinAzimuth = Math.sin(azimuth);
+		const cosAzimuth = Math.cos(azimuth);
 
 		for (let i = 0; i < this.amount; i++) {
-			// Random small deviation
-			let dx = (Math.random() - 0.5) * 2 * this.spread;
-			let dy = (Math.random() - 0.5) * 2 * this.spread;
-			let dz = (Math.random() - 0.5) * 2 * this.spread;
-
-			// Perturbed direction
-			let dirx = bx + dx;
-			let diry = by + dy;
-			let dirz = bz + dz;
-
-			// Re-normalize direction
-			let magDir = Math.sqrt(dirx * dirx + diry * diry + dirz * dirz);
-			dirx /= magDir;
-			diry /= magDir;
-			dirz /= magDir;
-
-			let vx = dirx * this.speed * speedFactor;
-			let vy = diry * this.speed * speedFactor;
-			let vz = (dirz * this.speed * speedFactor + 1.5 * counterGravity1sec) * zScaleOffset;
-			/*if (vx > 0)
-				vx *= 1.4;
-			if (vy > 0)
-				vy *= 1.4*/
+			const devTilt = Math.random() * spreadRad;
+			const devAzimuth = Math.random() * Math.PI * 2;
+			const localX = Math.sin(devTilt) * Math.cos(devAzimuth);
+			const localY = Math.sin(devTilt) * Math.sin(devAzimuth);
+			const localZ = Math.cos(devTilt);
+			const directionX = sinAzimuth * cosTilt * localX - cosAzimuth * localY + sinAzimuth * sinTilt * localZ;
+			const directionY = cosAzimuth * cosTilt * localX + sinAzimuth * localY + cosAzimuth * sinTilt * localZ;
+			const directionZ = -sinTilt * localX + cosTilt * localZ;
+			const speedFactor = this.thicknessSpread + Math.random() * (1 - this.thicknessSpread);
+			const vx = directionX * this.speed * speedFactor;
+			const vy = directionY * this.speed * speedFactor;
+			const vz = (directionZ * this.speed * speedFactor + 1.5 * counterGravity1sec) * zScaleOffset;
 			SpawnLight(posOri, { x: vx, y: vy, z: vz }, this.colour, this.colour, this.lifeTime + Math.random() * 30);
 		}
 

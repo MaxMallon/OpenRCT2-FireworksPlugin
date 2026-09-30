@@ -1,7 +1,7 @@
 ﻿import { Colour } from "openrct2-flexui";
-import { LoadColours } from "../../ColourStructures";
+import { ColourOverridable, LoadColours } from "../../ColourStructures";
 import { SpawnLight } from "../../../particleSpawner";
-import { EmitterEffect, EffectType } from "../../Effect";
+import { ColourOverrideResolver, EmitterEffect, EffectType } from "../../Effect";
 import { GetColouredEffectSprite, sprite } from "../../../../img/images";
 import { counterGravity1sec } from "../../../helpers";
 
@@ -23,13 +23,20 @@ export class TourbillionRisingWispEffect extends EmitterEffect
 	override readonly className: string = "TourbillionRisingWispEffect";
 
 	constructor(
-		public colour: Colour,
+		colour: Colour | ColourOverridable,
 		public randomness: number = 80,
 		public particle: CrashedVehicleParticle | null = null,
 		timeLeft: number = TourbillionRisingWispEffect.TOTAL_TICKS,
 		position: string | CoordsXYZ = { x: 0, y: 0, z: 0 }
 	) {
 		super(EffectType.TourbillionRisingWisp, TourbillionRisingWispEffect.TOTAL_TICKS, timeLeft, 0 as unknown as LoadColours, position);
+		this.colour = ColourOverridable.fromParkData(colour);
+	}
+
+	public colour: ColourOverridable;
+
+	override applyColourOverride(resolve: ColourOverrideResolver): void {
+		this.colour = resolve(this.colour);
 	}
 
 	override toParkData(): any
@@ -74,7 +81,7 @@ export class TourbillionRisingWispEffect extends EmitterEffect
 			// Spawn the wisp ball with zero initial velocity (we drive it manually)
 			let particle = SpawnLight(
 				posOri, { x: 0, y: 0, z: 0 },
-				this.colour, this.colour,
+				this.colour.colour, this.colour.colour,
 				this.duration, true
 			);
 			if (particle) {
@@ -134,7 +141,7 @@ export class TourbillionRisingWispEffect extends EmitterEffect
 						x: xx + ru * width * e1x + rv * width * e2x,
 						y: yy + ru * width * e1y + rv * width * e2y,
 						z: zz + ru * width * e1z + rv * width * e2z
-					}, { x: 0, y: 0, z: counterGravity1sec / 2 }, this.colour, this.colour, 8 * i);
+					}, { x: 0, y: 0, z: counterGravity1sec / 2 }, this.colour.colour, this.colour.colour, 8 * i);
 				}
 			}
 		}
@@ -145,6 +152,6 @@ export class TourbillionRisingWispEffect extends EmitterEffect
 	}
 
 	override GetSpriteString(): string {
-		return sprite(GetColouredEffectSprite("effectWisp", this.colour));
+		return sprite(GetColouredEffectSprite("effectWisp", this.colour.colour));
 	}
 }

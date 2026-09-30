@@ -12,12 +12,12 @@ import { GetColouredEffectSprite, sprite } from "../../../../img/images";
 export class PalmEffect extends BurstEffect {
 	override readonly className: string = "PalmEffect";
 
-	constructor(size: number, physicalSize: number, extraLongevity: number, colours: LoadColours, public crackle: boolean, public bigHead: boolean = true, public trailDensity: number = 0.5, public trailWidth: number = 3, public azimuth: number = 0, public tilt: number = 0, public randomAngle: boolean = false) {
-		super(EffectType.Palm, size, physicalSize, extraLongevity, colours);
+	constructor(size: number, physicalSize: number, extraLongevity: number, colours: LoadColours, public crackle: boolean, public bigHead: boolean = true, public trailDensity: number = 0.5, public trailWidth: number = 3, azimuth: number = 0, tilt: number = 0, randomAngle: boolean = false, public sprayAngle: number = 2, public verticalSpread: number = 0.92) {
+		super(EffectType.Palm, size, physicalSize, extraLongevity, colours, azimuth, tilt, randomAngle);
 	}
 
 	static fromParkData(effect: any): PalmEffect {
-		return new PalmEffect(effect?.size ?? 0, effect?.physicalSize ?? 0, effect?.extraLongevity ?? 0, LoadColours.fromParkData(effect?.colours), effect?.crackle ?? false, effect?.bigHead ?? true, effect?.trailDensity ?? 0.5, effect?.trailWidth ?? 3, effect?.azimuth ?? 0, effect?.tilt ?? 0, effect?.randomAngle ?? false);
+		return new PalmEffect(effect?.size ?? 0, effect?.physicalSize ?? 0, effect?.extraLongevity ?? 0, LoadColours.fromParkData(effect?.colours), effect?.crackle ?? false, effect?.bigHead ?? true, effect?.trailDensity ?? 0.5, effect?.trailWidth ?? 3, effect?.azimuth ?? 0, effect?.tilt ?? 0, effect?.randomAngle ?? false, effect?.sprayAngle ?? 2, effect?.verticalSpread ?? 0.92);
 	}
 
 	override getDuration(): number {
@@ -32,41 +32,39 @@ export class PalmEffect extends BurstEffect {
 		const radiusRatio = this.physicalSize / this.size;
 		let rows = maxCircumference / 2 / distance;
 
-		if (this.randomAngle) {
-			this.azimuth = Math.random() * 360;
-			this.tilt = Math.random() * 360;
-		}
+		// Roll the per-burst angles into locals. Make() must never write to the
+		// blueprint: burst effects are fired straight off the stored definition.
+		const azimuthDeg = this.randomAngle ? Math.random() * 360 : this.azimuth;
+		const tiltDeg = this.randomAngle ? Math.random() * 360 : this.tilt;
 		// azimuth/tilt are stored in degrees (matching the UI), convert once up front
-		const azimuthRad = DegreeToRad(this.azimuth);
-		const tiltRad = DegreeToRad(this.tilt);
+		const azimuthRad = DegreeToRad(azimuthDeg);
+		const tiltRad = DegreeToRad(tiltDeg);
 
 		for (let i = 0; i < rows; i++) {
 			let angle = (Math.PI / rows) * i;
 			let radius = this.size * Math.sin(angle);
 			let circumferance = radius * Math.PI * 2;
 			let adjustedZRadius = this.size * zScaleOffset * radiusRatio;
-			let z = adjustedZRadius * Math.cos(angle);
+			let baseZ = adjustedZRadius * Math.cos(angle);
 			let stepsAtHeight = Math.ceil(circumferance / distance);
 
 
-			if (z > 0)
-				z *= 1.05;
+			if (baseZ > 0)
+				baseZ *= 1.05;
 			for (let j = 0; j < stepsAtHeight; j++) {
 				let a = j * Math.PI * 2 / stepsAtHeight;
-				let x = radiusRatio * radius * Math.cos(a);
-				let y = radiusRatio * radius * Math.sin(a);
-				if (x > 0)
-					x *= 1.4;
-				if (y > 0)
-					y *= 1.4
+				let rawX = radiusRatio * radius * Math.cos(a);
+				let rawY = radiusRatio * radius * Math.sin(a);
+				if (rawX > 0)
+					rawX *= 1.4;
+				if (rawY > 0)
+					rawY *= 1.4
 				// tilt around the X axis, then rotate around the vertical (Z) axis, so azimuth only changes the tilt direction
-				const yTilted = y * Math.cos(tiltRad) - z * Math.sin(tiltRad);
-				const zTilted = y * Math.sin(tiltRad) + z * Math.cos(tiltRad);
-				const xRotated = x * Math.cos(azimuthRad) - yTilted * Math.sin(azimuthRad);
-				const yRotated = x * Math.sin(azimuthRad) + yTilted * Math.cos(azimuthRad);
-				x = xRotated;
-				y = yRotated;
-				z = zTilted;
+				const yTilted = rawY * Math.cos(tiltRad) - baseZ * Math.sin(tiltRad);
+				const zTilted = rawY * Math.sin(tiltRad) + baseZ * Math.cos(tiltRad);
+				let x = rawX * Math.cos(azimuthRad) - yTilted * Math.sin(azimuthRad);
+				let y = rawX * Math.sin(azimuthRad) + yTilted * Math.cos(azimuthRad);
+				let z = zTilted;
 				let lineColours = new ShellColours();
 
 				let load: ShellLoad = new ShellLoad("", ShellLoad.explodeAtEnd, undefined, new Load([]));
@@ -126,8 +124,8 @@ export class PalmEffect extends BurstEffect {
 						break;
 				}
 				if (this.colours.pattern == "sprays-mixed") {
-					let colour = this.colours.colourList[Math.floor(Math.random() * this.colours.colourList.length)];
-					let spray = new SprayEffectFromAir(20, { x, y, z }, 80 + this.extraLongevity, this.physicalSize * tilePerSecond, 2, 0.7, colour);
+					let colour = this.colours.getColourList()[Math.floor(Math.random() * this.colours.colourList.length)];
+					let spray = new SprayEffectFromAir(20, { x, y, z }, 80 + this.extraLongevity, this.physicalSize * tilePerSecond, this.sprayAngle, this.verticalSpread, colour);
 					spray.Make(posOri, velocity);
 				}
 				else {
@@ -143,9 +141,9 @@ export class PalmEffect extends BurstEffect {
 	
 	override GetSpriteString(): string {
 		if (this.colours.pattern == "colour-sequence" && this.colours.colourList.length > 0) 
-			return sprite(GetColouredEffectSprite("effectPalm", this.colours.colourList[0]));
+			return sprite(GetColouredEffectSprite("effectPalm", this.colours.getColourList()[0]));
 		else if (this.colours.pattern == "sprays-mixed" && this.colours.colourList.length > 0)
-			return sprite(GetColouredEffectSprite("effectSprayBurst", this.colours.colourList[0]));
+			return sprite(GetColouredEffectSprite("effectSprayBurst", this.colours.getColourList()[0]));
 		else if (this.colours.pattern == "comets-one-type")
 			return sprite(GetColouredEffectSprite("effectPalm", this.colours.getColour("trail1")));
 		else
@@ -156,12 +154,12 @@ export class PalmEffect extends BurstEffect {
 export class SprayBurstEffect extends PalmEffect {	
 	override readonly className: string = "SprayBurstEffect";
 
-	constructor(size: number, physicalSize: number, extraLongevity: number, colours: LoadColours) {
-		super(size, physicalSize, extraLongevity, colours, false, false, 0, 0, 0, 0, false);
+	constructor(size: number, physicalSize: number, extraLongevity: number, colours: LoadColours, sprayAngle: number = 2, verticalSpread: number = 0.92) {
+		super(size, physicalSize, extraLongevity, colours, false, false, 0, 0, 0, 0, false, sprayAngle, verticalSpread);
 		this.type = EffectType.SprayBurst;
 	}
 
 	static override fromParkData(effect: any): SprayBurstEffect {
-		return new SprayBurstEffect(effect?.size ?? 0, effect?.physicalSize ?? 0, effect?.extraLongevity ?? 0, LoadColours.fromParkData(effect?.colours));
+		return new SprayBurstEffect(effect?.size ?? 0, effect?.physicalSize ?? 0, effect?.extraLongevity ?? 0, LoadColours.fromParkData(effect?.colours), effect?.sprayAngle ?? 2, effect?.verticalSpread ?? 0.92);
 	}
 }

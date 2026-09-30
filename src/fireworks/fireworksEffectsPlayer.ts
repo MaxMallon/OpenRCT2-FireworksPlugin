@@ -1,13 +1,14 @@
 import { Colour } from "openrct2-flexui";
-import { counterGravity1sec } from "./helpers";
-import { cloneEffect, cloneShellBlueprint } from "./cloneHelpers";
+import { counterGravity1sec, RotatePolarAngles } from "./helpers";
+import { cloneEffect, cloneGroundEffect, cloneLoad, cloneShellBlueprint } from "./cloneHelpers";
+import { ColourOverridable, ColourOverrideSlot } from "./structures/ColourStructures";
 import { resolveLaunchSitePosition } from "./persistent";
 import { IncrementDelayedShotsCount, IncrementLaunchedShotsCount, IncrementSkippedShotsCount, SpawnLight, SpawnLightCluster } from "./particleSpawner";
 import * as persistent from "./persistent";
 import { TrailEffect } from "./structures/effects/EmitterEffects/trailEffect";
 import type { PlaybackState, SerializedPlayerState, SerializedExplosion } from "./parkStorage";
 import { decodeEffect } from "./parkStorage";
-import { EmitterEffect } from "./structures/Effect";
+import { EmitterEffect, Effect } from "./structures/Effect";
 import { Shell, GroundEffect, ShellFactorySource, ShotHeadType, setShellLauncher, setGroundEffectLauncher } from "./structures/Firework";
 import { SequenceEntry, Sequence, SequenceItemType } from "./structures/Sequence";
 import { ShellLoad } from "./structures/ShellLoad";
@@ -24,6 +25,8 @@ class FireworksPlayer {
 	readonly fireworksToBeShot: SequenceEntry[] = [];
 	/** Accumulated tick delay from failed shots. All planned times are shifted forward by this amount. */
 	tickOffset: number = 0;
+	/** Palette handed down from the outer sequence entry that spawned this player, for chained nested overrides. */
+	inheritedPalette?: (Colour | undefined)[];
 
 	get isIdle(): boolean {
 		return this.fireworksToBeShot.length === 0;
@@ -50,7 +53,11 @@ class FireworksPlayer {
 				item.timeTillLight,
 				normalizeFrame(item.cumulativeTimeTillLight) + offset,
 				item.nextItemAfterEnd,
-				item.runtimeItem
+				item.runtimeItem,
+				item.positionOverride,
+				item.colourOverrides.map((value, index) => ColourOverrideSlot.fromParkData(value, index + 1)),
+				item.colourOverrideMode,
+				item.colourOverrideSequenceName
 			));
 		}
 		this.fireworksToBeShot.sort((a, b) => a.cumulativeTimeTillLight - b.cumulativeTimeTillLight);
@@ -68,22 +75,41 @@ class FireworksPlayer {
 					? scheduledEntry.runtimeItem as Sequence
 					: persistent.resolveSequence(scheduledEntry.itemName);
 				if (seq) {
-					AddFireworksPlayer(seq, scheduledEntry.cumulativeTimeTillLight + this.tickOffset);
+					const ownPalette = resolveEntryColourPalette(scheduledEntry, this.inheritedPalette);
+					const childPalette = ownPalette.some(colour => colour !== undefined) ? ownPalette : this.inheritedPalette;
+					AddFireworksPlayer(seq, scheduledEntry.cumulativeTimeTillLight + this.tickOffset, childPalette);
 				}
 				continue;
 			}
 
 			let success = false;
+			const positionOverride = scheduledEntry.positionOverride.trim();
 			if (scheduledEntry.runtimeItem instanceof Shell) {
-				success = lightShell(scheduledEntry.runtimeItem as Shell);
+				const shellClone = cloneShellBlueprint(scheduledEntry.runtimeItem as Shell);
+				if (positionOverride) shellClone.position = positionOverride;
+				applyEntryColourOverrides(shellClone, scheduledEntry, this.inheritedPalette);
+				success = lightShell(shellClone);
 			} else if (scheduledEntry.runtimeItem instanceof GroundEffect) {
-				success = lightGroundEffect(scheduledEntry.runtimeItem as GroundEffect);
+				const groundEffectClone = cloneGroundEffect(scheduledEntry.runtimeItem as GroundEffect);
+				if (positionOverride) groundEffectClone.position = positionOverride;
+				applyEntryColourOverrides(groundEffectClone, scheduledEntry, this.inheritedPalette, true);
+				success = lightGroundEffect(groundEffectClone);
 			} else if (scheduledEntry.itemType === SequenceItemType.Shell) {
 				const shell = persistent.shellMap.get(scheduledEntry.itemName.trim());
-				if (shell) success = lightShell(cloneShellBlueprint(shell));
+				if (shell) {
+					const shellClone = cloneShellBlueprint(shell);
+					if (positionOverride) shellClone.position = positionOverride;
+					applyEntryColourOverrides(shellClone, scheduledEntry, this.inheritedPalette);
+					success = lightShell(shellClone);
+				}
 			} else if (scheduledEntry.itemType === SequenceItemType.GroundEffect) {
 				const ge = persistent.groundEffectMap.get(scheduledEntry.itemName.trim());
-				if (ge) success = lightGroundEffect(ge);
+				if (ge) {
+					const geToLight = cloneGroundEffect(ge);
+					if (positionOverride) geToLight.position = positionOverride;
+					applyEntryColourOverrides(geToLight, scheduledEntry, this.inheritedPalette, true);
+					success = lightGroundEffect(geToLight);
+				}
 			}
 			if (!success && persistent.interruptWhenTooManyParticles) {
 				// Put the failed shot back and push all of this player's remaining shots
@@ -125,18 +151,23 @@ export function collectShotsInRange(sequence: Sequence, startTime: number, endTi
 		}
 
 		if (absoluteTime >= startTime && absoluteTime <= endTime) {
-			collected.push(new SequenceEntry(entry.itemName, entry.itemType, 0, absoluteTime, entry.nextItemAfterEnd, entry.runtimeItem));
+			collected.push(new SequenceEntry(entry.itemName, entry.itemType, 0, absoluteTime, entry.nextItemAfterEnd, entry.runtimeItem, entry.positionOverride, entry.colourOverrides.map((value, index) => ColourOverrideSlot.fromParkData(value, index + 1)), entry.colourOverrideMode, entry.colourOverrideSequenceName));
 		}
 	}
 }
 
-export function flattenScheduledEntryToShots(entry: SequenceEntry, cumulativeOverride?: number): SequenceEntry[] {
+export function flattenScheduledEntryToShots(entry: SequenceEntry, cumulativeOverride?: number, inheritedPalette?: (Colour | undefined)[]): SequenceEntry[] {
 	const absoluteCumulativeTime = cumulativeOverride === undefined
 		? normalizeFrame(entry.cumulativeTimeTillLight)
 		: normalizeFrame(cumulativeOverride);
 
 	if (entry.itemType !== SequenceItemType.Sequence) {
-		return [new SequenceEntry(entry.itemName, entry.itemType, 0, absoluteCumulativeTime, entry.nextItemAfterEnd, entry.runtimeItem)];
+		// Bake the chained ancestor palette into the leaf's own slots so previews stay correct without further context.
+		const bakedColourOverrides = entry.colourOverrides.map((value, index) => {
+			const slot = ColourOverrideSlot.fromParkData(value, index + 1);
+			return new ColourOverrideSlot(resolveOverrideSlotColour(slot, inheritedPalette), slot.overridable, slot.enabled, slot.index);
+		});
+		return [new SequenceEntry(entry.itemName, entry.itemType, 0, absoluteCumulativeTime, entry.nextItemAfterEnd, entry.runtimeItem, entry.positionOverride, bakedColourOverrides, entry.colourOverrideMode, entry.colourOverrideSequenceName)];
 	}
 
 	const sequence = persistent.resolveSequence(entry.itemName);
@@ -144,11 +175,13 @@ export function flattenScheduledEntryToShots(entry: SequenceEntry, cumulativeOve
 
 	const sequenceOffset = absoluteCumulativeTime;
 	const flattenedEntries: SequenceEntry[] = [];
+	const ownPalette = resolveEntryColourPalette(entry, inheritedPalette);
+	const childPalette = ownPalette.some(colour => colour !== undefined) ? ownPalette : inheritedPalette;
 
 	for (let index = 0; index < sequence.items.length; index++) {
 		const child = sequence.items[index];
 		const childAbsoluteTime = normalizeFrame(child.cumulativeTimeTillLight) + sequenceOffset;
-		const childShots = flattenScheduledEntryToShots(child, childAbsoluteTime);
+		const childShots = flattenScheduledEntryToShots(child, childAbsoluteTime, childPalette);
 		for (let shotIndex = 0; shotIndex < childShots.length; shotIndex++) {
 			flattenedEntries.push(childShots[shotIndex]);
 		}
@@ -211,8 +244,9 @@ export function LoadFireworks(fireworks: Sequence | Shell, _startTime: number = 
 }
 
 /** Adds a sequence player to the pool without discarding existing players (for concurrent shows). */
-export function AddFireworksPlayer(sequence: Sequence, offset: number = 0): void {
+export function AddFireworksPlayer(sequence: Sequence, offset: number = 0, inheritedPalette?: (Colour | undefined)[]): void {
 	const player = new FireworksPlayer();
+	player.inheritedPalette = inheritedPalette;
 	player.loadSequenceItems(sequence, offset);
 	activePlayers.push(player);
 }
@@ -269,7 +303,8 @@ export function Stop(): void {
  */
 export function getPlayersSnapshot(): SerializedPlayerState[] {
 	return activePlayers.map(player => ({
-		fireworksToBeShot: player.fireworksToBeShot.map(entry => entry.toParkData())
+		fireworksToBeShot: player.fireworksToBeShot.map(entry => entry.toParkData()),
+		inheritedPalette: player.inheritedPalette?.map(colour => colour ?? null)
 	}));
 }
 
@@ -306,6 +341,7 @@ export function restorePlayersFromSnapshot(playback: PlaybackState): void {
 	if (playback.fireworkEffectsActive && playback.players && playback.players.length > 0) {
 		for (const playerData of playback.players) {
 			const player = new FireworksPlayer();
+			player.inheritedPalette = playerData.inheritedPalette?.map(colour => colour === null ? undefined : colour);
 			player.fireworksToBeShot.length = 0;
 			for (const entryData of playerData.fireworksToBeShot ?? []) {
 				player.fireworksToBeShot.push(SequenceEntry.fromParkData(entryData));
@@ -341,13 +377,42 @@ export function restorePlayersFromSnapshot(playback: PlaybackState): void {
 	}
 }
 
-export function explodeLoad(load: Load, posOri: CoordsXYZ, velocity: CoordsXYZ): void {
+/** Rotates an effect's own azimuth/tilt (if it has them, directly or per-item, like Precision Burst) by the shell's load orientation, without mutating the shared blueprint. */
+function applyLoadRotation<T extends Effect>(effect: T, loadAzimuth: number, loadTilt: number): T {
+	if (loadAzimuth === 0 && loadTilt === 0) return effect;
+	const angled = effect as unknown as { azimuth?: number; tilt?: number };
+	const withItems = effect as unknown as { items?: { azimuth?: number; tilt?: number }[] };
+	const hasOwnAngle = typeof angled.azimuth === "number" || typeof angled.tilt === "number";
+	const hasItemAngles = Array.isArray(withItems.items);
+	if (!hasOwnAngle && !hasItemAngles) return effect;
+
+	const rotated = cloneEffect(effect);
+	const rotatedAngled = rotated as unknown as { azimuth?: number; tilt?: number };
+	if (typeof rotatedAngled.azimuth === "number" && typeof rotatedAngled.tilt === "number") {
+		const angles = RotatePolarAngles(rotatedAngled.azimuth, rotatedAngled.tilt, loadAzimuth, loadTilt);
+		rotatedAngled.azimuth = angles.azimuth;
+		rotatedAngled.tilt = angles.tilt;
+	}
+
+	const rotatedItems = rotated as unknown as { items?: { azimuth?: number; tilt?: number }[] };
+	if (Array.isArray(rotatedItems.items)) {
+		rotatedItems.items = rotatedItems.items.map(item => {
+			const { azimuth, tilt } = RotatePolarAngles(item.azimuth ?? 0, item.tilt ?? 0, loadAzimuth, loadTilt);
+			return { ...item, azimuth, tilt };
+		});
+	}
+
+	return rotated as unknown as T;
+}
+
+export function explodeLoad(load: Load, posOri: CoordsXYZ, velocity: CoordsXYZ, loadAzimuth: number = 0, loadTilt: number = 0): void {
 	load.effects.forEach(effect => {
-		if (effect instanceof EmitterEffect) {
-			AddAnchoredEmitterToEmit(cloneEffect(effect) as EmitterEffect, posOri, velocity);
+		const rotatedEffect = applyLoadRotation(effect, loadAzimuth, loadTilt);
+		if (rotatedEffect instanceof EmitterEffect) {
+			AddAnchoredEmitterToEmit(cloneEffect(rotatedEffect) as EmitterEffect, posOri, velocity);
 			return;
 		}
-		effect.Make(posOri, velocity);
+		rotatedEffect.Make(posOri, velocity);
 	});
 }
 
@@ -355,7 +420,7 @@ function explodeShellLoad(shellLoad: ShellLoad): void {
 	const particle = shellLoad.particle!;
 	const load = shellLoad.runtimeLoad ?? persistent.loadMap.get(shellLoad.loadName.trim());
 	if (!load) return;
-	explodeLoad(load, { x: particle.x, y: particle.y, z: particle.z }, { x: particle.acceleration.x, y: particle.acceleration.y, z: particle.acceleration.z });
+	explodeLoad(load, { x: particle.x, y: particle.y, z: particle.z }, { x: particle.acceleration.x, y: particle.acceleration.y, z: particle.acceleration.z }, shellLoad.loadAzimuth, shellLoad.loadTilt);
 }
 
 function lightShell(shell: Shell): boolean {
@@ -366,16 +431,20 @@ function lightShell(shell: Shell): boolean {
 	if (!pos)
 		return false;
 	if (shell.headType == ShotHeadType.Small)
-		particle = SpawnLight(pos, shell.velocity, shell.shellColours.headColour, shell.shellColours.headColour, shell.delay + 1, true);
+		particle = SpawnLight(pos, shell.velocity, shell.shellColours.headColour.colour, shell.shellColours.headColour.colour, shell.delay + 1, true);
 	else if (shell.headType == ShotHeadType.Big)
-		particle = SpawnLightCluster(pos, shell.velocity, shell.shellColours.headColour, shell.delay + 1, 5, true);
+		particle = SpawnLightCluster(pos, shell.velocity, shell.shellColours.headColour.colour, shell.delay + 1, 5, true);
 	if (!particle){
 		IncrementDelayedShotsCount();
 		return false;
 	}
 	IncrementLaunchedShotsCount();
 	if (shell.trail)
-		AddTrailToEmit(shell.delay + 1, shell.trailWidth, shell.trailDensity, shell.shellColours.trail1Colour, shell.shellColours.trail2Colour, particle);
+		AddTrailToEmit(shell.delay + 1, shell.trailWidth, shell.trailDensity, shell.shellColours.trail1Colour.colour, shell.shellColours.trail2Colour.colour, particle);
+
+	// Roll a fresh load orientation for this launch; every load fired by this shell shares it.
+	const loadAzimuth = shell.loadRandomAngle ? Math.random() * 360 : shell.loadAzimuth;
+	const loadTilt = shell.loadRandomAngle ? Math.random() * 360 : shell.loadTilt;
 
 	for (let i = 0; i < shell.ascendEffects.length; i++) {
 		const ascend = shell.ascendEffects[i];
@@ -389,9 +458,9 @@ function lightShell(shell: Shell): boolean {
 			const factor = shell.lastHeightRandomnessFactor || 1;
 			ascendTime = Math.min(Math.max(0, Math.round(ascendTime * factor)), Math.max(0, particle.timeToLive - 1));
 		}
-		AddFireworkToExplode(new ShellLoad(ascend.loadName, ascendTime, particle, ascend.runtimeLoad));
+		AddFireworkToExplode(new ShellLoad(ascend.loadName, ascendTime, particle, ascend.runtimeLoad, loadAzimuth, loadTilt));
 	}
-	AddFireworkToExplode(new ShellLoad(shell.load.loadName, particle.timeToLive - 1, particle, shell.load.runtimeLoad));
+	AddFireworkToExplode(new ShellLoad(shell.load.loadName, particle.timeToLive - 1, particle, shell.load.runtimeLoad, loadAzimuth, loadTilt));
 	return true;
 }
 
@@ -475,4 +544,85 @@ export function initPlayerCallbacks(): void {
 	persistent.registerPlayerCallbacks(getPlayersSnapshot, restorePlayersFromSnapshot);
 	persistent.registerExplosionsCallback(getExplosionsSnapshot);
 	persistent.registerEmittersCallback(getEmittersSnapshot);
+}
+
+// A manual palette slot marked "overridable" itself pulls its colour from the ancestor sequence's palette (nested sequences).
+function resolveOverrideSlotColour(slot: ColourOverrideSlot, inheritedPalette?: (Colour | undefined)[]): Colour {
+	if (slot.overridable && inheritedPalette) {
+		const replacement = inheritedPalette[slot.index - 1];
+		if (replacement !== undefined) return replacement;
+	}
+	return slot.colour;
+}
+
+// Builds the 10-colour palette this entry hands to its own effects (manual mode) or its children (nested sequences).
+function resolveEntryColourPalette(entry: SequenceEntry, inheritedPalette?: (Colour | undefined)[]): (Colour | undefined)[] {
+	if (entry.colourOverrideMode === "colour sequence") {
+		return persistent.GetConfiguredColourSequence(entry.colourOverrideSequenceName, false) ?? [];
+	}
+	// Disabled manual slots leave the effect's own colour untouched rather than forcing Colour.Invisible.
+	return entry.colourOverrides.map(value => value.enabled ? resolveOverrideSlotColour(value, inheritedPalette) : undefined);
+}
+
+function applyEntryColourOverrides(item: Shell | GroundEffect, entry: SequenceEntry, inheritedPalette?: (Colour | undefined)[], overrideEmitterPosition: boolean = false): void {
+	const selected = resolveEntryColourPalette(entry, inheritedPalette);
+	const hasSelectedColour = selected.some(colour => colour !== undefined);
+	const positionOverride = entry.positionOverride.trim();
+	if (!hasSelectedColour && !(overrideEmitterPosition && positionOverride)) return;
+	const resolve = (value: ColourOverridable): ColourOverridable => {
+		if (!value.overridable) return value;
+		const replacement = selected[Math.min(Math.max(0, value.index - 1), selected.length - 1)];
+		return replacement === undefined ? value : new ColourOverridable(replacement, value.overridable, value.index);
+	};
+	const applyingLoads = new Set<Load>();
+	const applyToLoad = (source: Load): Load => {
+		const overriddenLoad = cloneLoad(source);
+		if (applyingLoads.has(source)) return overriddenLoad;
+		applyingLoads.add(source);
+		overriddenLoad.effects.forEach(applyToEffect);
+		applyingLoads.delete(source);
+		return overriddenLoad;
+	};
+	const applyToEffect = (effect: Effect): void => {
+		if (overrideEmitterPosition && positionOverride && effect instanceof EmitterEffect) effect.position = positionOverride;
+		if (hasSelectedColour || (overrideEmitterPosition && positionOverride)) effect.applyNestedLoadOverrides(persistent.resolveLoad, applyToLoad);
+		if (hasSelectedColour) {
+			effect.applyColourOverride(resolve);
+		}
+	};
+	// Shells resolve their burst load by name at explosion time, so give them an overridden runtime copy instead.
+	const applyToShellLoad = (shellLoad: ShellLoad): void => {
+		const resolvedLoad = shellLoad.runtimeLoad ?? persistent.resolveLoad(shellLoad.loadName);
+		if (!resolvedLoad) return;
+		shellLoad.runtimeLoad = applyToLoad(resolvedLoad);
+	};
+	if (item instanceof Shell) {
+		if (hasSelectedColour) {
+			item.shellColours.headColour = resolve(item.shellColours.headColour);
+			item.shellColours.trail1Colour = resolve(item.shellColours.trail1Colour);
+			item.shellColours.trail2Colour = resolve(item.shellColours.trail2Colour);
+		}
+		applyToShellLoad(item.load);
+		item.ascendEffects.forEach(applyToShellLoad);
+		return;
+	}
+	item.effects.forEach(applyToEffect);
+}
+
+export function getSequenceEntrySprite(entry: SequenceEntry): string {
+	if (entry.itemType === SequenceItemType.Shell) {
+		const shell = entry.runtimeItem instanceof Shell ? entry.runtimeItem : persistent.shellMap.get(entry.itemName.trim());
+		if (!shell) return "";
+		const clone = cloneShellBlueprint(shell);
+		applyEntryColourOverrides(clone, entry);
+		return clone.GetSpriteString();
+	}
+	if (entry.itemType === SequenceItemType.GroundEffect) {
+		const effect = entry.runtimeItem instanceof GroundEffect ? entry.runtimeItem : persistent.groundEffectMap.get(entry.itemName.trim());
+		if (!effect) return "";
+		const clone = cloneGroundEffect(effect);
+		applyEntryColourOverrides(clone, entry, undefined, true);
+		return clone.GetSpriteString();
+	}
+	return "";
 }

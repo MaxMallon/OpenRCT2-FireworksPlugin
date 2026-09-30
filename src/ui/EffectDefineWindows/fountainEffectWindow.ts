@@ -1,5 +1,6 @@
 import { button, checkbox, Colour, compute, dropdown, flexible, groupbox, label, LayoutDirection, listview, store } from "openrct2-flexui";
 import { FountainEffect, FountainEffectPhase } from "../../fireworks/structures/effects/EmitterEffects/fountainEffect";
+import { ColourOverridable } from "../../fireworks/structures/ColourStructures";
 import { Effect } from "../../fireworks/structures/Effect";
 import { isPopupOpen } from "../popupWindows";
 import { openEffectWindow, createColourPickerRow, createNumberRow, EFFECT_SUB_WINDOW_GROUP, ExplanationParagraph  } from "./effectWindowTemplate";
@@ -9,6 +10,8 @@ const phaseExplanation: ExplanationParagraph[] = [
 	{ term: "Density", description: "Affects the number of particles", height: 14 },
 	{ term: "Max Height", description: "Affects the height that the particles reach", height: 14 },
 	{ term: "Angular Size", description: "The angle of the cone of particles.", height: 14 },
+	{ term: "Tilt", description: "The angle in the vertical plane of where\nthe particles are sprayed towards.\n0 = up, 90 = horizontal, 180 = down", height: 36 },
+	{ term: "Azimuth", description: "The angle in the horizontal plane of where\nthe particles are sprayed towards.", height: 28 },
 	{ term: "Duration", description: "Number of seconds this phase lasts.", height: 14 },
 	{ term: "Colour 1-3", description: "Colours for the particles", height: 14 },
 	{ term: "Crackle", description: "Adds a crackling spark effect to the fountain", height: 14 },
@@ -16,9 +19,7 @@ const phaseExplanation: ExplanationParagraph[] = [
 	];
 
 const fountainExplanation: ExplanationParagraph[] = [
-	{ text: "A continuous spray of particles made up of one or more\nphases played back to back that gradually transition from one to the next.", height: 28 },
-	{ term: "Tilt", description: "The angle in the vertical plane of where\nthe particles are sprayed towards.\n0 = up, 90 = horizontal, 180 = down", height: 36 },
-	{ term: "Azimuth", description: "The angle in the horizontal plane of where\nthe particles are sprayed towards.", height: 28 },
+	{ text: "A continuous spray of particles made up of one or more\nphases played back to back that gradually transition from one to the next,\nincluding the direction they are sprayed towards.", height: 42 },
 	{ term: "Add", description: "Opens the window to add a new phase at\nthe end.", height: 28 },
 	{ term: "Edit", description: "Opens the window to edit the selected phase.", height: 14 },
 	{ term: "Clone", description: "Duplicates the selected phase and inserts\nit right after.", height: 28 },
@@ -38,17 +39,19 @@ function openFountainPhaseWindow(phase: FountainEffectPhase | undefined, onSave:
 	const density = store(phase?.density ?? 2);
 	const maxHeight = store(phase?.maxHeight ?? 40);
 	const angularSize = store(phase?.angularSize ?? 10);
+	const tilt = store(phase?.tilt ?? 0);
+	const azimuth = store(phase?.azimuth ?? 0);
 	const durationSecs = store(phase ? Math.round(phase.duration / 40) : 5);
-	const colour1 = store(phase?.colour1 ?? Colour.BrightYellow);
-	const colour2 = store(phase?.colour2 ?? Colour.Invisible);
-	const colour3 = store(phase?.colour3 ?? Colour.Invisible);
-	const crackleColour = store(phase?.crackleColour ?? Colour.White);
+	const colour1 = store(phase?.colour1 ?? new ColourOverridable(Colour.BrightYellow));
+	const colour2 = store(phase?.colour2 ?? new ColourOverridable(Colour.Invisible));
+	const colour3 = store(phase?.colour3 ?? new ColourOverridable(Colour.Invisible));
+	const crackleColour = store(phase?.crackleColour ?? new ColourOverridable(Colour.White));
 	const crackle = store(phase?.crackle ?? false);
 
 	openEffectWindow({
 		title: "Fountain Phase",
-		width: 300,
-		height: 360,
+		width: 310,
+		height: 420,
 		saveText: phase ? "Update Phase" : "Add Phase",
 		popupKey: EFFECT_SUB_WINDOW_GROUP,
 		explanation: phaseExplanation,
@@ -57,12 +60,14 @@ function openFountainPhaseWindow(phase: FountainEffectPhase | undefined, onSave:
 			createNumberRow("Density", density, 1, 5),
 			createNumberRow("Max Height", maxHeight, 0, 65),
 			createNumberRow("Angular Size", angularSize, 0, 25),
+			createNumberRow("Tilt (0=up, 90=horiz)", tilt, 0, 180, 2),
+			createNumberRow("Azimuth (0=Y, 90=X)", azimuth, -360, 360, 5),
 			createNumberRow("Duration (secs)", durationSecs, 1, 60),
 			createColourPickerRow("Colour 1", colour1),
 			createColourPickerRow("Colour 2", colour2),
 			createColourPickerRow("Colour 3", colour3),
 			checkbox({ text: "Crackle", isChecked: crackle, onChange: value => crackle.set(value) }),
-			createColourPickerRow("Crackle Colour", crackleColour)
+			createColourPickerRow("Crackle", crackleColour)
 		],
 		onSave: () => {
 			onSave(new FountainEffectPhase(
@@ -74,6 +79,8 @@ function openFountainPhaseWindow(phase: FountainEffectPhase | undefined, onSave:
 				crackleColour.get(),
 				crackle.get(),
 				angularSize.get(),
+				tilt.get(),
+				azimuth.get(),
 				durationSecs.get() * 40
 			));
 		}
@@ -90,46 +97,44 @@ const fountainPresets: FountainPreset[] = [
 	{
 		label: "Small Simple Fountain",
 		phases: [
-			new FountainEffectPhase(2, 20, Colour.BrightYellow, Colour.LightOrange, Colour.Invisible, Colour.White, false, 8,  5 * 40),
-			new FountainEffectPhase(3, 35, Colour.BrightYellow, Colour.LightOrange, Colour.Invisible, Colour.White, false, 10, 20 * 40),
-			new FountainEffectPhase(3, 35, Colour.BrightYellow, Colour.LightOrange, Colour.Invisible, Colour.White, false, 10, 1 * 40),
-			new FountainEffectPhase(2, 10, Colour.BrightYellow, Colour.LightOrange, Colour.Invisible, Colour.White, false, 8,  5 * 40),
+			new FountainEffectPhase(2, 20, Colour.BrightYellow, Colour.LightOrange, Colour.Invisible, Colour.White, false, 8,  0, 0, 5 * 40),
+			new FountainEffectPhase(3, 35, Colour.BrightYellow, Colour.LightOrange, Colour.Invisible, Colour.White, false, 10, 0, 0, 20 * 40),
+			new FountainEffectPhase(3, 35, Colour.BrightYellow, Colour.LightOrange, Colour.Invisible, Colour.White, false, 10, 0, 0, 1 * 40),
+			new FountainEffectPhase(2, 10, Colour.BrightYellow, Colour.LightOrange, Colour.Invisible, Colour.White, false, 8,  0, 0, 5 * 40),
 		]
 	},
 	{
 		label: "Large Simple Fountain",
 		phases: [
-			new FountainEffectPhase(3, 20, Colour.White, Colour.Grey, Colour.Grey, Colour.White, false, 10,  8 * 40),
-			new FountainEffectPhase(4, 55, Colour.White, Colour.Grey, Colour.Grey, Colour.White, false, 12, 34 * 40),
-			new FountainEffectPhase(4, 55, Colour.White, Colour.Grey, Colour.Grey, Colour.White, false, 12, 1 * 40),
-			new FountainEffectPhase(3, 30, Colour.White, Colour.Grey, Colour.Grey, Colour.White, false, 10,  8 * 40),
+			new FountainEffectPhase(3, 20, Colour.White, Colour.Grey, Colour.Grey, Colour.White, false, 10,  0, 0, 8 * 40),
+			new FountainEffectPhase(4, 55, Colour.White, Colour.Grey, Colour.Grey, Colour.White, false, 12, 0, 0, 34 * 40),
+			new FountainEffectPhase(4, 55, Colour.White, Colour.Grey, Colour.Grey, Colour.White, false, 12, 0, 0, 1 * 40),
+			new FountainEffectPhase(3, 30, Colour.White, Colour.Grey, Colour.Grey, Colour.White, false, 10,  0, 0, 8 * 40),
 		]
 	},
 	{
 		label: "2 Gradual Phase Fountain",
 		phases: [
-			new FountainEffectPhase(3, 40, Colour.BrightRed,   Colour.Invisible, Colour.Invisible, Colour.White,      false, 10, 15 * 40),
-			new FountainEffectPhase(3, 40, Colour.BrightGreen, Colour.Invisible, Colour.Invisible, Colour.White,      true,  10, 15 * 40),
-			new FountainEffectPhase(3, 40, Colour.BrightGreen, Colour.Invisible, Colour.Invisible, Colour.White,      true,  1, 15 * 40),
+			new FountainEffectPhase(3, 40, Colour.BrightRed,   Colour.Invisible, Colour.Invisible, Colour.White,      false, 10, 0, 0, 15 * 40),
+			new FountainEffectPhase(3, 40, Colour.BrightGreen, Colour.Invisible, Colour.Invisible, Colour.White,      true,  10, 0, 0, 15 * 40),
+			new FountainEffectPhase(3, 40, Colour.BrightGreen, Colour.Invisible, Colour.Invisible, Colour.White,      true,  1, 0, 0, 15 * 40),
 		]
 	},
 	{
 		label: "3 Sharp Phase Fountain",
 		phases: [
-			new FountainEffectPhase(3, 45, Colour.BrightRed,  Colour.Invisible, Colour.Invisible, Colour.White, true, 10, 15 * 40),
-			new FountainEffectPhase(3, 45, Colour.BrightRed,  Colour.Invisible, Colour.Invisible, Colour.White, true, 10, 1 * 40),
-			new FountainEffectPhase(3, 45, Colour.White,      Colour.Invisible, Colour.Invisible, Colour.White, true, 10, 10 * 40),
-			new FountainEffectPhase(3, 45, Colour.White,      Colour.Invisible, Colour.Invisible, Colour.White, true, 10, 1 * 40),
-			new FountainEffectPhase(3, 45, Colour.LightBlue,  Colour.Invisible, Colour.Invisible, Colour.White, true, 1, 15 * 40),
-			new FountainEffectPhase(3, 45, Colour.LightBlue,  Colour.Invisible, Colour.Invisible, Colour.White, true, 1, 1 * 40),
+			new FountainEffectPhase(3, 45, Colour.BrightRed,  Colour.Invisible, Colour.Invisible, Colour.White, true, 10, 0, 0, 15 * 40),
+			new FountainEffectPhase(3, 45, Colour.BrightRed,  Colour.Invisible, Colour.Invisible, Colour.White, true, 10, 0, 0, 1 * 40),
+			new FountainEffectPhase(3, 45, Colour.White,      Colour.Invisible, Colour.Invisible, Colour.White, true, 10, 0, 0, 10 * 40),
+			new FountainEffectPhase(3, 45, Colour.White,      Colour.Invisible, Colour.Invisible, Colour.White, true, 10, 0, 0, 1 * 40),
+			new FountainEffectPhase(3, 45, Colour.LightBlue,  Colour.Invisible, Colour.Invisible, Colour.White, true, 1, 0, 0, 15 * 40),
+			new FountainEffectPhase(3, 45, Colour.LightBlue,  Colour.Invisible, Colour.Invisible, Colour.White, true, 1, 0, 0, 1 * 40),
 		]
 	}
 ];
 
 export function openFountainEffectWindow(effect: FountainEffect | undefined, onSave: (effect: Effect) => void, onClose?: () => void): void
 {
-	const tilt = store(effect?.tilt ?? 0);
-	const azimuth = store(effect?.azimuth ?? 0);
 	const phases = store<FountainEffectPhase[]>(effect?.phases ? [...effect.phases] : []);
 	const selectedPhaseIndex = store<number | undefined>(undefined);
 
@@ -191,6 +196,8 @@ export function openFountainEffectWindow(effect: FountainEffect | undefined, onS
 			phase.crackleColour,
 			phase.crackle,
 			phase.angularSize,
+			phase.tilt,
+			phase.azimuth,
 			phase.duration
 		));
 		phases.set(next);
@@ -240,8 +247,6 @@ export function openFountainEffectWindow(effect: FountainEffect | undefined, onS
 					})
 				]
 			}),
-			createNumberRow("Tilt (0=up, 90=horiz)", tilt, 0, 180, 2),
-			createNumberRow("Azimuth (0=Y, 90=X)", azimuth, -360, 360, 5),
 			flexible({
 				direction: LayoutDirection.Horizontal,
 				height: 14,
@@ -259,6 +264,8 @@ export function openFountainEffectWindow(effect: FountainEffect | undefined, onS
 							`${p.maxHeight}`,
 							`${p.density}`,
 							`${p.angularSize}`,
+							`${p.tilt}`,
+							`${p.azimuth}`,
 							p.crackle ? "Yes" : "No"
 						])),
 						columns: [
@@ -266,6 +273,8 @@ export function openFountainEffectWindow(effect: FountainEffect | undefined, onS
 							{ header: "Height", width: "1w" },
 							{ header: "Density", width: "1w" },
 							{ header: "Angular Size", width: "1w" },
+							{ header: "Tilt", width: "1w" },
+							{ header: "Azimuth", width: "1w" },
 							{ header: "Crackle", width: "1w" }
 						],
 						height: 150,
@@ -292,8 +301,6 @@ export function openFountainEffectWindow(effect: FountainEffect | undefined, onS
 			const totalDuration = phases.get().reduce((sum, p) => sum + p.duration, 0);
 			onSave(new FountainEffect(
 				phases.get(),
-				tilt.get(),
-				azimuth.get(),
 				effect?.timeLeft ?? totalDuration,
 				effect?.position ?? "",
 				effect?.currentPhaseIndex ?? -1

@@ -1,6 +1,6 @@
-import {    box,    checkbox,    colourPicker,    compute,    dropdown,    flexible,    groupbox,    label,    LayoutDirection,    listview,    store,    textbox,    OpenWindow,    Colour} from "openrct2-flexui";
+import {    box,    checkbox,    compute,    dropdown,    flexible,    groupbox,    label,    LayoutDirection,    listview,    store,    textbox,    OpenWindow,    Colour} from "openrct2-flexui";
 import { numberInputSpinner } from "../numberInputSpinner";
-import { ShellColours } from "../../fireworks/structures/ColourStructures";
+import { ColourOverridable, ShellColours } from "../../fireworks/structures/ColourStructures";
 import { cloneLoad, cloneShellBlueprint } from "../../fireworks/cloneHelpers";
 import { getLoadList, getShellList, getShellMap, getShellToEdit, launchSites, launchSitesRevision, setShellList, setShellToEdit, definedShells } from "../../fireworks/persistent";
 import * as persistent from "../../fireworks/persistent";
@@ -21,6 +21,7 @@ import { beginPaletteTest } from "../../fireworks/testPaletteMode";
 import { decodeEffect, SerializedShellEditorState } from "../../fireworks/parkStorage";
 import { confirmDiscardChanges } from "../discardChangesWindow";
 import { applySortOrder, createSortOrderStore, sortToggleButton } from "../sortToggleButton";
+import { createColourPickerRow } from "../EffectDefineWindows/effectWindowTemplate";
 
 const DEFAULT_SHELL_EDITOR = {
     name: "",
@@ -35,6 +36,9 @@ const DEFAULT_SHELL_EDITOR = {
     trailWidth: 3,
     azimuth: 0,
     tilt: 0,
+    loadAzimuth: 0,
+    loadTilt: 0,
+    loadRandomAngle: false,
     timeTillStall: 70,
     delay: 70,
     randomness: 0,
@@ -49,15 +53,18 @@ const selectedShellIndex = store<number | undefined>(DEFAULT_SHELL_EDITOR.select
 const editedShellName = store(DEFAULT_SHELL_EDITOR.name);
 const selectedLoadName = store(DEFAULT_SHELL_EDITOR.loadName);
 const selectedLaunchSiteName = store(DEFAULT_SHELL_EDITOR.launchSiteName);
-const headColour = store<Colour>(DEFAULT_SHELL_EDITOR.headColour);
-const trail1Colour = store<Colour>(DEFAULT_SHELL_EDITOR.trail1Colour);
-const trail2Colour = store<Colour>(DEFAULT_SHELL_EDITOR.trail2Colour);
+const headColour = store(new ColourOverridable(DEFAULT_SHELL_EDITOR.headColour));
+const trail1Colour = store(new ColourOverridable(DEFAULT_SHELL_EDITOR.trail1Colour));
+const trail2Colour = store(new ColourOverridable(DEFAULT_SHELL_EDITOR.trail2Colour));
 const isBigHead = store(DEFAULT_SHELL_EDITOR.isBigHead);
 const trail = store(DEFAULT_SHELL_EDITOR.trail);
 const trailDensity = store(DEFAULT_SHELL_EDITOR.trailDensity);
 const trailWidth = store(DEFAULT_SHELL_EDITOR.trailWidth);
 const azimuth = store(DEFAULT_SHELL_EDITOR.azimuth);
 const tilt = store(DEFAULT_SHELL_EDITOR.tilt);
+const loadAzimuth = store(DEFAULT_SHELL_EDITOR.loadAzimuth);
+const loadTilt = store(DEFAULT_SHELL_EDITOR.loadTilt);
+const loadRandomAngle = store(DEFAULT_SHELL_EDITOR.loadRandomAngle);
 const timeTillStall = store(DEFAULT_SHELL_EDITOR.timeTillStall);
 const delay = store(DEFAULT_SHELL_EDITOR.delay);
 const randomness = store(DEFAULT_SHELL_EDITOR.randomness);
@@ -120,6 +127,10 @@ function getFallbackShellName(): string {
     return `Shell ${definedShells.get().length + 1}`;
 }
 
+function shellColoursEqual(left: ColourOverridable, right: ColourOverridable): boolean {
+    return left.colour === right.colour && left.overridable === right.overridable && left.index === right.index;
+}
+
 function createEmptyShell(name: string = ""): Shell {
     return Shell.fromGround(
         name,
@@ -135,7 +146,10 @@ function createEmptyShell(name: string = ""): Shell {
         DEFAULT_SHELL_EDITOR.delay,
         DEFAULT_SHELL_EDITOR.azimuth,
         DEFAULT_SHELL_EDITOR.tilt,
-        DEFAULT_SHELL_EDITOR.randomness
+        DEFAULT_SHELL_EDITOR.randomness,
+        DEFAULT_SHELL_EDITOR.loadAzimuth,
+        DEFAULT_SHELL_EDITOR.loadTilt,
+        DEFAULT_SHELL_EDITOR.loadRandomAngle
     );
 }
 
@@ -154,6 +168,9 @@ function syncShellToEditFromEditor(): void {
     shell.trailWidth = trailWidth.get();
     shell.azimuth = azimuth.get();
     shell.tilt = tilt.get();
+    shell.loadAzimuth = loadAzimuth.get();
+    shell.loadTilt = loadTilt.get();
+    shell.loadRandomAngle = loadRandomAngle.get();
     shell.timeTillStall = timeTillStall.get();
     shell.delay = delay.get();
     shell.randomness = randomness.get();
@@ -183,15 +200,18 @@ export function resetShellEditor(): void {
     editedShellName.set(DEFAULT_SHELL_EDITOR.name);
     selectedLoadName.set(DEFAULT_SHELL_EDITOR.loadName);
     selectedLaunchSiteName.set(DEFAULT_SHELL_EDITOR.launchSiteName);
-    headColour.set(DEFAULT_SHELL_EDITOR.headColour);
-    trail1Colour.set(DEFAULT_SHELL_EDITOR.trail1Colour);
-    trail2Colour.set(DEFAULT_SHELL_EDITOR.trail2Colour);
+    headColour.set(new ColourOverridable(DEFAULT_SHELL_EDITOR.headColour));
+    trail1Colour.set(new ColourOverridable(DEFAULT_SHELL_EDITOR.trail1Colour));
+    trail2Colour.set(new ColourOverridable(DEFAULT_SHELL_EDITOR.trail2Colour));
     isBigHead.set(DEFAULT_SHELL_EDITOR.isBigHead);
     trail.set(DEFAULT_SHELL_EDITOR.trail);
     trailDensity.set(DEFAULT_SHELL_EDITOR.trailDensity);
     trailWidth.set(DEFAULT_SHELL_EDITOR.trailWidth);
     azimuth.set(DEFAULT_SHELL_EDITOR.azimuth);
     tilt.set(DEFAULT_SHELL_EDITOR.tilt);
+    loadAzimuth.set(DEFAULT_SHELL_EDITOR.loadAzimuth);
+    loadTilt.set(DEFAULT_SHELL_EDITOR.loadTilt);
+    loadRandomAngle.set(DEFAULT_SHELL_EDITOR.loadRandomAngle);
     timeTillStall.set(DEFAULT_SHELL_EDITOR.timeTillStall);
     delay.set(DEFAULT_SHELL_EDITOR.delay);
     randomness.set(DEFAULT_SHELL_EDITOR.randomness);
@@ -217,6 +237,9 @@ export function isShellEditorDirty(): boolean {
     const currentTrailWidth = trailWidth.get();
     const currentAzimuth = azimuth.get();
     const currentTilt = tilt.get();
+    const currentLoadAzimuth = loadAzimuth.get();
+    const currentLoadTilt = loadTilt.get();
+    const currentLoadRandomAngle = loadRandomAngle.get();
     const currentTimeTillStall = timeTillStall.get();
     const currentDelay = delay.get();
     const currentRandomness = randomness.get();
@@ -226,15 +249,18 @@ export function isShellEditorDirty(): boolean {
         return (
             currentLoad !== DEFAULT_SHELL_EDITOR.loadName ||
             currentSite !== DEFAULT_SHELL_EDITOR.launchSiteName ||
-            currentHeadColour !== DEFAULT_SHELL_EDITOR.headColour ||
-            currentTrail1Colour !== DEFAULT_SHELL_EDITOR.trail1Colour ||
-            currentTrail2Colour !== DEFAULT_SHELL_EDITOR.trail2Colour ||
+            currentHeadColour.colour !== DEFAULT_SHELL_EDITOR.headColour ||
+            currentTrail1Colour.colour !== DEFAULT_SHELL_EDITOR.trail1Colour ||
+            currentTrail2Colour.colour !== DEFAULT_SHELL_EDITOR.trail2Colour ||
             currentIsBigHead !== DEFAULT_SHELL_EDITOR.isBigHead ||
             currentTrail !== DEFAULT_SHELL_EDITOR.trail ||
             currentTrailDensity !== DEFAULT_SHELL_EDITOR.trailDensity ||
             currentTrailWidth !== DEFAULT_SHELL_EDITOR.trailWidth ||
             currentAzimuth !== DEFAULT_SHELL_EDITOR.azimuth ||
             currentTilt !== DEFAULT_SHELL_EDITOR.tilt ||
+            currentLoadAzimuth !== DEFAULT_SHELL_EDITOR.loadAzimuth ||
+            currentLoadTilt !== DEFAULT_SHELL_EDITOR.loadTilt ||
+            currentLoadRandomAngle !== DEFAULT_SHELL_EDITOR.loadRandomAngle ||
             currentTimeTillStall !== DEFAULT_SHELL_EDITOR.timeTillStall ||
             currentDelay !== DEFAULT_SHELL_EDITOR.delay ||
             currentRandomness !== DEFAULT_SHELL_EDITOR.randomness ||
@@ -253,15 +279,18 @@ export function isShellEditorDirty(): boolean {
     if (
         saved.load.loadName !== currentLoad ||
         savedSite !== currentSite ||
-        saved.shellColours.headColour !== currentHeadColour ||
-        saved.shellColours.trail1Colour !== currentTrail1Colour ||
-        saved.shellColours.trail2Colour !== currentTrail2Colour ||
+        !shellColoursEqual(saved.shellColours.headColour, currentHeadColour) ||
+        !shellColoursEqual(saved.shellColours.trail1Colour, currentTrail1Colour) ||
+        !shellColoursEqual(saved.shellColours.trail2Colour, currentTrail2Colour) ||
         savedIsBigHead !== currentIsBigHead ||
         saved.trail !== currentTrail ||
         saved.trailDensity !== currentTrailDensity ||
         saved.trailWidth !== currentTrailWidth ||
         saved.azimuth !== currentAzimuth ||
         saved.tilt !== currentTilt ||
+        saved.loadAzimuth !== currentLoadAzimuth ||
+        saved.loadTilt !== currentLoadTilt ||
+        saved.loadRandomAngle !== currentLoadRandomAngle ||
         saved.timeTillStall !== currentTimeTillStall ||
         saved.delay !== currentDelay ||
         saved.randomness !== currentRandomness ||
@@ -286,15 +315,18 @@ function applyShellToEditor(shell: Shell): void {
     editedShellName.set(shell.name);
     selectedLoadName.set(shell.load.loadName);
     selectedLaunchSiteName.set(typeof shell.position === "string" ? shell.position : "");
-    headColour.set(shell.shellColours.headColour);
-    trail1Colour.set(shell.shellColours.trail1Colour);
-    trail2Colour.set(shell.shellColours.trail2Colour);
+    headColour.set(ColourOverridable.fromParkData(shell.shellColours.headColour));
+    trail1Colour.set(ColourOverridable.fromParkData(shell.shellColours.trail1Colour));
+    trail2Colour.set(ColourOverridable.fromParkData(shell.shellColours.trail2Colour));
     isBigHead.set(shell.headType === ShotHeadType.Big);
     trail.set(shell.trail);
     trailDensity.set(shell.trailDensity);
     trailWidth.set(shell.trailWidth);
     azimuth.set(shell.azimuth);
     tilt.set(shell.tilt);
+    loadAzimuth.set(shell.loadAzimuth);
+    loadTilt.set(shell.loadTilt);
+    loadRandomAngle.set(shell.loadRandomAngle);
     timeTillStall.set(shell.timeTillStall);
     delay.set(shell.delay);
     randomness.set(shell.randomness);
@@ -364,6 +396,9 @@ function addOrUpdateShell(): void {
     nextShell.trailWidth = trailWidth.get();
     nextShell.azimuth = azimuth.get();
     nextShell.tilt = tilt.get();
+    nextShell.loadAzimuth = loadAzimuth.get();
+    nextShell.loadTilt = loadTilt.get();
+    nextShell.loadRandomAngle = loadRandomAngle.get();
     nextShell.timeTillStall = timeTillStall.get();
     nextShell.delay = delay.get();
     nextShell.randomness = randomness.get();
@@ -645,12 +680,12 @@ function openShellLoadSelectionWindow(onSelect: (load: Load) => void): void {
 
 export function expandAcsendEffectsPanel(): void {
     showAscendEffectsPanel.set(true);
-    resizeFireworksWindow(640, 540);
+    resizeFireworksWindow(640, 565);
 }
 
 export function collapseAscendEffectsPanel(): void {
     showAscendEffectsPanel.set(false);
-    resizeFireworksWindow(640, 420);
+    resizeFireworksWindow(640, 445);
 }
 
 export function createShellsTab() {
@@ -671,12 +706,12 @@ export function createShellsTab() {
                     content: [
                         box({
                             width: 390,
-                            height: compute(showAscendEffectsPanel, show => show ? 455 : 315),
+                            height: compute(showAscendEffectsPanel, show => show ? 490 : 350),
                             padding: 6,
                             text: "Current Shell",
                             content: flexible({
                                 direction: LayoutDirection.Vertical,
-                                height: compute(showAscendEffectsPanel, show => show ? 425 : 295),
+                                height: compute(showAscendEffectsPanel, show => show ? 460 : 330),
                                 content: [
                                     label({ text: "Name" }),
                                     textbox({
@@ -801,65 +836,66 @@ export function createShellsTab() {
                                         },
                                         autoDisable: "never"
                                     }),
-                                    label({ text: "Colours" }),
                                     flexible({
                                         direction: LayoutDirection.Horizontal,
                                         content: [
-                                            label({ text: "Head", width: 40 }),
-                                            colourPicker({
-                                                colour: headColour,
-                                                width: 21,
-                                                height: 21,
-                                                onChange: colour => {
-                                                    headColour.set(colour);
-                                                    syncShellToEditFromEditor();
-                                                }
+                                            flexible({
+                                            direction: LayoutDirection.Vertical,
+                                            width: "1w",
+                                            content: [
+                                                flexible({
+                                                    direction: LayoutDirection.Horizontal,
+                                                    content: [                                                       
+                                                        label({ text: "Head", width: 45 }),
+                                                        createColourPickerRow("", headColour, syncShellToEditFromEditor, 0),
+                                                    ]
+                                                }),
+                                                flexible({
+                                                    direction: LayoutDirection.Horizontal,
+                                                    content: [                                                       
+                                                        label({ text: "Trail 1", width: 45 }),
+                                                        createColourPickerRow("", trail1Colour, syncShellToEditFromEditor, 0),
+                                                    ]
+                                                }),
+                                                flexible({
+                                                    direction: LayoutDirection.Horizontal,
+                                                    content: [                                                       
+                                                        label({ text: "Trail 2", width: 45 }),
+                                                        createColourPickerRow("", trail2Colour, syncShellToEditFromEditor, 0)
+                                                    ]
+                                                }),
+                                            ]
+                                        }),
+                                            flexible({
+                                                direction: LayoutDirection.Vertical,
+                                                content: [
+                                                    checkbox({
+                                                        text: "Big head type",
+                                                        tooltip: "Toggle shell between single particle and cluster",
+                                                        isChecked: isBigHead,
+                                                        width: 90,
+                                                        onChange: value => {
+                                                            isBigHead.set(value);
+                                                            syncShellToEditFromEditor();
+                                                        }
+                                                    }),
+                                                    checkbox({
+                                                        text: "Trail",
+                                                        isChecked: trail,
+                                                        tooltip: "Add trail to shell",
+                                                        width: 80,
+                                                        height: 26,
+                                                        onChange: value => {
+                                                            trail.set(value);
+                                                            syncShellToEditFromEditor();
+                                                        }
+                                                    }),                                            
+                                                ]
                                             }),
-                                            label({ text: "Trail 1", width: 45 }),
-                                            colourPicker({
-                                                colour: trail1Colour,
-                                                width: 21,
-                                                height: 21,
-                                                onChange: colour => {
-                                                    trail1Colour.set(colour);
-                                                    syncShellToEditFromEditor();
-                                                }
-                                            }),
-                                            label({ text: "Trail 2", width: 45 }),
-                                            colourPicker({
-                                                colour: trail2Colour,
-                                                width: 21,
-                                                height: 21,
-                                                onChange: colour => {
-                                                    trail2Colour.set(colour);
-                                                    syncShellToEditFromEditor();
-                                                }
-                                            })
                                         ]
                                     }),
-                                    flexible({
-                                        direction: LayoutDirection.Horizontal,
-                                        content: [
-                                            checkbox({
-                                                text: "Big head type",
-                                                isChecked: isBigHead,
-                                                width: 120,
-                                                onChange: value => {
-                                                    isBigHead.set(value);
-                                                    syncShellToEditFromEditor();
-                                                }
-                                            }),
-                                             checkbox({
-                                                text: "Trail",
-                                                isChecked: trail,
-                                                width: 80,
-                                                onChange: value => {
-                                                    trail.set(value);
-                                                    syncShellToEditFromEditor();
-                                                }
-                                            }),                                            
-                                        ]
-                                    }),
+                                   
+                                    
                                     flexible({
                                         direction: LayoutDirection.Horizontal,
                                         content: [
@@ -895,7 +931,7 @@ export function createShellsTab() {
                                         direction: LayoutDirection.Horizontal,
                                         content: [
                                             numberInputSpinner({
-                                                labelText: "Tilt",
+                                                labelText: "Trajectory Tilt",
                                                 labelWidth: 80,
                                                 valueStore: tilt,
                                                 onChange: value => {
@@ -908,7 +944,7 @@ export function createShellsTab() {
                                                 maximum: 45
                                             }),
                                             numberInputSpinner({
-                                                labelText: "Azimuth",
+                                                labelText: "Trajectory Azimuth",
                                                 labelWidth: 80,
                                                 valueStore: azimuth,
                                                 onChange: value => {
@@ -919,6 +955,46 @@ export function createShellsTab() {
                                                 step: 2,
                                                 minimum: -360,
                                                 maximum: 360
+                                            })
+                                        ]
+                                    }),
+                                    flexible({
+                                        direction: LayoutDirection.Horizontal,
+                                        content: [
+                                            numberInputSpinner({
+                                                labelText: "Load Tilt",
+                                                labelWidth: 80,
+                                                valueStore: loadTilt,
+                                                onChange: value => {
+                                                    loadTilt.set(value);
+                                                    syncShellToEditFromEditor();
+                                                },
+                                                width: 80,
+                                                step: 2,
+                                                minimum: 0,
+                                                maximum: 360
+                                            }),
+                                            numberInputSpinner({
+                                                labelText: "Load Azimuth",
+                                                labelWidth: 80,
+                                                valueStore: loadAzimuth,
+                                                onChange: value => {
+                                                    loadAzimuth.set(value);
+                                                    syncShellToEditFromEditor();
+                                                },
+                                                width: 80,
+                                                step: 2,
+                                                minimum: -360,
+                                                maximum: 360
+                                            }),
+                                            checkbox({
+                                                text: "Ran.",
+                                                tooltip: "Randomize the load angle",
+                                                isChecked: loadRandomAngle,
+                                                onChange: value => {
+                                                    loadRandomAngle.set(value);
+                                                    syncShellToEditFromEditor();
+                                                }
                                             })
                                         ]
                                     }),
@@ -947,6 +1023,7 @@ export function createShellsTab() {
                                             }),
                                             checkbox({
                                                 text: "Sync",
+                                                tooltip: "Keep height and delay synced",
                                                 isChecked: syncHeightAndDelay,
                                                 onChange: value => {
                                                     syncHeightAndDelay.set(value);

@@ -1,9 +1,9 @@
-import { colourPicker, compute, dropdown, flexible, store, textbox , horizontal, label, LayoutDirection, type FlexibleLayoutContainer, type OpenWindow, window, Colour } from "openrct2-flexui";
+import { checkbox, colourPicker, compute, dropdown, flexible, store, textbox , horizontal, label, LayoutDirection, type FlexibleLayoutContainer, type OpenWindow, window, Colour } from "openrct2-flexui";
 import { getMainWindowPosition } from "../windowState";
 import { makePopupGroupSwitchable, openPopupCustom, openPopupWindow } from "../popupWindows";
 import { colouredButton } from "../ColouredButton";
 import { numberInputSpinner } from "../numberInputSpinner";
-import { LoadColours } from "../../fireworks/structures/ColourStructures";
+import { ColourOverridable, LoadColours } from "../../fireworks/structures/ColourStructures";
 import { cloneLoadColours } from "../../fireworks/cloneHelpers";
 import { colourSequences } from "../../fireworks/persistent";
 
@@ -156,7 +156,7 @@ export interface LoadColoursEditorModel {
 	sequenceName: ReturnType<typeof store<string>>;
 	reverseSequence: ReturnType<typeof store<boolean>>;
 	pattern: ReturnType<typeof store<string>>;
-	namedColours: Record<string, ReturnType<typeof store<Colour>>>;
+	namedColours: Record<string, ReturnType<typeof store<ColourOverridable>>>;
 }
 
 export interface ColourFieldOption {
@@ -176,11 +176,11 @@ export interface EffectSizePreset {
 export function createLoadColoursEditor(source?: LoadColours, namedColourKeys: string[] = []): LoadColoursEditorModel
 {
 	const colours = cloneLoadColours(source);
-	const namedColours: Record<string, ReturnType<typeof store<Colour>>> = {};
+	const namedColours: Record<string, ReturnType<typeof store<ColourOverridable>>> = {};
 	for (let index = 0; index < namedColourKeys.length; index++)
 	{
 		const key = namedColourKeys[index];
-		namedColours[key] = store(source?.namedColours?.[key] ?? source?.colourList?.[index] ?? Colour.Invisible);
+		namedColours[key] = store(ColourOverridable.fromParkData(source?.namedColours?.[key] ?? source?.colourList?.[index] ?? Colour.Invisible));
 	}
 	return {
 		colours,
@@ -207,12 +207,16 @@ export function applyLoadColoursEditor(model: LoadColoursEditorModel): void
 	model.colours.sequenceName = model.sequenceName.get().trim();
 	model.colours.reverseSequence = model.reverseSequence.get();
 	model.colours.pattern = model.pattern.get().trim();
-	const namedColours: { [key: string]: Colour } = {};
+	const namedColours: { [key: string]: ColourOverridable } = {};
+	const colourList: ColourOverridable[] = [];
 	for (const key in model.namedColours)
 	{
-		namedColours[key] = model.namedColours[key].get();
+		const value = ColourOverridable.fromParkData(model.namedColours[key].get());
+		namedColours[key] = value;
+		colourList.push(value);
 	}
 	model.colours.namedColours = namedColours;
+	model.colours.colourList = colourList;
 }
 
 function resolveDropdownIndex(value: string, options: string[]): number
@@ -368,7 +372,7 @@ export function createTextRow(labelText: string, valueStore: ReturnType<typeof s
 	});
 }
 
-export function createNumberRow(labelText: string, valueStore: ReturnType<typeof store<number>>, minimum: number, maximum: number, step: number = 1, width: number = 90)
+export function createNumberRow(labelText: string, valueStore: ReturnType<typeof store<number>>, minimum: number, maximum: number, step: number = 1, width: number = 90, inputPrecision?: number)
 {
 	return numberInputSpinner({
 		labelText,
@@ -376,6 +380,7 @@ export function createNumberRow(labelText: string, valueStore: ReturnType<typeof
 		minimum,
 		maximum,
 		step,
+		inputPrecision,
 		width
 	});
 }
@@ -398,19 +403,56 @@ export function createEffectSizePresetRow<T extends { label: string }>(presets: 
 	});
 }
 
-export function createColourPickerRow(labelText: string | ReturnType<typeof store<string>>, valueStore: ReturnType<typeof store<Colour>>)
+export function createColourPickerRow(labelText: string | ReturnType<typeof store<string>>, valueStore: ReturnType<typeof store<ColourOverridable>> | ReturnType<typeof store<Colour>>, onChange?: () => void, labelWidth: number = 70)
 {
+	const initialValue = ColourOverridable.fromParkData(valueStore.get());
+	const selectedColour = store(initialValue.colour);
+	const overridable = store(initialValue.overridable);
+	const index = store(initialValue.index);
+	const update = (): void => {
+		(valueStore as ReturnType<typeof store<ColourOverridable>>).set(new ColourOverridable(selectedColour.get(), overridable.get(), index.get()));
+		onChange?.();
+	};
+	// Resync local display state when the bound store is changed externally (e.g. switching selection).
+	valueStore.subscribe(value => {
+		const resolved = ColourOverridable.fromParkData(value);
+		selectedColour.set(resolved.colour);
+		overridable.set(resolved.overridable);
+		index.set(resolved.index);
+	});
+	const allowOverride = checkbox({
+		text: "",
+		isChecked: overridable,
+		width: 14,
+		onChange: value => {
+			overridable.set(value);
+			update();
+		}
+	});
+	const originalCreate = allowOverride.create;
+	allowOverride.create = (builder: any) => {
+		const control = originalCreate(builder);
+		(control as any).tooltip = "Allow colour to be overridden from sequence";
+		return control;
+	};
 	return flexible({
 		direction: LayoutDirection.Horizontal,
 		height: 21,
 		content: [
-			label({ text: labelText, width: 140, height: 21 }),
+			label({ text: labelText, width: labelWidth, height: 21 }),
 			colourPicker({
-				colour: valueStore,
+				colour: selectedColour,
 				width: 21,
 				height: 21,
-				onChange: colour => valueStore.set(colour)
-			})
+				onChange: colour => {
+					selectedColour.set(colour);
+					update();
+				}
+			}),
+			label({ text: "Overrideable", width: 75, height: 21 }),
+			allowOverride,
+			label({ text: "Pull From", width: 60, height: 21, visibility: compute(overridable, value => value ? "visible" : "none") }),
+			numberInputSpinner({ valueStore: index, minimum: 1, maximum: 10, step: 1, width: 35, labelWidth: 0, visibility: compute(overridable, value => value ? "visible" : "none"), onChange: update })
 		]
 	});
 }

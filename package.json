@@ -6,7 +6,8 @@
 	"scripts": {
 		"start": "nodemon --watch ./src --ext js,ts --exec \"npm run build:dev\"",
 		"build": "rollup --config rollup.config.js --environment BUILD:production",
-		"build:dev": "rollup --config rollup.config.js"
+		"build:dev": "rollup --config rollup.config.js",
+		"test": "vitest run"
 	},
 	"devDependencies": {
 		"@openrct2/types": "^0.5.0",
@@ -15,9 +16,10 @@
 		"@rollup/plugin-typescript": "^12.3.0",
 		"nodemon": "^3.1.14",
 		"rollup": "^4.60.2",
-		"tslib": "^2.5.0"
+		"tslib": "^2.5.0",
+		"vitest": "^2.1.9"
 	},
 	"dependencies": {
-		"openrct2-flexui": "^0.1.0-prerelease.22"
+		"openrct2-flexui": "^0.1.0-prerelease.23"
 	}
 }

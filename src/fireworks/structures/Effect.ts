@@ -1,14 +1,18 @@
-import { LoadColours } from "./ColourStructures";
+import { ColourOverridable, LoadColours } from "./ColourStructures";
 import { GetConfiguredColourSequence } from "../persistent";
 import { ValidationContext, ValidationIssue } from "../usageChecker";
 import { GetColouredEffectSprite, sprite } from "../../img/images";
 import { PersistentDataObject } from "./PersistentDataObject";
+import { Load } from "./Load";
+import { ShellLoad } from "./ShellLoad";
 
 export enum EffectType {
     Star = "Star",
     Palm = "Palm",
     SprayBurst = "Spray Burst",
     Sphere = "Sphere",
+    Diabolo = "Diabolo",
+    PrecisionBurst = "Precision Burst",
     Crackle = "Crackle",
     Pict = "Pict",
     Ring = "Ring",
@@ -19,12 +23,17 @@ export enum EffectType {
     ShellOfShells = "Shell of Shells",
     MicroBurst = "Micro Burst",
     Fountain = "Fountain",
+    RomanCandle = "Roman Candle",
     Trail = "Trail",
     SingularFish = "Singular Fish",
     FlyingFish = "Flying Fish",
     TourbillionRisingWisp = "Tourbillion Rising Wisp",
     Unknown = "Unknown"
 }
+
+export type ColourOverrideResolver = (value: ColourOverridable) => ColourOverridable;
+export type EffectCloneLoad = (load: Load) => Load;
+export type EffectCloneShellLoad = (load: ShellLoad) => ShellLoad;
 
 export class Effect extends PersistentDataObject {
     readonly className: string = "Effect";
@@ -40,6 +49,19 @@ export class Effect extends PersistentDataObject {
     Make(_posOri: CoordsXYZ, _velocity: CoordsXYZ): Effect | undefined {
         return undefined;
     }
+
+    applyColourOverride(resolve: ColourOverrideResolver): void {
+        if (!(this.colours instanceof LoadColours)) return;
+        this.colours.colourList = this.colours.colourList.map(resolve);
+        this.colours.namedColours = Object.keys(this.colours.namedColours).reduce((result: { [key: string]: ColourOverridable }, key) => {
+            result[key] = resolve(this.colours.namedColours[key]);
+            return result;
+        }, {});
+    }
+
+    cloneNestedState(_clone: Effect, _cloneLoad: EffectCloneLoad, _cloneShellLoad: EffectCloneShellLoad): void {}
+
+    applyNestedLoadOverrides(_resolveLoad: (name: string) => Load | undefined, _applyLoad: (load: Load) => Load): void {}
     LoadColoursFromSequence(sequenceName?: string): void {
         const resolvedSequenceName = (sequenceName ?? this.colours?.sequenceName ?? "").trim();
         if (!resolvedSequenceName) {
@@ -48,7 +70,7 @@ export class Effect extends PersistentDataObject {
 
         const sequenceColours = GetConfiguredColourSequence(resolvedSequenceName, this.colours.reverseSequence);
         if (sequenceColours) {
-            this.colours.colourList = sequenceColours;
+            this.colours.setColourList(sequenceColours);
         }
     }
 
@@ -81,7 +103,16 @@ export class Effect extends PersistentDataObject {
 
 // Single burst of particles
 export class BurstEffect extends Effect {
-    constructor(type: EffectType, public size: number, public physicalSize: number, public extraLongevity: number, colours: LoadColours) {
+    constructor(
+        type: EffectType,
+        public size: number,
+        public physicalSize: number,
+        public extraLongevity: number,
+        colours: LoadColours,
+        public azimuth: number = 0,
+        public tilt: number = 0,
+        public randomAngle: boolean = false
+    ) {
         super(type, colours);
     }
 }

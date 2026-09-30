@@ -1,7 +1,7 @@
 import { ColourSequence } from "./structures/ColourStructures";
 import { cloneEffect, cloneLoad, cloneSequence } from "./cloneHelpers";
 import { getLoadMap, getShellMap, getGroundEffectMap, getSequenceMap, getShotShowMap, resolveSequence, setLoadList, setShellList, setGroundEffectList, setSequenceList, setShotShow, colourSequences, launchSites, getEditLoad, setEditLoad, getShellToEdit, setShellToEdit, getGroundEffectToEdit, setGroundEffectToEdit, getEditSequence, setEditSequence, getEditShow, setEditShow } from "./persistent";
-import { EffectType } from "./structures/Effect";
+import { Effect, EffectType } from "./structures/Effect";
 import { Shell, GroundEffect } from "./structures/Firework";
 import { LaunchSite } from "./structures/LaunchSite";
 import { Load } from "./structures/Load";
@@ -63,6 +63,62 @@ export function collectShellOfShellsReferencedLoadNames(loads: Load[]): string[]
 	return names;
 }
 
+/** Direct (non-recursive) load names referenced by an effect's "sub-load" style fields. */
+function collectDirectLoadReferences(effect: Effect): string[]
+{
+	if (effect.type === EffectType.ShellOfShells)
+	{
+		const subLoads = (effect as unknown as { subLoads?: ShellLoad[] }).subLoads;
+		return (subLoads ?? []).map(sl => sl.loadName.trim()).filter(name => name.length > 0);
+	}
+
+	if (effect.type === EffectType.PrecisionBurst)
+	{
+		const items = (effect as unknown as { items?: { type: string; loadName?: string }[] }).items;
+		return (items ?? [])
+			.filter(item => item.type === "Load")
+			.map(item => (item.loadName ?? "").trim())
+			.filter(name => name.length > 0);
+	}
+
+	return [];
+}
+
+/** Whether `load` references `targetLoadName`, either directly or via nested Shell of Shells / Precision Burst loads. */
+export function loadReferencesLoadByName(load: Load, targetLoadName: string, visited: Set<string> = new Set()): boolean
+{
+	const trimmedTarget = targetLoadName.trim();
+	if (!trimmedTarget)
+	{
+		return false;
+	}
+
+	const key = load.name.trim();
+	if (visited.has(key))
+	{
+		return false;
+	}
+	visited.add(key);
+
+	for (const effect of load.effects)
+	{
+		for (const refName of collectDirectLoadReferences(effect))
+		{
+			if (refName === trimmedTarget)
+			{
+				return true;
+			}
+
+			const refLoad = getLoadMap().get(refName);
+			if (refLoad && loadReferencesLoadByName(refLoad, trimmedTarget, visited))
+			{
+				return true;
+			}
+		}
+	}
+
+	return false;
+}
 
 // ---------------------------------------------------------------------------
 // Usage reference descriptor
@@ -373,6 +429,31 @@ export function removeLaunchSiteUsages(siteName: string): void {
 			editedShow.anouncement1, editedShow.anouncement2,
 			editedShow.trigger, editedShow.music, editedShow.musicRideID, undefined, editedShow.enabled
 		));
+	}
+
+	clearPositionOverrideUsages(trimmed);
+}
+
+/**
+ * Clear the positionOverride field on every sequence entry that references the
+ * given launch site, in every sequence and in the currently unsaved editor sequence.
+ */
+function clearPositionOverrideUsages(siteName: string): void {
+	const trimmed = siteName.trim();
+
+	const updatedSeqs = [...getSequenceMap().values()].map(seq => {
+		if (!seq.items.some(e => e.positionOverride.trim() === trimmed)) return seq;
+		const cloned = cloneSequence(seq);
+		cloned.items.forEach(e => { if (e.positionOverride.trim() === trimmed) e.positionOverride = ""; });
+		return cloned;
+	});
+	setSequenceList(updatedSeqs);
+
+	const editedSequence = getEditSequence();
+	if (editedSequence && editedSequence.items.some(e => e.positionOverride.trim() === trimmed)) {
+		const cloned = cloneSequence(editedSequence);
+		cloned.items.forEach(e => { if (e.positionOverride.trim() === trimmed) e.positionOverride = ""; });
+		setEditSequence(cloned);
 	}
 }
 

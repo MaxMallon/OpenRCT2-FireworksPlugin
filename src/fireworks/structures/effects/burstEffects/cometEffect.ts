@@ -8,8 +8,8 @@ import { ShellLoad } from "../../ShellLoad";
 export class CometEffect extends BurstEffect {
 	override readonly className: string = "CometEffect";
 
-	constructor(extraLongevity: number, colours: LoadColours, public timeTillStall: number, public trailDensity: number = 0.5, public trailWidth: number = 3, public tilt: number, public azimuth: number ) {
-		super(EffectType.Comet, 0, 0, extraLongevity, colours);
+	constructor(extraLongevity: number, colours: LoadColours, public timeTillStall: number, public trailDensity: number = 0.5, public trailWidth: number = 3, tilt: number, azimuth: number ) {
+		super(EffectType.Comet, 0, 0, extraLongevity, colours, azimuth, tilt);
 	}
 
 	static fromParkData(effect: any): CometEffect {

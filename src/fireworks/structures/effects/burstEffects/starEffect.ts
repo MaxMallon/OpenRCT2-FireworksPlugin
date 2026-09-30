@@ -1,6 +1,6 @@
 import { Colour } from "openrct2-flexui";
 import { LoadColours } from "../../ColourStructures";
-import { counterGravity1sec, tilePerSecond, zScaleOffset } from "../../../helpers";
+import { counterGravity1sec, DegreeToRad, tilePerSecond, zScaleOffset } from "../../../helpers";
 import { SpawnLight } from "../../../particleSpawner";
 import { BurstEffect, EffectType } from "../../Effect";
 import { GetColouredEffectSprite, sprite } from "../../../../img/images";
@@ -8,12 +8,12 @@ import { GetColouredEffectSprite, sprite } from "../../../../img/images";
 export class StarEffect extends BurstEffect {
 	override readonly className: string = "StarEffect";
 
-	constructor(size: number, physicalSize: number, extraLongevity: number, colours: LoadColours, public spikeLength: number) {
-		super(EffectType.Star, size, physicalSize, extraLongevity, colours);
+	constructor(size: number, physicalSize: number, extraLongevity: number, colours: LoadColours, public spikeLength: number, azimuth: number = 0, tilt: number = 0, randomAngle: boolean = false) {
+		super(EffectType.Star, size, physicalSize, extraLongevity, colours, azimuth, tilt, randomAngle);
 	}
 
 	static fromParkData(effect: any): StarEffect {
-		return new StarEffect(effect?.size ?? 0, effect?.physicalSize ?? 0, effect?.extraLongevity ?? 0, LoadColours.fromParkData(effect?.colours), effect?.spikeLength ?? 0);
+		return new StarEffect(effect?.size ?? 0, effect?.physicalSize ?? 0, effect?.extraLongevity ?? 0, LoadColours.fromParkData(effect?.colours), effect?.spikeLength ?? 0, effect?.azimuth ?? 0, effect?.tilt ?? 0, effect?.randomAngle ?? false);
 	}
 
 	override getDuration(): number {
@@ -31,12 +31,20 @@ export class StarEffect extends BurstEffect {
 			c1 = this.colours.getColour("colour1");
 			c2 = this.colours.getColour("colour2");
 		}
+
+		// Roll the per-burst angles into locals. Make() must never write to the
+		// blueprint: burst effects are fired straight off the stored definition.
+		const azimuthDeg = this.randomAngle ? Math.random() * 360 : this.azimuth;
+		const tiltDeg = this.randomAngle ? Math.random() * 360 : this.tilt;
+		const azimuthRad = DegreeToRad(azimuthDeg);
+		const tiltRad = DegreeToRad(tiltDeg);
+
 		for (let i = 0; i < rows; i++) {
 			let angle = (Math.PI / rows) * i;
 			let radius = this.size * Math.sin(angle);
 			let circumferance = radius * Math.PI * 2;
 			let adjustedZRadius = this.size * zScaleOffset * radiusRatio;
-			let z = adjustedZRadius * Math.cos(angle);
+			let baseZ = adjustedZRadius * Math.cos(angle);
 			let stepsAtHeight = Math.ceil(circumferance / distance);
 			switch (this.colours.pattern) {
 				case "2-halves":
@@ -50,20 +58,27 @@ export class StarEffect extends BurstEffect {
 					}
 					break;
 				case "colour-sequence-layered":
-					c1 = c2 = this.colours.colourList[Math.floor(this.colours.colourList.length / rows * i)];
+					c1 = c2 = this.colours.getColourList()[Math.floor(this.colours.colourList.length / rows * i)];
 					break;
 			}
+			if (baseZ > 0)
+				baseZ *= 1.05;
+
 			for (let j = 0; j < stepsAtHeight; j++) {
 				let a = j * Math.PI * 2 / stepsAtHeight;
-				let x = radiusRatio * radius * Math.cos(a);
-				let y = radiusRatio * radius * Math.sin(a);
-				if (x > 0)
-					x *= 1.4;
-				if (y > 0)
-					y *= 1.4
+				let rawX = radiusRatio * radius * Math.cos(a);
+				let rawY = radiusRatio * radius * Math.sin(a);
+				if (rawX > 0)
+					rawX *= 1.4;
+				if (rawY > 0)
+					rawY *= 1.4
 
-				if (z > 0)
-					z *= 1.05;
+				// tilt around the X axis, then rotate around the vertical (Z) axis, so azimuth only changes the tilt direction
+				const yTilted = rawY * Math.cos(tiltRad) - baseZ * Math.sin(tiltRad);
+				const zTilted = rawY * Math.sin(tiltRad) + baseZ * Math.cos(tiltRad);
+				let x = rawX * Math.cos(azimuthRad) - yTilted * Math.sin(azimuthRad);
+				let y = rawX * Math.sin(azimuthRad) + yTilted * Math.cos(azimuthRad);
+				let z = zTilted;
 
 
 				switch (this.colours.pattern) {
@@ -93,8 +108,8 @@ export class StarEffect extends BurstEffect {
 						break;
 					case "random": //any even number of colours, 2, 4, 6, 8 etc
 						let ran = Math.floor(Math.random() * this.colours.colourList.length / 2);
-						c1 = this.colours.colourList[ran * 2];
-						c2 = this.colours.colourList[ran * 2 + 1]
+						c1 = this.colours.getColourList()[ran * 2];
+						c2 = this.colours.getColourList()[ran * 2 + 1]
 						break;
 
 				}
@@ -126,7 +141,7 @@ export class StarEffect extends BurstEffect {
 							}
 							break;
 						case "colour-sequence-gumball":
-							c1 = c2 = this.colours.colourList[Math.floor(this.colours.colourList.length / this.spikeLength * k)];
+							c1 = c2 = this.colours.getColourList()[Math.floor(this.colours.colourList.length / this.spikeLength * k)];
 							break;
 					}
 					if (c1 !== undefined && c2 !== undefined && c1 != Colour.Invisible && c2 != Colour.Invisible)
@@ -146,7 +161,7 @@ export class StarEffect extends BurstEffect {
 			case "random":
 			case "colour-sequence-gumball":
 			case "colour-sequence":
-				return sprite(GetColouredEffectSprite("effectStar", this.colours.colourList[0]));		
+				return sprite(GetColouredEffectSprite("effectStar", this.colours.getColourList()[0]));
 			default:
 				return sprite(GetColouredEffectSprite("effectStar", this.colours.getColour("colour1A")));
 

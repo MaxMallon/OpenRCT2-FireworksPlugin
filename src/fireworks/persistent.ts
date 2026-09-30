@@ -1,5 +1,5 @@
 import { Colour, store } from "openrct2-flexui";
-import { ColourSequence } from "./structures/ColourStructures";
+import { ColourOverrideSlot, ColourSequence } from "./structures/ColourStructures";
 import { defaultColourSequences, deserializeParkState, serializeParkState } from "./parkStorage";
 import type { PlaybackState, SerializedPlayerState, SerializedShowPlayerState, SerializedExplosion, SerializedEditorStates } from "./parkStorage";
 import { Effect, EmitterEffect } from "./structures/Effect";
@@ -456,7 +456,8 @@ export function resolveSequence(name: string, visited: Set<string> = new Set<str
 
 	visited.add(trimmed);
 	const clone = new Sequence(seq.name, seq.items.map(e => new SequenceEntry(
-		e.itemName, e.itemType, e.timeTillLight, e.cumulativeTimeTillLight, e.nextItemAfterEnd
+		e.itemName, e.itemType, e.timeTillLight, e.cumulativeTimeTillLight, e.nextItemAfterEnd, undefined, e.positionOverride,
+		e.colourOverrides.map((value, index) => ColourOverrideSlot.fromParkData(value, index + 1)), e.colourOverrideMode, e.colourOverrideSequenceName
 	)));
 	clone.recalculateCumulativeTimes(0, n => resolveSequence(n, new Set(visited)));
 	return clone;

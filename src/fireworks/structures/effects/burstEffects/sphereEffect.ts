@@ -1,6 +1,6 @@
 import { Colour } from "openrct2-flexui";
 import { LoadColours } from "../../ColourStructures";
-import { counterGravity1sec, tilePerSecond, zScaleOffset } from "../../../helpers";
+import { counterGravity1sec, DegreeToRad, tilePerSecond, zScaleOffset } from "../../../helpers";
 import { SpawnLight } from "../../../particleSpawner";
 import { BurstEffect, EffectType } from "../../Effect";
 import { GetColouredEffectSprite, sprite } from "../../../../img/images";
@@ -8,16 +8,28 @@ import { GetColouredEffectSprite, sprite } from "../../../../img/images";
 export class SphereEffect extends BurstEffect {
 	override readonly className: string = "SphereEffect";
 
-	constructor(size: number, physicalSize: number, extraLongevity: number, colours: LoadColours) {
-		super(EffectType.Sphere, size, physicalSize, extraLongevity, colours);
+	constructor(size: number, physicalSize: number, extraLongevity: number, colours: LoadColours, azimuth: number = 0, tilt: number = 0, randomAngle: boolean = false, effectType: EffectType = EffectType.Sphere) {
+		super(effectType, size, physicalSize, extraLongevity, colours, azimuth, tilt, randomAngle);
 	}
 
 	static fromParkData(effect: any): SphereEffect {
-		return new SphereEffect(effect?.size ?? 0, effect?.physicalSize ?? 0, effect?.extraLongevity ?? 0, LoadColours.fromParkData(effect?.colours));
+		return new SphereEffect(effect?.size ?? 0, effect?.physicalSize ?? 0, effect?.extraLongevity ?? 0, LoadColours.fromParkData(effect?.colours), effect?.azimuth ?? 0, effect?.tilt ?? 0, effect?.randomAngle ?? false);
 	}
 
 	override getDuration(): number {
 		return this.extraLongevity + this.physicalSize * 35;
+	}
+
+	protected getBaseZ(adjustedZRadius: number, angle: number): number {
+		return adjustedZRadius * Math.cos(angle);
+	}
+
+	protected getSpriteName(): "effectSphere" | "effectDiabolo" {
+		return "effectSphere";
+	}
+
+	protected getLayeredSequenceProgress(row: number, rows: number, _baseZ: number, _adjustedZRadius: number): number {
+		return row / rows;
 	}
 
 	override Make(posOri: CoordsXYZ, _velocity: CoordsXYZ): BurstEffect | undefined {
@@ -28,6 +40,13 @@ export class SphereEffect extends BurstEffect {
 		let rows = maxCircumference / 2 / distance;
 		let c1, c2;
 
+		// Roll the per-burst angles into locals. Make() must never write to the
+		// blueprint: burst effects are fired straight off the stored definition.
+		const azimuthDeg = this.randomAngle ? Math.random() * 360 : this.azimuth;
+		const tiltDeg = this.randomAngle ? Math.random() * 360 : this.tilt;
+		const azimuthRad = DegreeToRad(azimuthDeg);
+		const tiltRad = DegreeToRad(tiltDeg);
+
 		if (this.colours.pattern == "one-pair") {
 			c1 = this.colours.getColour("colour1");
 			c2 = this.colours.getColour("colour2");
@@ -37,7 +56,7 @@ export class SphereEffect extends BurstEffect {
 			let radius = this.size * Math.sin(angle);
 			let circumferance = radius * Math.PI * 2;
 			let adjustedZRadius = this.size * zScaleOffset * radiusRatio;
-			let z = adjustedZRadius * Math.cos(angle);
+			const baseZ = this.getBaseZ(adjustedZRadius, angle);
 			let stepsAtHeight = Math.ceil(circumferance / distance);
 			switch (this.colours.pattern) {
 				case "2-halves":
@@ -51,14 +70,21 @@ export class SphereEffect extends BurstEffect {
 					}
 					break;
 				case "colour-sequence-layered":
-					c1 = c2 = this.colours.colourList[Math.floor(this.colours.colourList.length / rows * i)];
+					c1 = c2 = this.colours.getColourList()[Math.floor(this.colours.colourList.length * this.getLayeredSequenceProgress(i, rows, baseZ, adjustedZRadius))];
 					break;
 			}
 			for (let j = 0; j < stepsAtHeight; j++) {
 				let a = j * Math.PI * 2 / stepsAtHeight;
-				let x = radiusRatio * radius * Math.cos(a);
-				let y = radiusRatio * radius * Math.sin(a);
-				
+				const rawX = radiusRatio * radius * Math.cos(a);
+				const rawY = radiusRatio * radius * Math.sin(a);
+
+				// tilt around the X axis, then rotate around the vertical (Z) axis, so azimuth only changes the tilt direction
+				const yTilted = rawY * Math.cos(tiltRad) - baseZ * Math.sin(tiltRad);
+				const zTilted = rawY * Math.sin(tiltRad) + baseZ * Math.cos(tiltRad);
+				let x = rawX * Math.cos(azimuthRad) - yTilted * Math.sin(azimuthRad);
+				let y = rawX * Math.sin(azimuthRad) + yTilted * Math.cos(azimuthRad);
+				let z = zTilted;
+
 				switch (this.colours.pattern) {
 					case "2-mixed":
 						if (j % 2 == 0) {
@@ -86,8 +112,8 @@ export class SphereEffect extends BurstEffect {
 						break;
 					case "random": //any even number of colours, 2, 4, 6, 8 etc					
 						let ran = Math.floor(Math.random() * this.colours.colourList.length / 2);
-						c1 = this.colours.colourList[ran * 2];
-						c2 = this.colours.colourList[ran * 2 + 1]
+						c1 = this.colours.getColourList()[ran * 2];
+						c2 = this.colours.getColourList()[ran * 2 + 1]
 						break;
 				}
 				//Seperate switch
@@ -188,20 +214,21 @@ export class SphereEffect extends BurstEffect {
 		return undefined;
 	}
 	override GetSpriteString(): string {
+		const spriteName = this.getSpriteName();
 		switch (this.colours.pattern) {
 			case "one-pair":
-				return sprite(GetColouredEffectSprite("effectSphere", this.colours.getColour("colour1")));
+				return sprite(GetColouredEffectSprite(spriteName, this.colours.getColour("colour1")));
 			case "colour-sequence-layered":
 			case "random":
 			case "colour-sequence":
-				return sprite(GetColouredEffectSprite("effectSphere", this.colours.colourList[0]));				
+				return sprite(GetColouredEffectSprite(spriteName, this.colours.getColourList()[0]));
 			case "blinking-uniform-1zone": 
 			case "blinking-uniform-2zones": 
 			case "blinking-uniform-4zones": 
 			case "blinking-uniform-6zones": 
-			return sprite(GetColouredEffectSprite("effectSphere", this.colours.getColour("baseColour")));
+			return sprite(GetColouredEffectSprite(spriteName, this.colours.getColour("baseColour")));
 			default:
-				return sprite(GetColouredEffectSprite("effectSphere", this.colours.getColour("colour1A")));
+				return sprite(GetColouredEffectSprite(spriteName, this.colours.getColour("colour1A")));
 
 		}
 	}

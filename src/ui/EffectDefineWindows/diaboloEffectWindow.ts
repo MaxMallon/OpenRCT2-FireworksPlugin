@@ -1,0 +1,103 @@
+import { checkbox, store } from "openrct2-flexui";
+import { DiaboloEffect } from "../../fireworks/structures/effects/burstEffects/diaboloEffect";
+import { applyLoadColoursEditor, createEffectSizePresetRow, createLoadColoursEditor, createNamedColourPickerRows, createNumberRow, createPatternDropdownRow, createSequenceDropdownRowWithReverse, ExplanationParagraph, normalizePatternSelection, openEffectWindow } from "./effectWindowTemplate";
+import { Effect } from "../../fireworks/structures/Effect";
+
+const explanation: ExplanationParagraph[] = [
+	{ text: "Two inverted half-spheres joined pole to pole at the origin.\n", height: 40 },
+	{ term: "Density", description: "Affects number of particles", height: 14 },
+	{ term: "Size", description: "Physical size of effect, affects duration\nof the effect", height: 28 },
+	{ term: "Extra Longevity", description: "Additional persistence in ticks", height: 14 },
+	{ term: "Azimuth", description: "Orientation of the effect in the horizontal plane", height: 14 },
+	{ term: "Tilt", description: "Orientation of the effect in the vertical plane", height: 14 },
+	{ term: "Random Angle", description: "Ignores azimuth and tilt, using a random\norientation each time the effect fires", height: 28 },
+	{ term: "Colour pattern", description: "Determines the sequence and arrangement\nof colours", height: 28 },
+	{ term: "   one-pair", description: "Diabolo made of a single type of particle", height: 14 },
+	{ term: "   2-halves", description: "Two halves of different colours", height: 14 },
+	{ term: "   2-mixed", description: "Two colours mixed randomly", height: 14 },
+	{ term: "   3-mixed", description: "Three colours mixed randomly", height: 14 },
+	{ term: "   random", description: "Using a colour sequence in random order", height: 14 },
+	{ term: "   blinking-uniform-1zone", description: "A blinking diabolo", height: 14 },
+	{ term: "   blinking-uniform-2zones", description: "A blinking diabolo of two halves", height: 14 },
+	{ term: "   blinking-uniform-4zones", description: "A blinking diabolo of four zones", height: 14 },
+	{ term: "   blinking-uniform-6zones", description: "A blinking diabolo of six zones", height: 14 },
+	{ term: "   colour-sequence-layered", description: "A diabolo with colours arranged in layers\naccording to the sequence", height: 28 },
+];
+
+export function openDiaboloEffectWindow(effect: DiaboloEffect | undefined, onSave: (effect: Effect) => void, isEditing: boolean = effect !== undefined, onClose?: () => void): void {
+	const size = store(effect?.size ?? 40);
+	const physicalSize = store(effect?.physicalSize ?? 2.5);
+	const extraLongevity = store(effect?.extraLongevity ?? 20);
+	const azimuth = store(effect?.azimuth ?? 0);
+	const tilt = store(effect?.tilt ?? 0);
+	const randomAngle = store(effect?.randomAngle ?? false);
+	const colours = createLoadColoursEditor(effect?.colours, ["colour1", "colour2", "colour1A", "colour2A", "colour1B", "colour2B", "colour1C", "colour2C", "baseColour", "colour3", "colour4", "colour5", "colour6"]);
+	const patternOptions = ["one-pair", "2-halves", "2-mixed", "3-mixed", "random", "blinking-uniform-1zone", "blinking-uniform-2zones", "blinking-uniform-4zones", "blinking-uniform-6zones", "colour-sequence-layered"];
+	const sizePresets = [
+		{ label: "S", size: 20, physicalSize: 1.5, extraLongevity: 0 },
+		{ label: "M", size: 40, physicalSize: 2.5, extraLongevity: 20 },
+		{ label: "L", size: 60, physicalSize: 4, extraLongevity: 30 },
+		{ label: "XL", size: 80, physicalSize: 5, extraLongevity: 50 }
+	];
+	const pattern = normalizePatternSelection(colours.pattern, patternOptions);
+	const usesSequence = pattern === "random" || pattern === "colour-sequence-layered";
+	const colourRows = createNamedColourPickerRows(pattern, colours, [
+		{ key: "baseColour", label: "Base Colour", visibleOn: ["blinking-uniform-1zone", "blinking-uniform-2zones", "blinking-uniform-4zones", "blinking-uniform-6zones"] },
+		{ key: "colour1", label: "Colour 1", visibleOn: ["one-pair", "blinking-uniform-1zone", "blinking-uniform-2zones", "blinking-uniform-4zones", "blinking-uniform-6zones"] },
+		{ key: "colour2", label: "Colour 2", visibleOn: ["one-pair", "blinking-uniform-2zones", "blinking-uniform-4zones", "blinking-uniform-6zones"] },
+		{ key: "colour3", label: "Colour 3", visibleOn: ["blinking-uniform-4zones", "blinking-uniform-6zones"] },
+		{ key: "colour4", label: "Colour 4", visibleOn: ["blinking-uniform-4zones", "blinking-uniform-6zones"] },
+		{ key: "colour5", label: "Colour 5", visibleOn: ["blinking-uniform-6zones"] },
+		{ key: "colour6", label: "Colour 6", visibleOn: ["blinking-uniform-6zones"] },
+		{ key: "colour1A", label: "Colour 1A", visibleOn: ["2-halves", "2-mixed", "3-mixed"] },
+		{ key: "colour2A", label: "Colour 2A", visibleOn: ["2-halves", "2-mixed", "3-mixed"] },
+		{ key: "colour1B", label: "Colour 1B", visibleOn: ["2-halves", "2-mixed", "3-mixed"] },
+		{ key: "colour2B", label: "Colour 2B", visibleOn: ["2-halves", "2-mixed", "3-mixed"] },
+		{ key: "colour1C", label: "Colour 1C", visibleOn: ["3-mixed"] },
+		{ key: "colour2C", label: "Colour 2C", visibleOn: ["3-mixed"] }
+	]);
+	let handle: { close: () => void } | undefined;
+	let isReopening = false;
+
+	const reopenForPatternChange = (): void => {
+		applyLoadColoursEditor(colours);
+		isReopening = true;
+		handle?.close();
+		openDiaboloEffectWindow(new DiaboloEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours, azimuth.get(), tilt.get(), randomAngle.get()), onSave, isEditing, onClose);
+	};
+
+	handle = openEffectWindow({
+		title: "Diabolo Effect",
+		width: 320,
+		height: 640,
+		saveText: isEditing ? "Update Effect" : "Add Effect",
+		explanation,
+		onClose: () => {
+			if (isReopening) {
+				isReopening = false;
+				return;
+			}
+			onClose?.();
+		},
+		content: [
+			createNumberRow("Density", size, 1, 100),
+			createNumberRow("Size", physicalSize, 1, 6, 0.1),
+			createNumberRow("Extra Longevity", extraLongevity, 0, 100),
+			createEffectSizePresetRow(sizePresets, preset => {
+				size.set(preset.size);
+				physicalSize.set(preset.physicalSize);
+				extraLongevity.set(preset.extraLongevity);
+			}),
+			createNumberRow("Azimuth", azimuth, 0, 360),
+			createNumberRow("Tilt", tilt, 0, 360),
+			checkbox({ text: "Random Angle", isChecked: randomAngle, onChange: value => randomAngle.set(value) }),
+			createPatternDropdownRow(colours.pattern, patternOptions, reopenForPatternChange),
+			...(usesSequence ? [createSequenceDropdownRowWithReverse(colours.sequenceName, colours.reverseSequence)] : []),
+			...colourRows
+		],
+		onSave: () => {
+			applyLoadColoursEditor(colours);
+			onSave(new DiaboloEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours, azimuth.get(), tilt.get(), randomAngle.get()));
+		}
+	});
+}

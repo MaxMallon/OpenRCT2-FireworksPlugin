@@ -2,6 +2,7 @@ import { GetGroundEffectByName, GetShellByName } from "../persistent";
 import { ValidationContext, ValidationIssue } from "../usageChecker";
 import { Firework, Shell } from "./Firework";
 import { PersistentDataObject } from "./PersistentDataObject";
+import { ColourOverrideSlot } from "./ColourStructures";
 
 export type SequenceEntryItem = Firework | Sequence;
 export enum SequenceItemType {
@@ -20,7 +21,11 @@ export class SequenceEntry extends PersistentDataObject {
         public timeTillLight: number = 0, //Frames after the previous shot in the sequence before this one is launched
         public cumulativeTimeTillLight: number = 0, //Frames since the start of the root sequence/show.
         public nextItemAfterEnd: boolean = true, // Only relevant for Sequence type entries; the next item's delay counts from end rather than start
-        public runtimeItem?: SequenceEntryItem // Not persisted; used by the player for direct runtime items
+        public runtimeItem?: SequenceEntryItem, // Not persisted; used by the player for direct runtime items
+        public positionOverride: string = "", // Launch site name overriding the item's own site; empty = use the item's own site
+        public colourOverrides: ColourOverrideSlot[] = [],
+        public colourOverrideMode: "manual" | "colour sequence" = "manual",
+        public colourOverrideSequenceName: string = ""
     ) {
         super();
     }
@@ -38,7 +43,12 @@ export class SequenceEntry extends PersistentDataObject {
             entry?.itemType ?? SequenceItemType.Shell,
             entry?.timeTillLight ?? 0,
             entry?.cumulativeTimeTillLight ?? 0,
-            entry?.nextItemAfterEnd ?? true
+            entry?.nextItemAfterEnd ?? true,
+            undefined,
+            String(entry?.positionOverride ?? ""),
+            (entry?.colourOverrides ?? []).map((value: ColourOverrideSlot, index: number) => ColourOverrideSlot.fromParkData(value, index + 1)),
+            entry?.colourOverrideMode === "colour sequence" ? "colour sequence" : "manual",
+            String(entry?.colourOverrideSequenceName ?? "")
         );
     }
 
@@ -272,6 +282,7 @@ export class Sequence extends PersistentDataObject {
                 } else if (!shell.isValid(ctx, issues, entryPath)) {
                     valid = false;
                 }
+                valid = this.isPositionOverrideValid(ctx, issues, entryPath, entry) && valid;
             } else if (entry.itemType === SequenceItemType.GroundEffect) {
                 const ge = ctx.groundEffectMap.get(entry.itemName.trim());
                 if (!ge) {
@@ -280,6 +291,7 @@ export class Sequence extends PersistentDataObject {
                 } else if (!ge.isValid(ctx, issues, entryPath)) {
                     valid = false;
                 }
+                valid = this.isPositionOverrideValid(ctx, issues, entryPath, entry) && valid;
             } else if (entry.itemType === SequenceItemType.Sequence) {
                 const nested = ctx.sequenceMap.get(entry.itemName.trim());
                 if (!nested) {
@@ -292,6 +304,16 @@ export class Sequence extends PersistentDataObject {
         }
         ctx._visitedSequences.delete(this.name);
         return valid;
+    }
+
+    private isPositionOverrideValid(ctx: ValidationContext, issues: ValidationIssue[], entryPath: string, entry: SequenceEntry): boolean {
+        const overrideName = entry.positionOverride.trim();
+        if (!overrideName) { return true; }
+        if (!ctx.launchSites.some(s => s.name === overrideName)) {
+            issues.push({ path: entryPath, problem: `Launch site override "${overrideName}" not found` });
+            return false;
+        }
+        return true;
     }
 }
 

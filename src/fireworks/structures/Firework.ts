@@ -121,10 +121,13 @@ export class Shell extends Firework {
         public timeTillStall: number = 0,
         public velocity: CoordsXYZ = { x: 0, y: 0, z: 0 },
         public delay: number = 0, //Time for crackle to start.
-        public azimuth: number = 0,
-        public tilt: number = 0,
+        public azimuth: number = 0, // trajectory: horizontal direction the shell is fired towards
+        public tilt: number = 0, // trajectory: vertical angle the shell is fired towards
         public randomness: number = 0,
         public factorySource: ShellFactorySource = ShellFactorySource.Direct,
+        public loadAzimuth: number = 0, // orientation: horizontal rotation applied to the whole load on top of each effect's own rotation
+        public loadTilt: number = 0, // orientation: vertical rotation applied to the whole load on top of each effect's own rotation
+        public loadRandomAngle: boolean = false, // orientation: ignores loadAzimuth/loadTilt, rolling a fresh random orientation each launch
     ) { 
         super(name);}
 
@@ -161,7 +164,10 @@ export class Shell extends Firework {
             shell?.azimuth ?? shell?.angleX ?? 0,
             shell?.tilt ?? shell?.angleY ?? 0,
             shell?.randomness ?? 0,
-            shell?.factorySource ?? ShellFactorySource.Direct
+            shell?.factorySource ?? ShellFactorySource.Direct,
+            shell?.loadAzimuth ?? 0,
+            shell?.loadTilt ?? 0,
+            shell?.loadRandomAngle ?? false
         );
     }
 
@@ -180,8 +186,11 @@ export class Shell extends Firework {
         azimuth: number = 0,
         tilt: number = 0,
         randomness: number = 0,
+        loadAzimuth: number = 0,
+        loadTilt: number = 0,
+        loadRandomAngle: boolean = false,
     ): Shell {
-        return new Shell(name, load, ascendEffects, headType, trail, trailDensity, trailWidth, position, shellColours, timeTillStall, { x: 0, y: 0, z: 0 }, delay, azimuth, tilt, randomness, ShellFactorySource.Ground);
+        return new Shell(name, load, ascendEffects, headType, trail, trailDensity, trailWidth, position, shellColours, timeTillStall, { x: 0, y: 0, z: 0 }, delay, azimuth, tilt, randomness, ShellFactorySource.Ground, loadAzimuth, loadTilt, loadRandomAngle);
     }
 
     static fromBurst(
@@ -195,9 +204,12 @@ export class Shell extends Firework {
         position: string | CoordsXYZ = "",
         shellColours: ShellColours = new ShellColours(),
         velocity: CoordsXYZ = { x: 0, y: 0, z: 0 },
-        delay: number = 0
+        delay: number = 0,
+        loadAzimuth: number = 0,
+        loadTilt: number = 0,
+        loadRandomAngle: boolean = false
     ): Shell {
-        return new Shell(name, load, ascendEffects, headType, trail, trailDensity, trailWidth, position, shellColours, 0, velocity, delay, 0, 0, 0, ShellFactorySource.Burst);
+        return new Shell(name, load, ascendEffects, headType, trail, trailDensity, trailWidth, position, shellColours, 0, velocity, delay, 0, 0, 0, ShellFactorySource.Burst, loadAzimuth, loadTilt, loadRandomAngle);
     }
 
     isValid(ctx: ValidationContext, issues: ValidationIssue[], path: string): boolean {
@@ -285,7 +297,8 @@ export class Shell extends Firework {
     }
 
     override GetSpriteString(): string {
-        return  loadMap.get(this.load.loadName)?.GetSpriteString() + (this.ascendEffects.length > 0 ? sprite(customImageFor("ascendLoadsPresent")) : "");
+        const mainLoad = this.load.runtimeLoad ?? loadMap.get(this.load.loadName);
+        return  mainLoad?.GetSpriteString() + (this.ascendEffects.length > 0 ? sprite(customImageFor("ascendLoadsPresent")) : "");
     }
 }
 

@@ -2,6 +2,7 @@ import { Colour, store } from "openrct2-flexui";
 import { TourbillionRisingWispEffect } from "../../fireworks/structures/effects/EmitterEffects/tourbillionRisingWispEffect";
 import { createColourPickerRow, createNumberRow , ExplanationParagraph, openEffectWindow } from "./effectWindowTemplate";
 import { Effect } from "../../fireworks/structures/Effect";
+import { ColourOverridable } from "../../fireworks/structures/ColourStructures";
 
 const explanation: ExplanationParagraph[] = [
 	{ text: "A wisp-like effect rises slowly from the ground, leaving a short cone of particles.\nThe wisp flies up and slows down repeatedly as it wanders away.", height: 28 },
@@ -11,7 +12,7 @@ const explanation: ExplanationParagraph[] = [
 
 export function openTourbillionRisingWispEffectWindow(effect: TourbillionRisingWispEffect | undefined, onSave: (effect: Effect) => void, onClose?: () => void): void
 {
-	const colour = store(effect?.colour ?? Colour.BrightYellow);
+	const colour = store(effect?.colour ?? new ColourOverridable(Colour.BrightYellow));
 	const randomness = store(Math.min(100, Math.max(0, effect?.randomness ?? 80)));
 
 	openEffectWindow({

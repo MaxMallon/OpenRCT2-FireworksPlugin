@@ -13,8 +13,8 @@ import { GetColouredEffectSprite, sprite } from "../../../../img/images";
 export class RingEffect extends BurstEffect {
 	override readonly className: string = "RingEffect";
 
-	constructor(size: number, physicalSize: number, extraLongevity: number, colours: LoadColours, public azimuth: number, public tilt: number, public trail: boolean, public microburst: boolean, public trailDensity: number = 0.5, public trailWidth: number = 3, public randomAngle: boolean = false) {
-		super(EffectType.Ring, size, physicalSize, extraLongevity, colours);
+	constructor(size: number, physicalSize: number, extraLongevity: number, colours: LoadColours, azimuth: number, tilt: number, public trail: boolean, public microburst: boolean, public trailDensity: number = 0.5, public trailWidth: number = 3, randomAngle: boolean = false) {
+		super(EffectType.Ring, size, physicalSize, extraLongevity, colours, azimuth, tilt, randomAngle);
 	}
 
 	static fromParkData(effect: any): RingEffect {
@@ -32,18 +32,13 @@ export class RingEffect extends BurstEffect {
 		let maxCircumference = this.size * Math.PI * 2;
 		let rows = maxCircumference / 2 / distance;
 
-		if (this.randomAngle) {
-			this.azimuth = Math.random() * 360;
-			this.tilt = Math.random() * 360;
-		}
-		//this shouldn't be possible, but just in case
-		if (this.azimuth == undefined)
-			this.azimuth = Math.random() * 360;
-		if (this.tilt == undefined)
-			this.tilt = Math.random() * 360;
+		// Roll the per-burst angles into locals. Make() must never write to the
+		// blueprint: burst effects are fired straight off the stored definition.
+		const azimuthDeg = (this.randomAngle || this.azimuth == undefined) ? Math.random() * 360 : this.azimuth;
+		const tiltDeg = (this.randomAngle || this.tilt == undefined) ? Math.random() * 360 : this.tilt;
 		// azimuth/tilt are stored in degrees (matching the UI), convert once up front
-		const azimuthRad = DegreeToRad(this.azimuth);
-		const tiltRad = DegreeToRad(this.tilt);
+		const azimuthRad = DegreeToRad(azimuthDeg);
+		const tiltRad = DegreeToRad(tiltDeg);
 
 		for (let i = 0; i < rows; i++) {
 			let a = i * Math.PI * 2 / rows;
@@ -109,7 +104,7 @@ export class RingEffect extends BurstEffect {
 					}
 					break;
 				case "colour-sequence":
-					colour = this.colours.colourList[Math.floor(this.colours.colourList.length / rows * i)];
+					colour = this.colours.getColourList()[Math.floor(this.colours.colourList.length / rows * i)];
 					particle = SpawnLightCluster(posOri, velocity, colour, duration, 5);
 					break;
 
@@ -125,7 +120,7 @@ export class RingEffect extends BurstEffect {
 				if (!(this.colours.pattern == "colour-sequence" && this.colours.getColour("trail1") == undefined))
 					trailColours = new ShellColours(Colour.Yellow, this.colours.getColour("trail1"), this.colours.getColour("trail2"));
 
-				AddTrailToEmit(duration + 30, this.trailWidth, this.trailDensity, trailColours.trail1Colour, trailColours.trail2Colour, particle);
+				AddTrailToEmit(duration + 30, this.trailWidth, this.trailDensity, trailColours.trail1Colour.colour, trailColours.trail2Colour.colour, particle);
 			}
 
 		}
@@ -143,7 +138,7 @@ export class RingEffect extends BurstEffect {
 			case "2-col-transition":
 				return sprite(GetColouredEffectSprite("effectRing", this.colours.getColour("head1A")));
 			case "colour-sequence":
-				return sprite(GetColouredEffectSprite("effectRing", this.colours.colourList[0]));
+				return sprite(GetColouredEffectSprite("effectRing", this.colours.getColourList()[0]));
 		}
 	}
 }

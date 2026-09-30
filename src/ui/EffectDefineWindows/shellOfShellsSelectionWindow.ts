@@ -1,13 +1,13 @@
 import { Colour, compute, flexible, label, LayoutDirection, listview, OpenWindow, store, textbox, window } from "openrct2-flexui";
 import { cloneLoad } from "../../fireworks/cloneHelpers";
-import { loadContainsShellOfShellsEffect } from "../../fireworks/usageChecker";
+import { loadContainsShellOfShellsEffect, loadReferencesLoadByName } from "../../fireworks/usageChecker";
 import { getMainWindowPosition } from "../windowState";
 import { isPopupOpen, openPopupCustom } from "../popupWindows";
 import { EFFECT_SUB_WINDOW_GROUP } from "./effectWindowTemplate";
 import { Load } from "../../fireworks/structures/Load";
 import { colouredButton } from "../ColouredButton";
 
-export function openShellOfShellsLoadSelectionWindow(loads: Load[], selectedLoadNames: string[], onSelect: (load: Load) => void): void
+function openLoadSelectionWindow(title: string, loads: Load[], isExcluded: (load: Load) => boolean, onSelect: (load: Load) => void): void
 {
 	if (isPopupOpen(EFFECT_SUB_WINDOW_GROUP))
 	{
@@ -18,7 +18,7 @@ export function openShellOfShellsLoadSelectionWindow(loads: Load[], selectedLoad
 		const normalizedQuery = query.trim().toLowerCase();
 		return loads.filter(load => {
 			const loadName = load.name.trim();
-			if (!loadName || selectedLoadNames.indexOf(loadName) >= 0 || loadContainsShellOfShellsEffect(load))
+			if (!loadName || isExcluded(load))
 			{
 				return false;
 			}
@@ -38,7 +38,7 @@ export function openShellOfShellsLoadSelectionWindow(loads: Load[], selectedLoad
 	openPopupCustom(EFFECT_SUB_WINDOW_GROUP, onClose =>
 	{
 		const template = window({
-		title: "Select Custom Load",
+		title,
 		width: 320,
 		height: 260,
 		padding: 8,
@@ -93,4 +93,30 @@ export function openShellOfShellsLoadSelectionWindow(loads: Load[], selectedLoad
 		handle = template.open();
 		return handle;
 	});
+}
+
+export function openShellOfShellsLoadSelectionWindow(loads: Load[], selectedLoadNames: string[], onSelect: (load: Load) => void): void
+{
+	openLoadSelectionWindow(
+		"Select Custom Load",
+		loads,
+		load => selectedLoadNames.indexOf(load.name.trim()) >= 0 || loadContainsShellOfShellsEffect(load),
+		onSelect
+	);
+}
+
+/**
+ * Opens a load selector for a Precision Burst "Load" item. Excludes the load currently being
+ * edited (`currentLoadName`) and any load whose Shell of Shells / Precision Burst sub-loads chain
+ * back to it, which would otherwise create an infinite explosion loop.
+ */
+export function openPrecisionBurstLoadSelectionWindow(loads: Load[], currentLoadName: string, onSelect: (load: Load) => void): void
+{
+	const trimmedCurrentName = currentLoadName.trim();
+	openLoadSelectionWindow(
+		"Select Load",
+		loads,
+		load => (trimmedCurrentName.length > 0 && load.name.trim() === trimmedCurrentName) || loadReferencesLoadByName(load, trimmedCurrentName),
+		onSelect
+	);
 }

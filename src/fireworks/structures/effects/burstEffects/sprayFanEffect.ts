@@ -32,7 +32,7 @@ export class SprayFanEffect extends BurstEffect
 		const tiltDeg = angleIncrement;
 		if (this.colours.pattern == "colour-sequence-layered"){
 			for (let j = 0; j < this.colours.colourList.length; j++){
-				const spray = new SprayEffectFromGround(Math.ceil(this.amount / this.colours.colourList.length), azimuthDeg, tiltDeg, this.timeTillStall + 4 * j - (4 * this.colours.colourList.length), 0.9, this.extraLongevity, this.colours.colourList[this.colours.colourList.length - 1 - j]);
+				const spray = new SprayEffectFromGround(Math.ceil(this.amount / this.colours.colourList.length), azimuthDeg, tiltDeg, this.timeTillStall + 4 * j - (4 * this.colours.colourList.length), 0.9, this.extraLongevity, this.colours.getColourList()[this.colours.colourList.length - 1 - j]);
 				spray.Make(posOri, velocity);
 			}
 		}
@@ -49,7 +49,7 @@ export class SprayFanEffect extends BurstEffect
 						colour = this.colours.getColour("colour2");
 					break;
 				case "colour-sequence":				
-					colour = this.colours.colourList[Math.min(Math.round(this.colours.colourList.length / this.numberSprays * i), this.colours.colourList.length - 1)];
+					colour = this.colours.getColourList()[Math.min(Math.round(this.colours.colourList.length / this.numberSprays * i), this.colours.colourList.length - 1)];
 					break;
 			}
 			const spray = new SprayEffectFromGround(this.amount, azimuthDeg, tiltDeg, this.timeTillStall, 0.8, this.extraLongevity, colour);
@@ -62,7 +62,7 @@ export class SprayFanEffect extends BurstEffect
 		if (this.colours.pattern == "solid" || this.colours.pattern == "2-col-alternating")
 			return sprite(GetColouredEffectSprite("effectSprayFan", this.colours.getColour("colour1")));
 		else
-			return sprite(GetColouredEffectSprite("effectSprayFan", this.colours.colourList[0]));
+			return sprite(GetColouredEffectSprite("effectSprayFan", this.colours.getColourList()[0]));
 	}
 }
 

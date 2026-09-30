@@ -1,4 +1,4 @@
-import { LoadColours, ShellColours } from "./structures/ColourStructures";
+import { ColourOverridable, ColourOverrideSlot, LoadColours, ShellColours } from "./structures/ColourStructures";
 import { Effect } from "./structures/Effect";
 import { GroundEffect, Shell } from "./structures/Firework";
 import { Load } from "./structures/Load";
@@ -16,11 +16,14 @@ export function cloneLoadColours(colours?: LoadColours): LoadColours
 	}
 
 	return new LoadColours(
-		[...(colours.colourList ?? [])],
+		(colours.colourList ?? []).map(value => ColourOverridable.fromParkData(value)),
 		colours.sequenceName,
 		colours.reverseSequence,
 		colours.pattern,
-		{ ...(colours.namedColours ?? {}) }
+		Object.keys(colours.namedColours ?? {}).reduce((result: { [key: string]: ColourOverridable }, key) => {
+			result[key] = ColourOverridable.fromParkData(colours.namedColours[key]);
+			return result;
+		}, {})
 	);
 }
 
@@ -40,6 +43,7 @@ export function cloneEffect(effect: Effect): Effect
 	{
 		clonedEffect.colours = cloneLoadColours(effect.colours);
 	}
+	effect.cloneNestedState(clonedEffect, cloneLoad, cloneShellLoad);
 
 	return clonedEffect;
 }
@@ -51,7 +55,7 @@ export function cloneLoad(load: Load): Load
 
 export function cloneShellLoad(shellLoad: ShellLoad): ShellLoad
 {
-	return new ShellLoad(shellLoad.loadName, shellLoad.timeTillExplode, shellLoad.particle, shellLoad.runtimeLoad ? cloneLoad(shellLoad.runtimeLoad) : undefined);
+	return new ShellLoad(shellLoad.loadName, shellLoad.timeTillExplode, shellLoad.particle, shellLoad.runtimeLoad ? cloneLoad(shellLoad.runtimeLoad) : undefined, shellLoad.loadAzimuth, shellLoad.loadTilt);
 }
 
 export function cloneSequence(sequence: Sequence): Sequence
@@ -61,7 +65,12 @@ export function cloneSequence(sequence: Sequence): Sequence
 		entry.itemType,
 		entry.timeTillLight,
 		entry.cumulativeTimeTillLight,
-		entry.nextItemAfterEnd
+		entry.nextItemAfterEnd,
+		undefined,
+		entry.positionOverride,
+		entry.colourOverrides.map((value, index) => ColourOverrideSlot.fromParkData(value, index + 1)),
+		entry.colourOverrideMode,
+		entry.colourOverrideSequenceName
 	)));
 }
 
@@ -110,13 +119,20 @@ export function cloneShellBlueprint(shell: Shell): Shell
 		shell.trailDensity,
 		shell.trailWidth,
 		position,
-		new ShellColours(shell.shellColours.headColour, shell.shellColours.trail1Colour, shell.shellColours.trail2Colour),
+		new ShellColours(
+			ColourOverridable.fromParkData(shell.shellColours.headColour),
+			ColourOverridable.fromParkData(shell.shellColours.trail1Colour),
+			ColourOverridable.fromParkData(shell.shellColours.trail2Colour)
+		),
 		shell.timeTillStall,
 		{ x: shell.velocity.x, y: shell.velocity.y, z: shell.velocity.z },
 		shell.delay,
 		shell.azimuth,
 		shell.tilt,
 		shell.randomness,
-		shell.factorySource
+		shell.factorySource,
+		shell.loadAzimuth,
+		shell.loadTilt,
+		shell.loadRandomAngle
 	);
 }

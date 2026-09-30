@@ -6,6 +6,7 @@ import { initPlayerCallbacks } from "./fireworks/fireworksEffectsPlayer";
 import { initShowPlayerCallbacks, isShowProgrammeRunning } from "./fireworks/showPlayer";
 import { UpdateLaunchSiteMapResize } from "./fireworks/persistent";
 import { openTutorialWindow } from "./ui/tutorialWindow";
+import { downloadURL } from "./pluginInfo";
 
 let wereSpecialColourSchemesEnabled: boolean = false;
 function onClickMenuItem()
@@ -26,7 +27,7 @@ export function toggleSpecialColourSchemes(on: boolean = true)
 	}
 }
 
-const GetPluginMessage : string = "This park has been made with a Fireworks Show currently playing, made with the Fireworks Plugin. Please download the plugin to view the show at: ";
+const GetPluginMessage : string = "This park has been made with a Fireworks Show currently playing, made with the Fireworks Plugin. Please download the plugin to view the show at: " + downloadURL;
 let removeMessageAgain: any;
 function addParkMessageIfShowsRunning()
 {

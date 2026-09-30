@@ -25,6 +25,7 @@ import { beginPaletteTestUntilIdle } from "../../fireworks/testPaletteMode";
 import { openDebuggerWindow } from "../debuggerWindow";
 import { SerializedShowEditorState } from "../../fireworks/parkStorage";
 import { confirmDiscardChanges } from "../discardChangesWindow";
+import { deepEqual } from "../../fireworks/helpers";
 
 // ---- Schedule constants & helpers ----
 
@@ -276,7 +277,7 @@ export function isShowEditorDirty(): boolean {
         saved.interruptWhenTooManyParticles !== currentInterrupt ||
         saved.anouncement1 !== currentAnouncement1 ||
         saved.anouncement2 !== currentAnouncement2 ||
-        JSON.stringify(savedTriggerData) !== JSON.stringify(currentTriggerData)
+        !deepEqual(savedTriggerData, currentTriggerData)
     );
 }
 
