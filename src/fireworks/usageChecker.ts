@@ -147,6 +147,11 @@ export function findColourSequenceUsages(seqName: string): UsageReference[] {
 	const trimmed = seqName.trim();
 	if (!trimmed) return [];
 	const refs: UsageReference[] = [];
+	for (const seq of getSequenceMap().values()) {
+		if (seq.items.some(e => e.colourOverrideMode === "colour sequence" && e.colourOverrideSequenceName.trim() === trimmed)) {
+			refs.push({ kind: "sequence", name: seq.name, detail: "colour sequence override" });
+		}
+	}
 	for (const load of getLoadMap().values()) {
 		if (load.effects.some(e => (e.colours?.sequenceName ?? "").trim() === trimmed)) {
 			refs.push({ kind: "load", name: load.name });
@@ -156,6 +161,10 @@ export function findColourSequenceUsages(seqName: string): UsageReference[] {
 	const editedLoad = getEditLoad();
 	if (editedLoad && editedLoad.effects.some(e => (e.colours?.sequenceName ?? "").trim() === trimmed)) {
 		refs.push(unsavedEditorUsage("Load tab (unsaved load)"));
+	}
+	const editedSequence = getEditSequence();
+	if (editedSequence && editedSequence.items.some(e => e.colourOverrideMode === "colour sequence" && e.colourOverrideSequenceName.trim() === trimmed)) {
+		refs.push(unsavedEditorUsage("Sequence tab (unsaved sequence, colour sequence override)"));
 	}
 	const editedGroundEffect = getGroundEffectToEdit();
 	if (editedGroundEffect && editedGroundEffect.effects.some(e => (e.colours?.sequenceName ?? "").trim() === trimmed)) {
@@ -179,6 +188,11 @@ export function findLaunchSiteUsages(siteName: string): UsageReference[] {
 			refs.push({ kind: "groundEffect", name: ge.name });
 		}
 	}
+	for (const seq of getSequenceMap().values()) {
+		if (seq.items.some(e => e.positionOverride.trim() === trimmed)) {
+			refs.push({ kind: "sequence", name: seq.name, detail: "launch site override" });
+		}
+	}
 
 	const editedShell = getShellToEdit();
 	if (editedShell && typeof editedShell.position === "string" && editedShell.position.trim() === trimmed) {
@@ -191,6 +205,10 @@ export function findLaunchSiteUsages(siteName: string): UsageReference[] {
 	const editedShow = getEditShow();
 	if (editedShow && (editedShow.launchTerrain ?? "").trim() === trimmed) {
 		refs.push(unsavedEditorUsage("Show tab (unsaved show)"));
+	}
+	const editedSequence = getEditSequence();
+	if (editedSequence && editedSequence.items.some(e => e.positionOverride.trim() === trimmed)) {
+		refs.push(unsavedEditorUsage("Sequence tab (unsaved sequence, launch site override)"));
 	}
 	return refs;
 }
@@ -363,6 +381,20 @@ export function removeColourSequenceUsages(seqName: string): void {
 	});
 	setGroundEffectList(updatedGes);
 
+	// Clear matching sequence-entry overrides
+	const updatedSequences = [...getSequenceMap().values()].map(seq => {
+		if (!seq.items.some(e => e.colourOverrideSequenceName.trim() === trimmed)) return seq;
+		const cloned = cloneSequence(seq);
+		cloned.items.forEach(e => {
+			if (e.colourOverrideSequenceName.trim() === trimmed) {
+				e.colourOverrideMode = "manual";
+				e.colourOverrideSequenceName = "";
+			}
+		});
+		return cloned;
+	});
+	setSequenceList(updatedSequences);
+
 	// Strip matching effects from the currently unsaved editor state
 	const editedLoad = getEditLoad();
 	if (editedLoad) {
@@ -377,6 +409,17 @@ export function removeColourSequenceUsages(seqName: string): void {
 		if (kept.length !== editedGroundEffect.effects.length) {
 			setGroundEffectToEdit(new GroundEffect(kept.map(cloneEffect), editedGroundEffect.name, editedGroundEffect.position));
 		}
+	}
+	const editedSequence = getEditSequence();
+	if (editedSequence && editedSequence.items.some(e => e.colourOverrideSequenceName.trim() === trimmed)) {
+		const cloned = cloneSequence(editedSequence);
+		cloned.items.forEach(e => {
+			if (e.colourOverrideSequenceName.trim() === trimmed) {
+				e.colourOverrideMode = "manual";
+				e.colourOverrideSequenceName = "";
+			}
+		});
+		setEditSequence(cloned);
 	}
 }
 

@@ -3,6 +3,12 @@ import { Colour } from "openrct2-flexui";
 import { deserializeParkState, serializeParkState } from "../src/fireworks/parkStorage";
 import { ColourOverrideSlot, ColourSequence } from "../src/fireworks/structures/ColourStructures";
 import { CrackleEffect } from "../src/fireworks/structures/effects/EmitterEffects/crackleEffect";
+import { TrailEffect } from "../src/fireworks/structures/effects/EmitterEffects/trailEffect";
+import { CometEffect } from "../src/fireworks/structures/effects/burstEffects/cometEffect";
+import { CometFanEffect } from "../src/fireworks/structures/effects/burstEffects/cometFanEffect";
+import { PalmEffect } from "../src/fireworks/structures/effects/burstEffects/palmEffect";
+import { PrecisionBurstEffect } from "../src/fireworks/structures/effects/burstEffects/precisionBurstEffect";
+import { RingEffect } from "../src/fireworks/structures/effects/burstEffects/ringEffect";
 import { UnknownEffect } from "../src/fireworks/structures/effects/unknownEffect";
 import { GroundEffect, Shell, ShotHeadType } from "../src/fireworks/structures/Firework";
 import { LaunchSite } from "../src/fireworks/structures/LaunchSite";
@@ -41,6 +47,7 @@ describe("park state persistence", () => {
 			4,
 			launchSite.name
 		);
+		shell.trailLength = 23;
 		const groundEffect = new GroundEffect(
 			[new UnknownEffect("FutureEffect", futureEffectData)],
 			"Test Ground Effect",
@@ -114,6 +121,7 @@ describe("park state persistence", () => {
 		expect(restoredLoads.get("Main load")?.effects[0].className).toBe("CrackleEffect");
 		expect(restoredLoads.get("Main load")?.effects[1].toParkData()).toEqual(futureEffectData);
 		expect(restoredShells.get("Test Shell")?.load.loadName).toBe("Main load");
+		expect(restoredShells.get("Test Shell")?.trailLength).toBe(23);
 		expect(restoredGroundEffects.get("Test Ground Effect")?.effects[0].toParkData()).toEqual(futureEffectData);
 		expect(restoredSequences.get("Main")?.items[1].cumulativeTimeTillLight).toBe(20);
 		expect(restoredSequences.get("Main")?.items[1].colourOverrides[0]).toMatchObject({
@@ -128,5 +136,32 @@ describe("park state persistence", () => {
 		});
 		expect(restoredColourSequences[0].name).toBe("Festival");
 		expect(restoredPlayback).toEqual(playback);
+	});
+
+	it("round-trips trail lengths and defaults missing legacy values to 40", () => {
+		const comet = CometEffect.fromParkData({ trailLength: 24 });
+		const cometFan = CometFanEffect.fromParkData({ trailLength: 25 });
+		const palm = PalmEffect.fromParkData({ trailLength: 26 });
+		const ring = RingEffect.fromParkData({ trailLength: 27 });
+		const precisionBurst = PrecisionBurstEffect.fromParkData({ items: [{ type: "Comet", trailLength: 28 }] });
+
+		expect(CometEffect.fromParkData(comet.toParkData()).trailLength).toBe(24);
+		expect(CometFanEffect.fromParkData(cometFan.toParkData()).trailLength).toBe(25);
+		expect(PalmEffect.fromParkData(palm.toParkData()).trailLength).toBe(26);
+		expect(RingEffect.fromParkData(ring.toParkData()).trailLength).toBe(27);
+		expect(PrecisionBurstEffect.fromParkData(precisionBurst.toParkData()).items[0].trailLength).toBe(28);
+		expect(TrailEffect.fromParkData(TrailEffect.fromParkData({ trailLength: 29 }).toParkData()).trailLength).toBe(29);
+
+		expect(CometEffect.fromParkData({}).trailLength).toBe(40);
+		expect(CometFanEffect.fromParkData({}).trailLength).toBe(40);
+		expect(PalmEffect.fromParkData({}).trailLength).toBe(40);
+		expect(RingEffect.fromParkData({}).trailLength).toBe(40);
+		expect(PrecisionBurstEffect.fromParkData({ items: [{ type: "Comet" }] }).items[0].trailLength).toBe(40);
+		expect(TrailEffect.fromParkData({}).trailLength).toBe(40);
+
+		const legacyShell = new Shell("Legacy Shell", new ShellLoad("", ShellLoad.explodeAtEnd));
+		const legacyShellData = { ...legacyShell.toParkData() };
+		delete legacyShellData.trailLength;
+		expect(Shell.fromParkData(legacyShellData, () => comet).trailLength).toBe(40);
 	});
 });

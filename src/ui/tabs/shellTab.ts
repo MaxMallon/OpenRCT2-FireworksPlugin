@@ -34,6 +34,7 @@ const DEFAULT_SHELL_EDITOR = {
     trail: false,
     trailDensity: 0.5,
     trailWidth: 3,
+    trailLength: 40,
     azimuth: 0,
     tilt: 0,
     loadAzimuth: 0,
@@ -60,6 +61,7 @@ const isBigHead = store(DEFAULT_SHELL_EDITOR.isBigHead);
 const trail = store(DEFAULT_SHELL_EDITOR.trail);
 const trailDensity = store(DEFAULT_SHELL_EDITOR.trailDensity);
 const trailWidth = store(DEFAULT_SHELL_EDITOR.trailWidth);
+const trailLength = store(DEFAULT_SHELL_EDITOR.trailLength);
 const azimuth = store(DEFAULT_SHELL_EDITOR.azimuth);
 const tilt = store(DEFAULT_SHELL_EDITOR.tilt);
 const loadAzimuth = store(DEFAULT_SHELL_EDITOR.loadAzimuth);
@@ -88,13 +90,16 @@ interface ShellSizePreset {
     delay: number;
     isBigHead: boolean;
     trail: boolean;
+    trailDensity: number;
+    trailWidth: number;
+    trailLength: number;
 }
 
 const shellSizePresets: ShellSizePreset[] = [
-    { label: "S", height: 55, delay: 55, isBigHead: false, trail: false },
-    { label: "M", height: 75, delay: 75, isBigHead: false, trail: true },
-    { label: "L", height: 95, delay: 95, isBigHead: true, trail: true },
-    { label: "XL", height: 115, delay: 115, isBigHead: true, trail: true }
+    { label: "S", height: 55, delay: 55, isBigHead: false, trail: false, trailDensity: 0.1, trailWidth: 1, trailLength: 0 },
+    { label: "M", height: 75, delay: 75, isBigHead: false, trail: true, trailDensity: 0.3, trailWidth: 1, trailLength: 20 },
+    { label: "L", height: 95, delay: 95, isBigHead: true, trail: true, trailDensity: 0.4, trailWidth: 2, trailLength: 30 },
+    { label: "XL", height: 115, delay: 115, isBigHead: true, trail: true, trailDensity: 0.6, trailWidth: 3, trailLength: 40 }
 ];
 
 function applyShellSizePreset(preset: ShellSizePreset): void {
@@ -102,6 +107,9 @@ function applyShellSizePreset(preset: ShellSizePreset): void {
     delay.set(preset.delay);
     isBigHead.set(preset.isBigHead);
     trail.set(preset.trail);
+    trailDensity.set(preset.trailDensity);
+    trailWidth.set(preset.trailWidth);
+    trailLength.set(preset.trailLength);
     syncShellToEditFromEditor();
 }
 
@@ -149,7 +157,8 @@ function createEmptyShell(name: string = ""): Shell {
         DEFAULT_SHELL_EDITOR.randomness,
         DEFAULT_SHELL_EDITOR.loadAzimuth,
         DEFAULT_SHELL_EDITOR.loadTilt,
-        DEFAULT_SHELL_EDITOR.loadRandomAngle
+        DEFAULT_SHELL_EDITOR.loadRandomAngle,
+        DEFAULT_SHELL_EDITOR.trailLength
     );
 }
 
@@ -166,6 +175,7 @@ function syncShellToEditFromEditor(): void {
     shell.trail = trail.get();
     shell.trailDensity = trailDensity.get();
     shell.trailWidth = trailWidth.get();
+    shell.trailLength = trailLength.get();
     shell.azimuth = azimuth.get();
     shell.tilt = tilt.get();
     shell.loadAzimuth = loadAzimuth.get();
@@ -207,6 +217,7 @@ export function resetShellEditor(): void {
     trail.set(DEFAULT_SHELL_EDITOR.trail);
     trailDensity.set(DEFAULT_SHELL_EDITOR.trailDensity);
     trailWidth.set(DEFAULT_SHELL_EDITOR.trailWidth);
+    trailLength.set(DEFAULT_SHELL_EDITOR.trailLength);
     azimuth.set(DEFAULT_SHELL_EDITOR.azimuth);
     tilt.set(DEFAULT_SHELL_EDITOR.tilt);
     loadAzimuth.set(DEFAULT_SHELL_EDITOR.loadAzimuth);
@@ -235,6 +246,7 @@ export function isShellEditorDirty(): boolean {
     const currentTrail = trail.get();
     const currentTrailDensity = trailDensity.get();
     const currentTrailWidth = trailWidth.get();
+    const currentTrailLength = trailLength.get();
     const currentAzimuth = azimuth.get();
     const currentTilt = tilt.get();
     const currentLoadAzimuth = loadAzimuth.get();
@@ -256,6 +268,7 @@ export function isShellEditorDirty(): boolean {
             currentTrail !== DEFAULT_SHELL_EDITOR.trail ||
             currentTrailDensity !== DEFAULT_SHELL_EDITOR.trailDensity ||
             currentTrailWidth !== DEFAULT_SHELL_EDITOR.trailWidth ||
+            currentTrailLength !== DEFAULT_SHELL_EDITOR.trailLength ||
             currentAzimuth !== DEFAULT_SHELL_EDITOR.azimuth ||
             currentTilt !== DEFAULT_SHELL_EDITOR.tilt ||
             currentLoadAzimuth !== DEFAULT_SHELL_EDITOR.loadAzimuth ||
@@ -286,6 +299,7 @@ export function isShellEditorDirty(): boolean {
         saved.trail !== currentTrail ||
         saved.trailDensity !== currentTrailDensity ||
         saved.trailWidth !== currentTrailWidth ||
+        saved.trailLength !== currentTrailLength ||
         saved.azimuth !== currentAzimuth ||
         saved.tilt !== currentTilt ||
         saved.loadAzimuth !== currentLoadAzimuth ||
@@ -322,6 +336,7 @@ function applyShellToEditor(shell: Shell): void {
     trail.set(shell.trail);
     trailDensity.set(shell.trailDensity);
     trailWidth.set(shell.trailWidth);
+    trailLength.set(shell.trailLength);
     azimuth.set(shell.azimuth);
     tilt.set(shell.tilt);
     loadAzimuth.set(shell.loadAzimuth);
@@ -394,6 +409,7 @@ function addOrUpdateShell(): void {
     nextShell.trail = trail.get();
     nextShell.trailDensity = trailDensity.get();
     nextShell.trailWidth = trailWidth.get();
+    nextShell.trailLength = trailLength.get();
     nextShell.azimuth = azimuth.get();
     nextShell.tilt = tilt.get();
     nextShell.loadAzimuth = loadAzimuth.get();
@@ -889,7 +905,20 @@ export function createShellsTab() {
                                                             trail.set(value);
                                                             syncShellToEditFromEditor();
                                                         }
-                                                    }),                                            
+                                                    }),
+                                                    numberInputSpinner({
+                                                        labelText: "Length",
+                                                        labelWidth: 40,
+                                                        valueStore: trailLength,
+                                                        onChange: value => {
+                                                            trailLength.set(value);
+                                                            syncShellToEditFromEditor();
+                                                        },
+                                                        width: 48,
+                                                        step: 1,
+                                                        minimum: 5,
+                                                        maximum: 40
+                                                    }),
                                                 ]
                                             }),
                                         ]

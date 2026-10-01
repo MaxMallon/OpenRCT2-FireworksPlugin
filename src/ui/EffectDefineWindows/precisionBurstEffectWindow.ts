@@ -24,6 +24,7 @@ const explanation: ExplanationParagraph[] = [
 	
     { term: "Big Head", description: "Whether the comet/load has a large head", height: 14 },
     { term: "Trail", description: "Whether the comet/load leaves a trail", height: 14 },
+	{ term: "Trail Length", description: "Lifetime of comet/load trail particles (5-40 ticks)", height: 14 },
     { term: "Burst", description: "Whether the comet has a terminal burst", height: 14 },
     { term: "Crackle", description: "Whether the comet has a terminal crackle", height: 14 },
     { term: "Select Load", description: "Chooses the saved load that explodes at\nthe end of the item's flight. You cannot select\nthe load being edited, or one that leads back to it.", height: 42 },
@@ -180,6 +181,7 @@ export function openPrecisionBurstEffectWindow(effect: PrecisionBurstEffect | un
 		const longitudinalSpread = store(selectedItem?.longitudinalSpread ?? 0.7);
 		const bigHead = store(selectedItem?.bigHead ?? true);
 		const trail = store(selectedItem?.trail ?? true);
+		const trailLength = store(selectedItem?.trailLength ?? 40);
 		const burst = store(selectedItem?.burst ?? false);
 		const crackle = store(selectedItem?.crackle ?? false);
 		const trailColour = store(selectedItem?.trailColour ?? new ColourOverridable(Colour.BrightYellow));
@@ -207,6 +209,7 @@ export function openPrecisionBurstEffectWindow(effect: PrecisionBurstEffect | un
 				longitudinalSpread: longitudinalSpread.get(),
 				bigHead: bigHead.get(),
 				trail: trail.get(),
+				trailLength: trailLength.get(),
 				burst: burst.get(),
 				crackle: crackle.get(),
 				trailColour: trailColour.get(),
@@ -220,7 +223,7 @@ export function openPrecisionBurstEffectWindow(effect: PrecisionBurstEffect | un
 		};
 
 		[
-			colour, azimuth, tilt, lifetime, speed, particleCount, diameterAngle,
+			colour, azimuth, tilt, lifetime, speed, trailLength, particleCount, diameterAngle,
 			longitudinalSpread, bigHead, trail, burst, crackle, trailColour, crackleColour, loadName,
 			loadAzimuth, loadTilt, loadRandomAngle
 		].forEach(field => field.subscribe(commitSelectedItem));
@@ -290,6 +293,7 @@ export function openPrecisionBurstEffectWindow(effect: PrecisionBurstEffect | un
 		const headAndTrailControls = [
 			checkbox({ text: "Big Head", isChecked: bigHead, onChange: value => bigHead.set(value) }),
 			checkbox({ text: "Trail", isChecked: trail, onChange: value => trail.set(value) }),
+			createNumberRow("Trail Length", trailLength, 5, 40, 1),
 			createColourPickerRow("Trail Colour", trailColour)
 		];
 		const loadSelectionControl = flexible({
@@ -414,12 +418,12 @@ export function openPrecisionBurstEffectWindow(effect: PrecisionBurstEffect | un
 				}),
 				groupbox({
 					text: selectedItem ? `${type} Parameters` : "Select an item to edit",
-					height: selectedItem ? (type === "Load" ? 195 : 140) : 40,
+					height: selectedItem ? (type === "Load" ? 209 : 154) : 40,
 					width: '1w',
 					content: selectedItem ? [
 						flexible({
 							direction: LayoutDirection.Horizontal,
-							height: type === "Comet" ? 145 : type === "Load" ? 200 : 105,
+							height: type === "Comet" ? 159 : type === "Load" ? 214 : 105,
 							content: [
 								flexible({
 									direction: LayoutDirection.Vertical,

@@ -63,7 +63,8 @@ export class Show extends PersistentDataObject {
 export enum ShowTriggerKind {
 	RealTimeInterval = "realTimeInterval",
 	InGameRecurring = "inGameRecurring",
-	InGameAnnualDates = "inGameAnnualDates"
+	InGameAnnualDates = "inGameAnnualDates",
+	ExternalPlugin = "externalPlugin"
 }
 
 /** Granularity for {@link InGameRecurringTrigger}. */
@@ -102,7 +103,12 @@ export interface InGameAnnualDatesTrigger {
 	dates: InGameDate[];
 }
 
-export type ShowTrigger = RealTimeIntervalTrigger | InGameRecurringTrigger | InGameAnnualDatesTrigger;
+/** Fired externally by another plugin via the "fireworks-start-show" game action; no options of its own. */
+export interface ExternalPluginTrigger {
+	kind: ShowTriggerKind.ExternalPlugin;
+}
+
+export type ShowTrigger = RealTimeIntervalTrigger | InGameRecurringTrigger | InGameAnnualDatesTrigger | ExternalPluginTrigger;
 
 export function showTriggerToParkData(trigger: ShowTrigger): any {
 	return { ...trigger, dates: (trigger as InGameAnnualDatesTrigger).dates ? [...(trigger as InGameAnnualDatesTrigger).dates] : undefined };
@@ -130,6 +136,8 @@ export function showTriggerFromParkData(data: any): ShowTrigger {
 					day: isFinite(d?.day) ? Number(d.day) : 1
 				}))
 			} satisfies InGameAnnualDatesTrigger;
+		case ShowTriggerKind.ExternalPlugin:
+			return { kind: ShowTriggerKind.ExternalPlugin } satisfies ExternalPluginTrigger;
 		default:
 			return { kind: ShowTriggerKind.InGameRecurring, period: InGameRecurringPeriod.Daily };
 	}

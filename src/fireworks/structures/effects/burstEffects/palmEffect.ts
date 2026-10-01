@@ -12,12 +12,12 @@ import { GetColouredEffectSprite, sprite } from "../../../../img/images";
 export class PalmEffect extends BurstEffect {
 	override readonly className: string = "PalmEffect";
 
-	constructor(size: number, physicalSize: number, extraLongevity: number, colours: LoadColours, public crackle: boolean, public bigHead: boolean = true, public trailDensity: number = 0.5, public trailWidth: number = 3, azimuth: number = 0, tilt: number = 0, randomAngle: boolean = false, public sprayAngle: number = 2, public verticalSpread: number = 0.92) {
+	constructor(size: number, physicalSize: number, extraLongevity: number, colours: LoadColours, public crackle: boolean, public bigHead: boolean = true, public trailDensity: number = 0.5, public trailWidth: number = 3, azimuth: number = 0, tilt: number = 0, randomAngle: boolean = false, public sprayAngle: number = 2, public verticalSpread: number = 0.92, public trailLength: number = 40) {
 		super(EffectType.Palm, size, physicalSize, extraLongevity, colours, azimuth, tilt, randomAngle);
 	}
 
 	static fromParkData(effect: any): PalmEffect {
-		return new PalmEffect(effect?.size ?? 0, effect?.physicalSize ?? 0, effect?.extraLongevity ?? 0, LoadColours.fromParkData(effect?.colours), effect?.crackle ?? false, effect?.bigHead ?? true, effect?.trailDensity ?? 0.5, effect?.trailWidth ?? 3, effect?.azimuth ?? 0, effect?.tilt ?? 0, effect?.randomAngle ?? false, effect?.sprayAngle ?? 2, effect?.verticalSpread ?? 0.92);
+		return new PalmEffect(effect?.size ?? 0, effect?.physicalSize ?? 0, effect?.extraLongevity ?? 0, LoadColours.fromParkData(effect?.colours), effect?.crackle ?? false, effect?.bigHead ?? true, effect?.trailDensity ?? 0.5, effect?.trailWidth ?? 3, effect?.azimuth ?? 0, effect?.tilt ?? 0, effect?.randomAngle ?? false, effect?.sprayAngle ?? 2, effect?.verticalSpread ?? 0.92, effect?.trailLength ?? 40);
 	}
 
 	override getDuration(): number {
@@ -130,7 +130,7 @@ export class PalmEffect extends BurstEffect {
 				}
 				else {
 					const shot = Shell.fromBurst("", load, [], this.bigHead ? ShotHeadType.Big : ShotHeadType.Small, true, this.trailDensity, this.trailWidth, posOri, lineColours,
-						{ x: tilePerSecond * x, y: tilePerSecond * y, z: 1.5 * counterGravity1sec + tilePerSecond * z },this.extraLongevity + 100 + Math.random() * 20);
+						{ x: tilePerSecond * x, y: tilePerSecond * y, z: 1.5 * counterGravity1sec + tilePerSecond * z },this.extraLongevity + 100 + Math.random() * 20, 0, 0, false, this.trailLength);
 					shot.Light();
 				}
 			}

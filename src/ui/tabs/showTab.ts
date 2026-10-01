@@ -54,6 +54,7 @@ function triggerTypeLabel(trigger: ShowTrigger): string
         case ShowTriggerKind.RealTimeInterval: return "Real-time";
         case ShowTriggerKind.InGameRecurring:  return "Recurring";
         case ShowTriggerKind.InGameAnnualDates: return "Annual dates";
+        case ShowTriggerKind.ExternalPlugin: return "External plugin";
     }
 }
 
@@ -72,6 +73,8 @@ function triggerDetailsLabel(trigger: ShowTrigger): string
         case ShowTriggerKind.InGameAnnualDates:
             if (trigger.dates.length === 0) return "(no dates)";
             return trigger.dates.map(d => `${INGAME_MONTH_NAMES[d.month] ?? "?"} ${d.day}`).join(", ");
+        case ShowTriggerKind.ExternalPlugin:
+            return "Started by another plugin";
     }
 }
 
@@ -100,6 +103,8 @@ function minIntervalFramesFor(trigger: ShowTrigger): number
             }
             return Math.max(0, minGap) * FRAMES_PER_DAY;
         }
+        case ShowTriggerKind.ExternalPlugin:
+            return 0;
     }
 }
 
@@ -114,6 +119,7 @@ function getSelectedSequenceDurationFrames(): number
 
 function triggerValidationWarning(trigger: ShowTrigger, durationFrames: number): string
 {
+    if (trigger.kind === ShowTriggerKind.ExternalPlugin) return "";
     if (durationFrames <= 0) return "";
     const intervalFrames = minIntervalFramesFor(trigger);
     if (intervalFrames >= durationFrames) return "";
@@ -518,7 +524,7 @@ function clearCurrentTrigger(): void
 
 function openAddTriggerWindow(): void
 {
-    const TYPE_LABELS = ["Real-time interval", "In-game recurring", "In-game annual dates"];
+    const TYPE_LABELS = ["Real-time interval", "In-game recurring", "In-game annual dates", "External Plugin"];
     const PERIOD_LABELS = ["Daily", "Monthly", "Yearly"];
     const PERIOD_VALUES = [InGameRecurringPeriod.Daily, InGameRecurringPeriod.Monthly, InGameRecurringPeriod.Yearly];
 
@@ -537,8 +543,9 @@ function openAddTriggerWindow(): void
     const isRealTimeVisible = compute(typeIndex, t => t === 0 ? "visible" as const : "none" as const);
     const isRecurringVisible = compute(typeIndex, t => t === 1 ? "visible" as const : "none" as const);
     const isAnnualVisible = compute(typeIndex, t => t === 2 ? "visible" as const : "none" as const);
+    const isExternalVisible = compute(typeIndex, t => t === 3 ? "visible" as const : "none" as const);
 
-    const GROUP_HEIGHTS = [180, 203, 255]; // Real-time interval, In-game recurring, In-game annual dates
+    const GROUP_HEIGHTS = [180, 203, 255, 230]; // Real-time interval, In-game recurring, In-game annual dates, External Plugin
 
     function resizePopupForType(): void
     {
@@ -567,7 +574,11 @@ function openAddTriggerWindow(): void
                 month: monthIndex.get()
             };
         }
-        return { kind: ShowTriggerKind.InGameAnnualDates, dates: [...pendingDates.get()] };
+        if (t === 2)
+        {
+            return { kind: ShowTriggerKind.InGameAnnualDates, dates: [...pendingDates.get()] };
+        }
+        return { kind: ShowTriggerKind.ExternalPlugin };
     }
 
     function refreshWarning(): void
@@ -756,6 +767,24 @@ function openAddTriggerWindow(): void
                         visibility: isAnnualVisible,
                         disabled: compute(pendingDateSel, s => s === undefined),
                         onClick: removePendingDate
+                    })
+                ]
+            }),
+
+            // ---- External Plugin ----
+            groupbox({
+                text: "External Plugin",
+                visibility: isExternalVisible,
+                height: compute(typeIndex, t => t === 3 ? 90 : 0),
+                content: [
+                    label({ text: "No options. Started by another plugin's game action.", visibility: isExternalVisible }),
+                    label({
+                        // RCT2 string formatting treats "{...}" as format codes; "{{" and "}}" are its escapes for literal braces.
+                        text: compute(editedShowName, name =>
+                            `To trigger show, call:\ncontext.executeAction("fireworks-start-show",\n{{ name: "${name.trim() || getFallbackShowName()}" }});`
+                        ),
+                        height: 56,
+                        visibility: isExternalVisible
                     })
                 ]
             }),

@@ -32,12 +32,111 @@ const dayShowStates:  DayShowState[]  = [];
 let sharedTickSub: IDisposable | undefined;
 let sharedDaySub:  IDisposable | undefined;
 
+// ---- External plugin trigger (game action) ----
+
+/** Args for the "fireworks-start-show" game action. */
+interface FireworksStartShowArgs {
+    name: string;
+}
+
+// The action is only ever registered once (OpenRCT2 has no way to unregister a game action),
+// so isShowProgrammeRunning() gates it instead of a dedicated enable/disable call.
+function validateExternalShowTrigger(name: string): GameActionResult | undefined
+{
+    if (!isShowProgrammeRunning())
+        return { error: 1, errorTitle: "Fireworks show", errorMessage: "No show programme is currently running." };
+
+    const show = persistent.showMap.get(name.trim());
+    if (!show)
+        return { error: 1, errorTitle: "Fireworks show", errorMessage: `Show "${name}" does not exist.` };
+    if (!show.enabled)
+        return { error: 1, errorTitle: "Fireworks show", errorMessage: `Show "${name}" is not enabled.` };
+    if (!show.trigger || show.trigger.kind !== ShowTriggerKind.ExternalPlugin)
+        return { error: 1, errorTitle: "Fireworks show", errorMessage: `Show "${name}" does not use the External Plugin trigger.` };
+
+    return undefined;
+}
+
+/*
+ * Registers the "fireworks-start-show" game action, which allows external plugins to start
+ * a show of the given name. The show must exist, be enabled, and use the External Plugin trigger, 
+ * and the fireworks plugin state must be in show-playing mode.
+ */
+function registerExternalShowAction(): void
+{
+    if (typeof context === "undefined" || typeof context.registerAction !== "function") return;
+
+    context.registerAction<FireworksStartShowArgs>(
+        "fireworks-start-show",
+        event => validateExternalShowTrigger(String(event.args?.name ?? "")) ?? {},
+        event => {
+            const name = String(event.args?.name ?? "");
+            const error = validateExternalShowTrigger(name);
+            if (error) return error;
+
+            const show = persistent.showMap.get(name.trim());
+            if (show) StartShowSequence(show);
+            return {};
+        }
+    );
+}
+
+/** Args for the "fireworks-list-show-names" game action. */
+interface FireworksListShowNamesArgs {
+    callback: string;
+}
+
+/** Names of enabled shows using the External Plugin trigger. */
+function getExternalPluginShowNames(): string[]
+{
+    const names: string[] = [];
+    for (const show of persistent.showMap.values())
+    {
+        if (show.enabled && show.trigger?.kind === ShowTriggerKind.ExternalPlugin)
+            names.push(show.name);
+    }
+    return names;
+}
+
+function validateListShowNamesArgs(callback: string): GameActionResult | undefined
+{
+    if (!callback.trim())
+        return { error: 1, errorTitle: "Fireworks show", errorMessage: "No callback action name specified." };
+    return undefined;
+}
+
+/*
+ * Registers the "fireworks-list-show-names" game action, which allows external plugins to request
+ * the names of all enabled shows using the External Plugin trigger. The caller must provide a
+ * callback action name which will be executed with the show names as its arguments.
+ */
+function registerListShowNamesAction(): void
+{
+    if (typeof context === "undefined" || typeof context.registerAction !== "function") return;
+
+    // There is no way to return arbitrary data from a game action result, so instead this calls back
+    // into an action registered by the caller, passing the show names as its args.
+    context.registerAction<FireworksListShowNamesArgs>(
+        "fireworks-list-show-names",
+        event => validateListShowNamesArgs(String(event.args?.callback ?? "")) ?? {},
+        event => {
+            const callback = String(event.args?.callback ?? "");
+            const error = validateListShowNamesArgs(callback);
+            if (error) return error;
+
+            context.executeAction(callback, { showNames: getExternalPluginShowNames() });
+            return {};
+        }
+    );
+}
+
 function isDateTriggerMatchingToday(trigger: ShowTrigger): boolean
 {
     const { day, month } = date;
     switch (trigger.kind)
     {
         case ShowTriggerKind.RealTimeInterval: return false;
+        case ShowTriggerKind.ExternalPlugin: return false;
         case ShowTriggerKind.InGameRecurring:
             if (trigger.period === InGameRecurringPeriod.Daily) return true;
             if (trigger.period === InGameRecurringPeriod.Monthly) return day === (trigger.dayOfMonth ?? 1);
@@ -196,6 +295,9 @@ export function StartShowProgramme(showName: string): void
     removeScheduler(showName.trim());
     persistent.setInterruptWhenTooManyParticles(show.interruptWhenTooManyParticles);
 
+    // External plugin shows aren't scheduled; they're fired on demand via the "fireworks-start-show" game action.
+    if (show.trigger.kind === ShowTriggerKind.ExternalPlugin) return;
+
     if (show.trigger.kind === ShowTriggerKind.RealTimeInterval)
         addTickShow(showName.trim(), -1, false);
     else
@@ -213,6 +315,7 @@ export function StartAllEnabledShowProgrammes(): void
         if (show.enabled && show.trigger)
             StartShowProgramme(show.name);
     }
+    persistent.setExternalShowTriggerActive(true);
 }
 
 export function StopShowProgramme(): void
@@ -220,6 +323,7 @@ export function StopShowProgramme(): void
     removeAllSchedulers();
     persistent.setShowTick(0);
     Stop();
+    persistent.setExternalShowTriggerActive(false);
 }
 
 export interface ScheduledShowStatus {
@@ -344,7 +448,7 @@ export function getRunningShowCount(): number
 
 export function isShowProgrammeRunning(): boolean
 {
-    return tickShowStates.length > 0 || dayShowStates.length > 0;
+    return tickShowStates.length > 0 || dayShowStates.length > 0 || persistent.externalShowTriggerActive;
 }
 
 export function getShowPlayerSnapshot(): SerializedShowPlayerState[]
@@ -404,4 +508,6 @@ export function restoreShowPlayerFromSnapshot(playback: PlaybackState): void
 export function initShowPlayerCallbacks(): void
 {
     persistent.registerShowPlayerCallbacks(getShowPlayerSnapshot, restoreShowPlayerFromSnapshot);
+    registerExternalShowAction();
+    registerListShowNamesAction();
 }

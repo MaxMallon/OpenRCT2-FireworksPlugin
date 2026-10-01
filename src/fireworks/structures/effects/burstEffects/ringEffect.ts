@@ -13,12 +13,12 @@ import { GetColouredEffectSprite, sprite } from "../../../../img/images";
 export class RingEffect extends BurstEffect {
 	override readonly className: string = "RingEffect";
 
-	constructor(size: number, physicalSize: number, extraLongevity: number, colours: LoadColours, azimuth: number, tilt: number, public trail: boolean, public microburst: boolean, public trailDensity: number = 0.5, public trailWidth: number = 3, randomAngle: boolean = false) {
+	constructor(size: number, physicalSize: number, extraLongevity: number, colours: LoadColours, azimuth: number, tilt: number, public trail: boolean, public microburst: boolean, public trailDensity: number = 0.5, public trailWidth: number = 3, randomAngle: boolean = false, public trailLength: number = 40) {
 		super(EffectType.Ring, size, physicalSize, extraLongevity, colours, azimuth, tilt, randomAngle);
 	}
 
 	static fromParkData(effect: any): RingEffect {
-		return new RingEffect(effect?.size ?? 0, effect?.physicalSize ?? 0, effect?.extraLongevity ?? 0, LoadColours.fromParkData(effect?.colours), effect?.azimuth ?? effect?.angleX ?? 0, effect?.tilt ?? effect?.angleY ?? 0, effect?.trail ?? false, effect?.microburst ?? false, effect?.trailDensity ?? 0.5, effect?.trailWidth ?? 3, effect?.randomAngle ?? false);
+		return new RingEffect(effect?.size ?? 0, effect?.physicalSize ?? 0, effect?.extraLongevity ?? 0, LoadColours.fromParkData(effect?.colours), effect?.azimuth ?? effect?.angleX ?? 0, effect?.tilt ?? effect?.angleY ?? 0, effect?.trail ?? false, effect?.microburst ?? false, effect?.trailDensity ?? 0.5, effect?.trailWidth ?? 3, effect?.randomAngle ?? false, effect?.trailLength ?? 40);
 	}
 
 	override getDuration(): number {
@@ -120,7 +120,7 @@ export class RingEffect extends BurstEffect {
 				if (!(this.colours.pattern == "colour-sequence" && this.colours.getColour("trail1") == undefined))
 					trailColours = new ShellColours(Colour.Yellow, this.colours.getColour("trail1"), this.colours.getColour("trail2"));
 
-				AddTrailToEmit(duration + 30, this.trailWidth, this.trailDensity, trailColours.trail1Colour.colour, trailColours.trail2Colour.colour, particle);
+				AddTrailToEmit(duration + 30, this.trailWidth, this.trailDensity, trailColours.trail1Colour.colour, trailColours.trail2Colour.colour, particle, this.trailLength);
 			}
 
 		}

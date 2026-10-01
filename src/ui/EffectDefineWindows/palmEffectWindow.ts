@@ -15,6 +15,7 @@ const explanation: ExplanationParagraph[] = [
 	{ term: "Random Angle", description: "Ignores azimuth and tilt, using a random\norientation each time the effect fires", height: 28 },
 	{ term: "Comet Trail Density", description: "Controls the density of the comet trails", height: 14 },
 	{ term: "Comet Trail Width", description: "Controls the width of the comet trails", height: 14 },
+	{ term: "Comet Trail Length", description: "Lifetime of comet trail particles (5-40 ticks)", height: 14 },
 	{ term: "Colour pattern", description: "Determines the sequence and arrangement\nof colours", height: 28 },
 	{ term: "   comets-one-type", description: "One set of colours for the comets", height: 14 },
 	{ term: "   comets-two-halves", description: "One set of colours for comets fired up,\nand one for the ones down", height: 28 },
@@ -33,6 +34,7 @@ export function openPalmEffectWindow(effect: PalmEffect | undefined, onSave: (ef
 	const randomAngle = store(effect?.randomAngle ?? false);
 	const trailDensity = store(effect?.trailDensity ?? 0.5);
 	const trailWidth = store(effect?.trailWidth ?? 3);
+	const trailLength = store(effect?.trailLength ?? 40);
 	const sizePresets = [
 		{ label: "S", size: 60, physicalSize: 2, extraLongevity: 0 },
 		{ label: "M", size: 80, physicalSize: 3, extraLongevity: 20 },
@@ -63,7 +65,7 @@ export function openPalmEffectWindow(effect: PalmEffect | undefined, onSave: (ef
 		applyLoadColoursEditor(colours);
 		isReopening = true;
 		handle?.close();
-		openPalmEffectWindow(new PalmEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours, crackle.get(), bigHead.get(), trailDensity.get(), trailWidth.get(), azimuth.get(), tilt.get(), randomAngle.get()), onSave, isEditing, onClose);
+		openPalmEffectWindow(new PalmEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours, crackle.get(), bigHead.get(), trailDensity.get(), trailWidth.get(), azimuth.get(), tilt.get(), randomAngle.get(), effect?.sprayAngle ?? 2, effect?.verticalSpread ?? 0.92, trailLength.get()), onSave, isEditing, onClose);
 	};
 
 	handle = openEffectWindow({
@@ -104,12 +106,13 @@ export function openPalmEffectWindow(effect: PalmEffect | undefined, onSave: (ef
 			checkbox({ text: "Random Angle", isChecked: randomAngle, onChange: value => randomAngle.set(value) }),
 			createNumberRow("Comet Trail Density", trailDensity, 0, 1, 0.1),
 			createNumberRow("Comet Trail Width", trailWidth, 0, 5, 0.5),			
+			createNumberRow("Comet Trail Length", trailLength, 5, 40, 1),
 			createPatternDropdownRow(colours.pattern, patternOptions, reopenForPatternChange),
 			...colourRows
 		],
 		onSave: () => {
 			applyLoadColoursEditor(colours);
-			onSave(new PalmEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours, crackle.get(), bigHead.get(), trailDensity.get(), trailWidth.get(), azimuth.get(), tilt.get(), randomAngle.get()));
+			onSave(new PalmEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours, crackle.get(), bigHead.get(), trailDensity.get(), trailWidth.get(), azimuth.get(), tilt.get(), randomAngle.get(), effect?.sprayAngle ?? 2, effect?.verticalSpread ?? 0.92, trailLength.get()));
 		}
 	});
 }

@@ -14,6 +14,7 @@ const explanation: ExplanationParagraph[] = [
 	{ term: "Comet Trail", description: "Gives each particle in the ring a trailing streak", height: 14 },
 	{ term: "Comet Trail Density", description: "Controls the density of the comet trails", height: 14 },
 	{ term: "Comet Trail Width", description: "Controls the width of the comet trails", height: 14 },
+	{ term: "Comet Trail Length", description: "Lifetime of comet trail particles (5-40 ticks)", height: 14 },
 	{ term: "Comets Burst At End", description: "Lets the comets pop into a small burst\nat the end", height: 28 },
 	{ term: "Colour pattern", description: "Determines the sequence and arrangement\nof colours", height: 28 },
 	{ term: "   solid", description: "A ring of one colour", height: 14 },
@@ -37,6 +38,7 @@ export function openRingEffectWindow(effect: RingEffect | undefined, onSave: (ef
 	const randomAngle = store(effect?.randomAngle ?? false);
 	const trailDensity = store(effect?.trailDensity ?? 0.5);
 	const trailWidth = store(effect?.trailWidth ?? 3);
+	const trailLength = store(effect?.trailLength ?? 40);
 	const colours = createLoadColoursEditor(effect?.colours, ["head", "trail1", "trail2", "head1", "head2", "head1A", "head2A", "head1B", "head2B"]);
 	const patternOptions = ["solid", "solid-transition", "2-col", "2-col-transition", "colour-sequence"];
 	const sizePresets = [
@@ -66,7 +68,7 @@ export function openRingEffectWindow(effect: RingEffect | undefined, onSave: (ef
 		applyLoadColoursEditor(colours);
 		isReopening = true;
 		handle?.close();
-		openRingEffectWindow(new RingEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours, azimuth.get(), tilt.get(), trail.get(), microburst.get(), trailDensity.get(), trailWidth.get(), randomAngle.get()), onSave, isEditing, onClose);
+		openRingEffectWindow(new RingEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours, azimuth.get(), tilt.get(), trail.get(), microburst.get(), trailDensity.get(), trailWidth.get(), randomAngle.get(), trailLength.get()), onSave, isEditing, onClose);
 	};
 
 	handle = openEffectWindow({
@@ -98,6 +100,7 @@ export function openRingEffectWindow(effect: RingEffect | undefined, onSave: (ef
 			checkbox({ text: "Comet Trail", isChecked: trail, onChange: value => trail.set(value) }),
 			createNumberRow("Comet Trail Density", trailDensity, 0, 1, 0.1),
 			createNumberRow("Comet Trail Width", trailWidth, 0, 5, 0.5),
+			createNumberRow("Comet Trail Length", trailLength, 5, 40, 1),
 			checkbox({ text: "Comets Burst At End", isChecked: microburst, onChange: value => microburst.set(value) }),
 			
 			createPatternDropdownRow(colours.pattern, patternOptions, reopenForPatternChange),
@@ -106,7 +109,7 @@ export function openRingEffectWindow(effect: RingEffect | undefined, onSave: (ef
 		],
 		onSave: () => {
 			applyLoadColoursEditor(colours);
-			onSave(new RingEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours, azimuth.get(), tilt.get(), trail.get(), microburst.get(), trailDensity.get(), trailWidth.get(), randomAngle.get()));
+			onSave(new RingEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours, azimuth.get(), tilt.get(), trail.get(), microburst.get(), trailDensity.get(), trailWidth.get(), randomAngle.get(), trailLength.get()));
 		}
 	});
 }

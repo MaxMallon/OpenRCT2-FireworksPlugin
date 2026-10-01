@@ -114,6 +114,7 @@ interface PlaybackState {
 	pendingExplosions?: SerializedExplosion[];
 	pendingEmitters?: any[];
 	showPlayers?: SerializedShowPlayerState[];
+	externalShowTriggerActive?: boolean;
 }
 
 interface ParkState {

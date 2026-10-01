@@ -10,12 +10,12 @@ import { GetColouredEffectSprite, sprite } from "../../../../img/images";
 export class CometFanEffect extends BurstEffect {
 	override readonly className: string = "CometFanEffect";
 
-	constructor(public numberComets: number, public fanAngle: number, extraLongevity: number, colours: LoadColours, public timeTillStall: number, public trailDensity: number = 0.5, public trailWidth: number = 3, public fanOrientation: number = 0) {
+	constructor(public numberComets: number, public fanAngle: number, extraLongevity: number, colours: LoadColours, public timeTillStall: number, public trailDensity: number = 0.5, public trailWidth: number = 3, public fanOrientation: number = 0, public trailLength: number = 40) {
 		super(EffectType.CometFan, 0, 0, extraLongevity, colours);
 	}
 
 	static fromParkData(effect: any): CometFanEffect {
-		return new CometFanEffect(effect?.numberComets ?? 0, effect?.fanAngle ?? 0, effect?.extraLongevity ?? 0, LoadColours.fromParkData(effect?.colours), effect?.timeTillStall ?? 0, effect?.trailDensity ?? 0.5, effect?.trailWidth ?? 3, effect?.fanOrientation ?? 0);
+		return new CometFanEffect(effect?.numberComets ?? 0, effect?.fanAngle ?? 0, effect?.extraLongevity ?? 0, LoadColours.fromParkData(effect?.colours), effect?.timeTillStall ?? 0, effect?.trailDensity ?? 0.5, effect?.trailWidth ?? 3, effect?.fanOrientation ?? 0, effect?.trailLength ?? 40);
 	}
 
 	override getDuration(): number {
@@ -59,7 +59,7 @@ export class CometFanEffect extends BurstEffect {
 			const orientRad = DegreeToRad(this.fanOrientation);
 			const azimuthDeg = angleIncrement * Math.sin(orientRad);
 			const tiltDeg = angleIncrement * Math.cos(orientRad);
-			const shot = Shell.fromGround("", new ShellLoad("", ShellLoad.explodeAtEnd, undefined, new Load([])), [], ShotHeadType.Big, true, this.trailDensity, this.trailWidth, posOri, shotColours, this.timeTillStall, this.extraLongevity + this.timeTillStall * 1.5, azimuthDeg, tiltDeg);
+			const shot = Shell.fromGround("", new ShellLoad("", ShellLoad.explodeAtEnd, undefined, new Load([])), [], ShotHeadType.Big, true, this.trailDensity, this.trailWidth, posOri, shotColours, this.timeTillStall, this.extraLongevity + this.timeTillStall * 1.5, azimuthDeg, tiltDeg, 0, 0, 0, false, this.trailLength);
 			shot.Light();
 
 		}

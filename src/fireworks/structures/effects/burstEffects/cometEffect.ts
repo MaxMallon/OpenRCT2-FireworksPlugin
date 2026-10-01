@@ -8,12 +8,12 @@ import { ShellLoad } from "../../ShellLoad";
 export class CometEffect extends BurstEffect {
 	override readonly className: string = "CometEffect";
 
-	constructor(extraLongevity: number, colours: LoadColours, public timeTillStall: number, public trailDensity: number = 0.5, public trailWidth: number = 3, tilt: number, azimuth: number ) {
+	constructor(extraLongevity: number, colours: LoadColours, public timeTillStall: number, public trailDensity: number = 0.5, public trailWidth: number = 3, tilt: number, azimuth: number, public trailLength: number = 40) {
 		super(EffectType.Comet, 0, 0, extraLongevity, colours, azimuth, tilt);
 	}
 
 	static fromParkData(effect: any): CometEffect {
-		return new CometEffect(effect?.extraLongevity ?? 0, LoadColours.fromParkData(effect?.colours), effect?.timeTillStall ?? 0, effect?.trailDensity ?? 0.5, effect?.trailWidth ?? 3, effect?.tilt ?? 0, effect?.azimuth ?? 0);
+		return new CometEffect(effect?.extraLongevity ?? 0, LoadColours.fromParkData(effect?.colours), effect?.timeTillStall ?? 0, effect?.trailDensity ?? 0.5, effect?.trailWidth ?? 3, effect?.tilt ?? 0, effect?.azimuth ?? 0, effect?.trailLength ?? 40);
 	}
 
 	override getDuration(): number {
@@ -23,7 +23,7 @@ export class CometEffect extends BurstEffect {
 	override Make(posOri: CoordsXYZ, _velocity: CoordsXYZ): BurstEffect | undefined {
 
 		let shotColours = new ShellColours(this.colours.getColour("head"), this.colours.getColour("trail1"), this.colours.getColour("trail2"));
-		const shot = Shell.fromGround("", new ShellLoad("", ShellLoad.explodeAtEnd, undefined, new Load([])), [], ShotHeadType.Big, true, this.trailDensity, this.trailWidth, posOri, shotColours, this.timeTillStall, this.extraLongevity + this.timeTillStall * 1.5, this.azimuth, this.tilt);
+		const shot = Shell.fromGround("", new ShellLoad("", ShellLoad.explodeAtEnd, undefined, new Load([])), [], ShotHeadType.Big, true, this.trailDensity, this.trailWidth, posOri, shotColours, this.timeTillStall, this.extraLongevity + this.timeTillStall * 1.5, this.azimuth, this.tilt, 0, 0, 0, false, this.trailLength);
 		shot.Light();
 		return undefined;
 	}

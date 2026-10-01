@@ -12,6 +12,7 @@ const explanation: ExplanationParagraph[] = [
 	{ term: "Time Till Stall", description: "The number of ticks before the particles reach\ntheir max height. Affects life time of particles.", height: 28 },
 	{ term: "Trail Density", description: "Controls the density of the comet trails", height: 14 },
 	{ term: "Trail Width", description: "Controls the width of the comet trails", height: 14 },
+	{ term: "Trail Length", description: "Lifetime of trail particles (5-40 ticks)", height: 14 },
 	{ term: "Colour pattern", description: "Determines the sequence and arrangement\nof colours", height: 28 },
 	{ term: "   solid", description: "Fan is one colour", height: 14 },
 	{ term: "   2-col-alternating", description: "Comets alternate in colour for stripes", height: 14 },
@@ -32,6 +33,7 @@ export function openCometFanEffectWindow(effect: CometFanEffect | undefined, onS
 	const timeTillStall = store(effect?.timeTillStall ?? 50);
 	const trailDensity = store(effect?.trailDensity ?? 0.5);
 	const trailWidth = store(effect?.trailWidth ?? 3);
+	const trailLength = store(effect?.trailLength ?? 40);
 	const colours = createLoadColoursEditor(effect?.colours, ["head", "trail1", "trail2", "headA", "trail1A", "trail2A", "headB", "trail1B", "trail2B"]);
 	const patternOptions = ["solid", "2-col-alternating", "colour-sequence-trail", "colour-sequence-head", "colour-sequence"];
 	const pattern = normalizePatternSelection(colours.pattern, patternOptions);
@@ -64,7 +66,7 @@ export function openCometFanEffectWindow(effect: CometFanEffect | undefined, onS
 		applyLoadColoursEditor(colours);
 		isReopening = true;
 		handle?.close();
-		openCometFanEffectWindow(new CometFanEffect(numberComets.get(), fanAngle.get(), extraLongevity.get(), colours.colours, timeTillStall.get(), trailDensity.get(), trailWidth.get(), fanOrientation.get()), onSave, isEditing, onClose);
+		openCometFanEffectWindow(new CometFanEffect(numberComets.get(), fanAngle.get(), extraLongevity.get(), colours.colours, timeTillStall.get(), trailDensity.get(), trailWidth.get(), fanOrientation.get(), trailLength.get()), onSave, isEditing, onClose);
 	};
 
 	handle = openEffectWindow({
@@ -97,13 +99,14 @@ export function openCometFanEffectWindow(effect: CometFanEffect | undefined, onS
 			createNumberRow("Time Till Stall", timeTillStall, 0, 70),
 			createNumberRow("Trail Density", trailDensity, 0, 1, 0.05),
 			createNumberRow("Trail Width", trailWidth, 0, 10, 0.5),
+			createNumberRow("Trail Length", trailLength, 5, 40, 1),
 			createPatternDropdownRow(colours.pattern, patternOptions, reopenForPatternChange),
 			...(usesSequence ? [createSequenceDropdownRowWithReverse(colours.sequenceName, colours.reverseSequence)] : []),
 			...colourRows
 		],
 		onSave: () => {
 			applyLoadColoursEditor(colours);
-			onSave(new CometFanEffect(numberComets.get(), fanAngle.get(), extraLongevity.get(), colours.colours, timeTillStall.get(), trailDensity.get(), trailWidth.get(), fanOrientation.get()));
+			onSave(new CometFanEffect(numberComets.get(), fanAngle.get(), extraLongevity.get(), colours.colours, timeTillStall.get(), trailDensity.get(), trailWidth.get(), fanOrientation.get(), trailLength.get()));
 		}
 	});
 }

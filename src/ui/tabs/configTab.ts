@@ -179,13 +179,13 @@ function deleteSelectedColourSequence()
 		openUsageWarningWindow(
 			`Colour sequence "${sequence.name}"`,
 			usages,
-			// Delete only – remove the sequence, leave load references as-is
+			// Delete only – remove the sequence, leave references as-is
 			() => {
 				setColourSequences(colourSequences.get().filter((_, index) => index !== selectedIndex));
 				selectedColourSequenceIndex.set(undefined);
 				resetColourSequenceEditor();
 			},
-			// Remove from all – clear sequence references in all loads, then delete
+			// Remove from all – clear references in loads, ground effects, and sequences, then delete
 			() => {
 				removeColourSequenceUsages(sequence.name);
 				setColourSequences(colourSequences.get().filter((_, index) => index !== selectedIndex));

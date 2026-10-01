@@ -221,9 +221,9 @@ export function AddAnchoredEmitterToEmit(effect: EmitterEffect, posOri: CoordsXY
 	FireworksToEmit.push(effect);
 }
 
-export function AddTrailToEmit(timeLeft: number, width: number, density: number, colour1: Colour, colour2: Colour, particle: CrashedVehicleParticle): void
+export function AddTrailToEmit(timeLeft: number, width: number, density: number, colour1: Colour, colour2: Colour, particle: CrashedVehicleParticle, trailLength: number = 40): void
 {
-	FireworksToEmit.push(new TrailEffect(timeLeft, width, density, colour1, colour2, particle));
+	FireworksToEmit.push(new TrailEffect(timeLeft, width, density, colour1, colour2, particle, trailLength));
 }
 
 export function LoadFireworks(fireworks: Shell): void;
@@ -440,7 +440,7 @@ function lightShell(shell: Shell): boolean {
 	}
 	IncrementLaunchedShotsCount();
 	if (shell.trail)
-		AddTrailToEmit(shell.delay + 1, shell.trailWidth, shell.trailDensity, shell.shellColours.trail1Colour.colour, shell.shellColours.trail2Colour.colour, particle);
+		AddTrailToEmit(shell.delay + 1, shell.trailWidth, shell.trailDensity, shell.shellColours.trail1Colour.colour, shell.shellColours.trail2Colour.colour, particle, shell.trailLength);
 
 	// Roll a fresh load orientation for this launch; every load fired by this shell shares it.
 	const loadAzimuth = shell.loadRandomAngle ? Math.random() * 360 : shell.loadAzimuth;

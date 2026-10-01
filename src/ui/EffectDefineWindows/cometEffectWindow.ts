@@ -9,6 +9,7 @@ const explanation: ExplanationParagraph[] = [
 	{ term: "Time Till Stall", description: "The number of ticks before the particles reach\ntheir max height. Affects life time of particles.", height: 28 },
 	{ term: "Trail Density", description: "Controls the density of the comet trails", height: 14 },
 	{ term: "Trail Width", description: "Controls the width of the comet trails", height: 14 },
+	{ term: "Trail Length", description: "Lifetime of trail particles (5-40 ticks)", height: 14 },
 	{ term: "Tilt", description: "The angle in the vertical plane of where\nthe particles are shot towards.\n0 = up, 90 = horizontal, 180 = down", height: 36 },
 	{ term: "Azimuth", description: "The angle in the horizontal plane of where\nthe particles are shot towards.", height: 28 },
 	{ term: "Head", description: "Colour of the comet's head", height: 14 },
@@ -21,6 +22,7 @@ export function openCometEffectWindow(effect: CometEffect | undefined, onSave: (
 	const timeTillStall = store(effect?.timeTillStall ?? 45);
 	const trailDensity = store(effect?.trailDensity ?? 0.5);
 	const trailWidth = store(effect?.trailWidth ?? 3);
+	const trailLength = store(effect?.trailLength ?? 40);
 	const tilt = store(effect?.tilt ?? 0);
 	const azimuth = store(effect?.azimuth ?? 0);
 	const colours = createLoadColoursEditor(effect?.colours, ["head", "trail1", "trail2"]);
@@ -57,13 +59,14 @@ export function openCometEffectWindow(effect: CometEffect | undefined, onSave: (
 			createNumberRow("Time Till Stall", timeTillStall, 0, 80),
 			createNumberRow("Trail Density", trailDensity, 0, 1, 0.05),
 			createNumberRow("Trail Width", trailWidth, 0, 10, 0.5),            
+			createNumberRow("Trail Length", trailLength, 5, 40, 1),
 			createNumberRow("Tilt (0=up, 90=horiz)", tilt, 0, 180, 2),
 			createNumberRow("Azimuth (0=Y, 90=X)", azimuth, -360, 360, 5),
 			...colourRows
 		],
 		onSave: () => {
 			applyLoadColoursEditor(colours);
-			onSave(new CometEffect(extraLongevity.get(), colours.colours, timeTillStall.get(), trailDensity.get(), trailWidth.get(), tilt.get(), azimuth.get()));
+			onSave(new CometEffect(extraLongevity.get(), colours.colours, timeTillStall.get(), trailDensity.get(), trailWidth.get(), tilt.get(), azimuth.get(), trailLength.get()));
 		}
 	});
 }

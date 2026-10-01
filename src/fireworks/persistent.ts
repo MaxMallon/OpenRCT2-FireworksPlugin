@@ -45,6 +45,8 @@ export let isShowPlaying: boolean = true;
 export let fireworkEffectsActive: boolean = false;
 export let effectTick: number = 0;
 export let showTick: number = 0;
+// Whether the external-plugin "fireworks-start-show" game action should currently accept calls.
+export let externalShowTriggerActive: boolean = false;
 
 let isRestoringParkState = false;
 
@@ -264,6 +266,7 @@ function clearTransientState(): void
 	fireworkEffectsActive = false;
 	effectTick = 0;
 	interruptWhenTooManyParticles = true;
+	externalShowTriggerActive = false;
 	if (_resetEditorState) {
 		_resetEditorState();
 	}
@@ -318,7 +321,8 @@ export function saveParkState(): void
 			players,
 			pendingExplosions: _getExplosionsSnapshot?.(),
 			pendingEmitters: _getEmittersSnapshot?.(),
-			showPlayers: _getShowPlayerSnapshot ? _getShowPlayerSnapshot() : undefined
+			showPlayers: _getShowPlayerSnapshot ? _getShowPlayerSnapshot() : undefined,
+			externalShowTriggerActive
 		},
 		editors
 	}));
@@ -357,6 +361,7 @@ export function loadParkState(): void
 				effectTick = isFinite(playback.ticks) ? Math.max(0, Math.floor(playback.ticks)) : 0;
 				fireworkEffectsActive = !!playback.fireworkEffectsActive;
 				interruptWhenTooManyParticles = playback.interruptWhenTooManyParticles !== false;
+				externalShowTriggerActive = !!playback.externalShowTriggerActive;
 				if (_restorePlayersFromSnapshot) {
 					_restorePlayersFromSnapshot(playback);
 				}
@@ -480,6 +485,7 @@ export function incrementShowTick(): void { showTick++; }
 export function setShowTick(value: number): void { showTick = value; }
 export function setFireworkEffectsActive(value: boolean): void { fireworkEffectsActive = value; }
 export function setInterruptWhenTooManyParticles(value: boolean): void { interruptWhenTooManyParticles = value; }
+export function setExternalShowTriggerActive(value: boolean): void { externalShowTriggerActive = value; }
 
 export function setColourSequences(value: ColourSequence[]): void
 {

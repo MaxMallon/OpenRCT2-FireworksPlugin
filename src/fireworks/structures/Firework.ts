@@ -128,6 +128,7 @@ export class Shell extends Firework {
         public loadAzimuth: number = 0, // orientation: horizontal rotation applied to the whole load on top of each effect's own rotation
         public loadTilt: number = 0, // orientation: vertical rotation applied to the whole load on top of each effect's own rotation
         public loadRandomAngle: boolean = false, // orientation: ignores loadAzimuth/loadTilt, rolling a fresh random orientation each launch
+        public trailLength: number = 40,
     ) { 
         super(name);}
 
@@ -167,7 +168,8 @@ export class Shell extends Firework {
             shell?.factorySource ?? ShellFactorySource.Direct,
             shell?.loadAzimuth ?? 0,
             shell?.loadTilt ?? 0,
-            shell?.loadRandomAngle ?? false
+            shell?.loadRandomAngle ?? false,
+            shell?.trailLength ?? 40
         );
     }
 
@@ -189,8 +191,9 @@ export class Shell extends Firework {
         loadAzimuth: number = 0,
         loadTilt: number = 0,
         loadRandomAngle: boolean = false,
+        trailLength: number = 40,
     ): Shell {
-        return new Shell(name, load, ascendEffects, headType, trail, trailDensity, trailWidth, position, shellColours, timeTillStall, { x: 0, y: 0, z: 0 }, delay, azimuth, tilt, randomness, ShellFactorySource.Ground, loadAzimuth, loadTilt, loadRandomAngle);
+        return new Shell(name, load, ascendEffects, headType, trail, trailDensity, trailWidth, position, shellColours, timeTillStall, { x: 0, y: 0, z: 0 }, delay, azimuth, tilt, randomness, ShellFactorySource.Ground, loadAzimuth, loadTilt, loadRandomAngle, trailLength);
     }
 
     static fromBurst(
@@ -207,9 +210,10 @@ export class Shell extends Firework {
         delay: number = 0,
         loadAzimuth: number = 0,
         loadTilt: number = 0,
-        loadRandomAngle: boolean = false
+        loadRandomAngle: boolean = false,
+        trailLength: number = 40
     ): Shell {
-        return new Shell(name, load, ascendEffects, headType, trail, trailDensity, trailWidth, position, shellColours, 0, velocity, delay, 0, 0, 0, ShellFactorySource.Burst, loadAzimuth, loadTilt, loadRandomAngle);
+        return new Shell(name, load, ascendEffects, headType, trail, trailDensity, trailWidth, position, shellColours, 0, velocity, delay, 0, 0, 0, ShellFactorySource.Burst, loadAzimuth, loadTilt, loadRandomAngle, trailLength);
     }
 
     isValid(ctx: ValidationContext, issues: ValidationIssue[], path: string): boolean {

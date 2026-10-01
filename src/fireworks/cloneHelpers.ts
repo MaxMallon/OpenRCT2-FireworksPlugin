@@ -133,6 +133,7 @@ export function cloneShellBlueprint(shell: Shell): Shell
 		shell.factorySource,
 		shell.loadAzimuth,
 		shell.loadTilt,
-		shell.loadRandomAngle
+		shell.loadRandomAngle,
+		shell.trailLength
 	);
 }

@@ -26,6 +26,7 @@ export interface PrecisionBurstItem {
 	longitudinalSpread: number;
 	bigHead: boolean;
 	trail: boolean;
+	trailLength: number;
 	burst: boolean;
 	crackle: boolean;
 	trailColour: ColourOverridable;
@@ -49,6 +50,7 @@ export function createPrecisionBurstItem(type: PrecisionBurstItemType): Precisio
 		longitudinalSpread: 0.7,
 		bigHead: true,
 		trail: true,
+		trailLength: 40,
 		burst: false,
 		crackle: false,
 		trailColour: new ColourOverridable(Colour.BrightYellow),
@@ -124,6 +126,7 @@ export class PrecisionBurstEffect extends Effect {
 				crackleColour: ColourOverridable.fromParkData(item?.crackleColour),
 				bigHead: legacySingleParticle ? false : item?.bigHead ?? true,
 				trail: legacySingleParticle ? false : item?.trail ?? true,
+				trailLength: item?.trailLength ?? 40,
 				particleCount: item?.particleCount ?? 12
 			};
 		}) : [];
@@ -232,7 +235,11 @@ export class PrecisionBurstEffect extends Effect {
 			posOri,
 			new ShellColours(item.colour, item.trailColour, item.trailColour),
 			velocity,
-			item.lifetime
+			item.lifetime,
+			0,
+			0,
+			false,
+			item.trailLength
 		);
 		comet.Light();
 	}
@@ -253,7 +260,8 @@ export class PrecisionBurstEffect extends Effect {
 			item.lifetime,
 			item.loadAzimuth,
 			item.loadTilt,
-			item.loadRandomAngle
+			item.loadRandomAngle,
+			item.trailLength
 		);
 		comet.Light();
 	}

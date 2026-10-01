@@ -36,8 +36,8 @@ function openDebuggerExplanationWindow(): void {
 		position,
 		direction: LayoutDirection.Vertical,
 		content: [
-			label({ text: "ParticleCount is current number of crashed vehicle\nparticles. This excludes other particle types.\nTotal particle budget is 3200.", height: 36, width: "1w" }),
-			label({ text: "MiscEntityCount is current number of all other\nmisc entities. Total particle budget is 3200.", height: 36, width: "1w" }),
+			label({ text: "ParticleCount is current number of crashed vehicle\nparticles. This excludes other particle types.\nTotal particle budget is 6400.", height: 36, width: "1w" }),
+			label({ text: "MiscEntityCount is current number of all other\nmisc entities. Total particle budget is 6400.", height: 36, width: "1w" }),
 			label({ text: "Attempted Particles is number of particles that have\nbeen attemped to make.", height: 28, width: "1w" }),
 			label({ text: "Skipped Particles is number of particles were attempted\nto spawn but failed due to the limit being hit.", height: 28, width: "1w" }),
 			label({ text: "Attempted Fireworks Lit is the number of shells and\nground effects set off.", height: 28, width: "1w" }),
@@ -131,12 +131,12 @@ export function openDebuggerWindow(): void {
     const position = mainPos ? { x: mainPos.x + 20, y: mainPos.y + 20 } : "center" as const;
 
     const particleCountText = compute(particleCount, count => {
-        const colour = count < 2500 ? "{GREEN}" : count < 3000 ? "{YELLOW}" : "{RED}";
+        const colour = count < 5000 ? "{GREEN}" : count < 6000 ? "{YELLOW}" : "{RED}";
         return `{WHITE}ParticleCount: ${colour}${count}`;
     });
 
     const miscEntityCountText = compute(miscEntityCount, count => {
-        const colour = count < 500 ? "{GREEN}" : count < 1000 ? "{YELLOW}" : "{RED}";
+        const colour = count < 1000 ? "{GREEN}" : count < 2000 ? "{YELLOW}" : "{RED}";
         return `{WHITE}Other Misc Entities: ${colour}${count}`;
     });
 
