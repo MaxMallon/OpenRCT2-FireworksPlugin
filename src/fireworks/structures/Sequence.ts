@@ -1,4 +1,4 @@
-import { GetGroundEffectByName, GetShellByName } from "../persistent";
+﻿import { GetGroundEffectByName, GetShellByName } from "../persistent";
 import { ValidationContext, ValidationIssue } from "../usageChecker";
 import { Firework, Shell } from "./Firework";
 import { PersistentDataObject } from "./PersistentDataObject";
@@ -286,7 +286,7 @@ export class Sequence extends PersistentDataObject {
             } else if (entry.itemType === SequenceItemType.GroundEffect) {
                 const ge = ctx.groundEffectMap.get(entry.itemName.trim());
                 if (!ge) {
-                    issues.push({ path: entryPath, problem: `Ground effect "${entry.itemName}" not found` });
+                    issues.push({ path: entryPath, problem: `Support effect "${entry.itemName}" not found` });
                     valid = false;
                 } else if (!ge.isValid(ctx, issues, entryPath)) {
                     valid = false;

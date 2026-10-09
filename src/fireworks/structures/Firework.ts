@@ -1,4 +1,4 @@
-import { ShellColours } from "./ColourStructures";
+﻿import { ShellColours } from "./ColourStructures";
 import { DegreeToRad, counterGravity1sec } from "../helpers";
 import { ValidationContext, ValidationIssue } from "../usageChecker";
 import { Effect } from "./Effect";
@@ -68,7 +68,7 @@ export class GroundEffect extends Firework {
         return _groundEffectLauncher ? _groundEffectLauncher(this) : false;
     }
 
-    /** Estimated number of ticks until every effect fired by this ground effect has finished. */
+    /** Estimated number of ticks until every effect fired by this support effect has finished. */
     getDuration(): number {
         return new Load(this.effects).getDuration();
     }

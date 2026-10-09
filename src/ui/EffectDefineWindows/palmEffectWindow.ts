@@ -1,6 +1,6 @@
 import { checkbox, store } from "openrct2-flexui";
 import { PalmEffect } from "../../fireworks/structures/effects/burstEffects/palmEffect";
-import { applyLoadColoursEditor, createEffectSizePresetRow, createLoadColoursEditor, createNamedColourPickerRows, createNumberRow, createPatternDropdownRow, ExplanationParagraph, normalizePatternSelection, openEffectWindow } from "./effectWindowTemplate";
+import { applyLoadColoursEditor, createEffectSizePresetRow, createLoadColoursEditor, createNamedColourPickerRows, createNumberRow, createPatternDropdownRow, EffectSizeLimit, ExplanationParagraph, getEffectSizeLimitPreset, getVisibleEffectSizePresets, normalizePatternSelection, openEffectWindow } from "./effectWindowTemplate";
 import { Effect } from "../../fireworks/structures/Effect";
 
 const explanation: ExplanationParagraph[] = [
@@ -22,7 +22,7 @@ const explanation: ExplanationParagraph[] = [
 	{ term: "   comets-mixed", description: "Two sets of colours, to be mixed randomly", height: 14 },
 ];
 
-export function openPalmEffectWindow(effect: PalmEffect | undefined, onSave: (effect: Effect) => void, isEditing: boolean = effect !== undefined, onClose?: () => void): void
+export function openPalmEffectWindow(effect: PalmEffect | undefined, onSave: (effect: Effect) => void, isEditing: boolean = effect !== undefined, onClose?: () => void, sizeLimit: EffectSizeLimit = EffectSizeLimit.None): void
 {
 	const size = store(effect?.size ?? 80);
 	const physicalSize = store(effect?.physicalSize ?? 3);
@@ -41,6 +41,12 @@ export function openPalmEffectWindow(effect: PalmEffect | undefined, onSave: (ef
 		{ label: "L", size: 100, physicalSize: 4, extraLongevity: 30 },
 		{ label: "XL", size: 130, physicalSize: 5.5, extraLongevity: 40 }
 	];
+	const limitPreset = getEffectSizeLimitPreset(sizePresets, sizeLimit);
+	if (limitPreset) {
+		size.set(Math.min(size.get(), limitPreset.size));
+		physicalSize.set(Math.min(physicalSize.get(), limitPreset.physicalSize));
+		extraLongevity.set(Math.min(extraLongevity.get(), limitPreset.extraLongevity));
+	}
 	const colours = createLoadColoursEditor(effect?.colours, ["head", "trail1", "trail2", "crackle", "headA", "trail1A", "trail2A", "crackleA", "headB", "trail1B", "trail2B", "crackleB"]);
 	const patternOptions = ["comets-one-type", "comets-2-halves", "comets-mixed"];
 	const pattern = normalizePatternSelection(colours.pattern, patternOptions);
@@ -65,7 +71,7 @@ export function openPalmEffectWindow(effect: PalmEffect | undefined, onSave: (ef
 		applyLoadColoursEditor(colours);
 		isReopening = true;
 		handle?.close();
-		openPalmEffectWindow(new PalmEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours, crackle.get(), bigHead.get(), trailDensity.get(), trailWidth.get(), azimuth.get(), tilt.get(), randomAngle.get(), effect?.sprayAngle ?? 2, effect?.verticalSpread ?? 0.92, trailLength.get()), onSave, isEditing, onClose);
+		openPalmEffectWindow(new PalmEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours, crackle.get(), bigHead.get(), trailDensity.get(), trailWidth.get(), azimuth.get(), tilt.get(), randomAngle.get(), effect?.sprayAngle ?? 2, effect?.verticalSpread ?? 0.92, trailLength.get()), onSave, isEditing, onClose, sizeLimit);
 	};
 
 	handle = openEffectWindow({
@@ -83,13 +89,13 @@ export function openPalmEffectWindow(effect: PalmEffect | undefined, onSave: (ef
 			onClose?.();
 		},
 		content: [
-			createNumberRow("Density", size, 50, 150),
-			createNumberRow("Size", physicalSize, 1, 6, 0.1),
-			createNumberRow("Extra Longevity", extraLongevity, 0, 100),
-			createEffectSizePresetRow(sizePresets, preset => {
-				size.set(preset.size);
-				physicalSize.set(preset.physicalSize);
-				extraLongevity.set(preset.extraLongevity);
+			createNumberRow("Density", size, 50, limitPreset?.size ?? 150),
+			createNumberRow("Size", physicalSize, 1, limitPreset?.physicalSize ?? 6, 0.1),
+			createNumberRow("Extra Longevity", extraLongevity, 0, limitPreset?.extraLongevity ?? 100),
+			createEffectSizePresetRow(getVisibleEffectSizePresets(sizePresets, sizeLimit), preset => {
+				size.set(Math.min(preset.size, limitPreset?.size ?? preset.size));
+				physicalSize.set(Math.min(preset.physicalSize, limitPreset?.physicalSize ?? preset.physicalSize));
+				extraLongevity.set(Math.min(preset.extraLongevity, limitPreset?.extraLongevity ?? preset.extraLongevity));
 			}),
 			checkbox({
 				text: "Comet Bursts Crackle",

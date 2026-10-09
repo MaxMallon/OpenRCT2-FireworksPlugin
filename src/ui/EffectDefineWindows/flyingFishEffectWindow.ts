@@ -1,6 +1,6 @@
 import { checkbox, store } from "openrct2-flexui";
 import { FlyingFishEffect } from "../../fireworks/structures/effects/burstEffects/flyingFishEffect";
-import { openEffectWindow, applyLoadColoursEditor, createEffectSizePresetRow, createLoadColoursEditor, createNamedColourPickerRows, createNumberRow, createPatternDropdownRow, createSequenceDropdownRowWithReverse, ExplanationParagraph, normalizePatternSelection } from "./effectWindowTemplate";
+import { openEffectWindow, applyLoadColoursEditor, createEffectSizePresetRow, createLoadColoursEditor, createNamedColourPickerRows, createNumberRow, createPatternDropdownRow, createSequenceDropdownRowWithReverse, EffectSizeLimit, ExplanationParagraph, getEffectSizeLimitPreset, getVisibleEffectSizePresets, normalizePatternSelection } from "./effectWindowTemplate";
 import { Effect } from "../../fireworks/structures/Effect";
 
 const explanation: ExplanationParagraph[] = [
@@ -19,7 +19,7 @@ const explanation: ExplanationParagraph[] = [
 	{ term: "Trail Colour", description: "Colour of the trails the fish leave behind", height: 14 },
 ];
 
-export function openFlyingFishEffectWindow(effect: FlyingFishEffect | undefined, onSave: (effect: Effect) => void, isEditing: boolean = effect !== undefined, onClose?: () => void): void
+export function openFlyingFishEffectWindow(effect: FlyingFishEffect | undefined, onSave: (effect: Effect) => void, isEditing: boolean = effect !== undefined, onClose?: () => void, sizeLimit: EffectSizeLimit = EffectSizeLimit.None): void
 {
 	const size = store(Math.min(100, Math.max(1, effect?.size ?? 30)));
 	const physicalSize = store(Math.min(6, Math.max(0.5, effect?.physicalSize ?? 3.8)));
@@ -35,6 +35,12 @@ export function openFlyingFishEffectWindow(effect: FlyingFishEffect | undefined,
 		{ label: "L", size: 40, physicalSize: 4.4, extraLongevity: 20 },
 		{ label: "XL", size: 50, physicalSize: 5.2, extraLongevity: 30 }
 	];
+	const limitPreset = getEffectSizeLimitPreset(sizePresets, sizeLimit);
+	if (limitPreset) {
+		size.set(Math.min(size.get(), limitPreset.size));
+		physicalSize.set(Math.max(3, Math.min(physicalSize.get(), limitPreset.physicalSize)));
+		extraLongevity.set(Math.min(extraLongevity.get(), limitPreset.extraLongevity));
+	}
 	const pattern = normalizePatternSelection(colours.pattern, patternOptions);
 	const usesSequence = pattern === "colour-sequence";
 	const colourRows = createNamedColourPickerRows(pattern, colours, [
@@ -50,7 +56,7 @@ export function openFlyingFishEffectWindow(effect: FlyingFishEffect | undefined,
 		applyLoadColoursEditor(colours);
 		isReopening = true;
 		handle?.close();
-		openFlyingFishEffectWindow(new FlyingFishEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours, azimuth.get(), tilt.get(), randomAngle.get()), onSave, isEditing, onClose);
+		openFlyingFishEffectWindow(new FlyingFishEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours, azimuth.get(), tilt.get(), randomAngle.get()), onSave, isEditing, onClose, sizeLimit);
 	};
 
 	handle = openEffectWindow({
@@ -68,13 +74,13 @@ export function openFlyingFishEffectWindow(effect: FlyingFishEffect | undefined,
 			onClose?.();
 		},
 		content: [
-			createNumberRow("Density", size, 20, 60),
-			createNumberRow("Size", physicalSize, 3, 6, 0.1),
-			createNumberRow("Extra Longevity", extraLongevity, 0, 100),
-			createEffectSizePresetRow(sizePresets, preset => {
-				size.set(preset.size);
-				physicalSize.set(preset.physicalSize);
-				extraLongevity.set(preset.extraLongevity);
+			createNumberRow("Density", size, 20, limitPreset?.size ?? 60),
+			createNumberRow("Size", physicalSize, 3, limitPreset?.physicalSize ?? 6, 0.1),
+			createNumberRow("Extra Longevity", extraLongevity, 0, limitPreset?.extraLongevity ?? 100),
+			createEffectSizePresetRow(getVisibleEffectSizePresets(sizePresets, sizeLimit), preset => {
+				size.set(Math.min(preset.size, limitPreset?.size ?? preset.size));
+				physicalSize.set(Math.min(preset.physicalSize, limitPreset?.physicalSize ?? preset.physicalSize));
+				extraLongevity.set(Math.min(preset.extraLongevity, limitPreset?.extraLongevity ?? preset.extraLongevity));
 			}),
 			createNumberRow("Azimuth", azimuth, 0, 360),
 			createNumberRow("Tilt", tilt, 0, 360),

@@ -1,4 +1,4 @@
-import { getGroundEffectList, getEditSequence, getShellList, resolveSequence } from "../../fireworks/persistent";
+﻿import { getGroundEffectList, getEditSequence, getShellList, resolveSequence } from "../../fireworks/persistent";
 import { GroundEffect, Shell } from "../../fireworks/structures/Firework";
 import { SequenceEntry, SequenceItemType } from "../../fireworks/structures/Sequence";
 
@@ -59,7 +59,7 @@ function effectiveBaseAt(sequenceEntries: SequenceEntry[], index: number): numbe
 
 function insertWithLock(options: SequenceEntryEditorOptions, insertIndex: number, delay: number): void {
     if (!options.itemName || !options.itemType) {
-        options.showError("Invalid entry", "Select a shell, ground effect, or sequence before adding.");
+        options.showError("Invalid entry", "Select a shell, support effect, or sequence before adding.");
         return;
     }
     const sequence = getEditSequence()!;
@@ -93,7 +93,7 @@ function insertWithLock(options: SequenceEntryEditorOptions, insertIndex: number
 
 export function addSequenceEntryAt(options: SequenceEntryEditorOptions): void {
     if (!options.itemName || !options.itemType) {
-        options.showError("Invalid entry", "Select a shell, ground effect, or sequence before adding.");
+        options.showError("Invalid entry", "Select a shell, support effect, or sequence before adding.");
         return;
     }
     const absoluteTime = parseSequenceTime(options.timeText.trim());
@@ -116,7 +116,7 @@ export function addSequenceEntryAt(options: SequenceEntryEditorOptions): void {
 
 export function addSequenceEntryAfterIndex(options: SequenceEntryEditorOptions): void {
     if (!options.itemName || !options.itemType) {
-        options.showError("Invalid entry", "Select a shell, ground effect, or sequence before adding.");
+        options.showError("Invalid entry", "Select a shell, support effect, or sequence before adding.");
         return;
     }
     const delay = parseSequenceTime(options.delayText.trim() || "0");

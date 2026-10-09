@@ -1,4 +1,4 @@
-import { store, compute, OpenWindow, LayoutDirection, label, textbox, listview, flexible, dropdown, groupbox, box, Colour } from "openrct2-flexui";
+﻿import { store, compute, OpenWindow, LayoutDirection, label, textbox, listview, flexible, dropdown, groupbox, box, Colour } from "openrct2-flexui";
 import { LoadFireworks, Play, Stop } from "../../fireworks/fireworksEffectsPlayer";
 import { ResetCounts } from "../../fireworks/particleSpawner";
 import { getEditSequence, setEditSequence, resolveSequence, getSequenceList, setSequenceList, getShellList, getGroundEffectList, effectTick, definedSequences } from "../../fireworks/persistent";
@@ -434,7 +434,7 @@ function openGroundEffectPickerWindow(onSelect: (ge: GroundEffect) => void): voi
     const mainPos = getMainWindowPosition();
     const position = mainPos ? { x: mainPos.x + 20, y: mainPos.y + 20 } : "center" as const;
     handle = openPopupWindow("sequence-select-ground-effect", {
-        title: "Select Ground Effect for Sequence",
+        title: "Select Support Effect for Sequence",
         width: 300,
         height: 250,
         padding: 8,

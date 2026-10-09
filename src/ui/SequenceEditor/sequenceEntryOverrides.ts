@@ -1,4 +1,4 @@
-import { checkbox, colourPicker, Colour, compute, dropdown, flexible, label, LayoutDirection, listview, store, textbox } from "openrct2-flexui";
+﻿import { checkbox, colourPicker, Colour, compute, dropdown, flexible, label, LayoutDirection, listview, store, textbox } from "openrct2-flexui";
 import { getEditSequence, launchSites, launchSitesRevision, colourSequences } from "../../fireworks/persistent";
 import { SequenceEntry, SequenceItemType } from "../../fireworks/structures/Sequence";
 import { ColourOverrideSlot } from "../../fireworks/structures/ColourStructures";
@@ -44,7 +44,7 @@ export function openSequenceEntryOverridesPopup(options: SequenceEntryOverridesO
     const siteDisabled = compute(options.selectedEntryIndex, options.editedItems, options.isPlaying, () => options.isPlaying.get() || !selectedPhysicalEntry());
     const siteLabel = compute(options.selectedEntryIndex, options.editedItems, () => {
         const entry = selectedPhysicalEntry();
-        if (!entry) return "[Select a shell/G.E. entry]";
+        if (!entry) return "[Select a shell/S.E. entry]";
         return entry.positionOverride.trim() ? `Site: ${entry.positionOverride.trim()}` : "Site: [Default]";
     });
     const colourLabel = compute(options.selectedEntryIndex, options.editedItems, () => {

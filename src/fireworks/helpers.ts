@@ -104,6 +104,9 @@ export const zScaleOffset = 1.1; //The z-scale units seem slightly smaller than 
 export const tilePerSecond = 49427; //measured/from c++ code, velocity needed to travel 1 tile in 1 second roughly
 export const counterGravity1sec = 40 * 5041; //measured/from c++ code, upwards velocity needed to counter gravity's effects for 1 second
 export const tileSize = 32; //Units of movement per tile
+export const UNITS_PER_WORLD_UNIT = 65536; // the game stores particle velocity as 16.16 fixed point
+export const TICKS_PER_SECOND = 40;
+	
 
 //Transform degrees to radians
 export function DegreeToRad(angle: number): number {

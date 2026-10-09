@@ -1,4 +1,4 @@
-import { Colour, flexible, label, LayoutDirection, listview, store, textbox } from "openrct2-flexui";
+﻿import { Colour, flexible, label, LayoutDirection, listview, store, textbox } from "openrct2-flexui";
 import type { OpenWindow } from "openrct2-flexui";
 import {
 	launchSites, loadMap, shellMap, groundEffectMap, sequenceMap, showMap, colourSequences,
@@ -139,7 +139,7 @@ function applyMerge(imported: ParsedData, keepNew: boolean): void {
 	imported.shellMap.forEach((v, k) => { if (!ms.has(k) || keepNew) ms.set(k, v); });
 	setShellMap(ms);
 
-	// Ground effects
+	// Support effects
 	const mg = new Map(groundEffectMap);
 	imported.groundEffectMap.forEach((v, k) => { if (!mg.has(k) || keepNew) mg.set(k, v); });
 	setGroundEffectMap(mg);
@@ -189,7 +189,7 @@ function openConflictWindow(_imported: ParsedData, conflicts: ConflictSummary, o
 	const rows: string[][] = [
 		...(conflicts.loads > 0 ? [["Loads", `${conflicts.loads}`]] : []),
 		...(conflicts.shells > 0 ? [["Shells", `${conflicts.shells}`]] : []),
-		...(conflicts.groundEffects > 0 ? [["Ground Effects", `${conflicts.groundEffects}`]] : []),
+		...(conflicts.groundEffects > 0 ? [["Support Effects", `${conflicts.groundEffects}`]] : []),
 		...(conflicts.sequences > 0 ? [["Sequences", `${conflicts.sequences}`]] : []),
 		...(conflicts.shows > 0 ? [["Shows", `${conflicts.shows}`]] : []),
 		...(conflicts.colourSequences > 0 ? [["Colour Sequences", `${conflicts.colourSequences}`]] : []),

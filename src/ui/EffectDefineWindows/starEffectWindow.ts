@@ -1,6 +1,6 @@
 import { checkbox, store } from "openrct2-flexui";
 import { StarEffect } from "../../fireworks/structures/effects/burstEffects/starEffect";
-import { applyLoadColoursEditor, createEffectSizePresetRow, createLoadColoursEditor, createNamedColourPickerRows, createNumberRow, createPatternDropdownRow, createSequenceDropdownRowWithReverse, ExplanationParagraph, normalizePatternSelection, openEffectWindow } from "./effectWindowTemplate";
+import { applyLoadColoursEditor, createEffectSizePresetRow, createLoadColoursEditor, createNamedColourPickerRows, createNumberRow, createPatternDropdownRow, createSequenceDropdownRowWithReverse, EffectSizeLimit, ExplanationParagraph, getEffectSizeLimitPreset, getVisibleEffectSizePresets, normalizePatternSelection, openEffectWindow } from "./effectWindowTemplate";
 import { Effect } from "../../fireworks/structures/Effect";
 
 const explanation: ExplanationParagraph[] = [
@@ -24,7 +24,7 @@ const explanation: ExplanationParagraph[] = [
 	{ term: "   colour-sequence-layered", description: "A star with colours arranged in layers\n according to the sequence", height: 28 },
 ];
 
-export function openStarEffectWindow(effect: StarEffect | undefined, onSave: (effect: Effect) => void, isEditing: boolean = effect !== undefined, onClose?: () => void): void
+export function openStarEffectWindow(effect: StarEffect | undefined, onSave: (effect: Effect) => void, isEditing: boolean = effect !== undefined, onClose?: () => void, sizeLimit: EffectSizeLimit = EffectSizeLimit.None): void
 {
 	const size = store(effect?.size ?? 60);
 	const physicalSize = store(effect?.physicalSize ?? 2.5);
@@ -41,6 +41,13 @@ export function openStarEffectWindow(effect: StarEffect | undefined, onSave: (ef
 		{ label: "L", size: 80, physicalSize: 4, extraLongevity: 20, spikeLength: 12 },
 		{ label: "XL", size: 100, physicalSize: 5, extraLongevity: 30, spikeLength: 14 }
 	];
+	const limitPreset = getEffectSizeLimitPreset(sizePresets, sizeLimit);
+	if (limitPreset) {
+		size.set(Math.min(size.get(), limitPreset.size));
+		physicalSize.set(Math.min(physicalSize.get(), limitPreset.physicalSize));
+		extraLongevity.set(Math.min(extraLongevity.get(), limitPreset.extraLongevity));
+		spikeLength.set(Math.min(spikeLength.get(), limitPreset.spikeLength ?? spikeLength.get()));
+	}
 	const pattern = normalizePatternSelection(colours.pattern, patternOptions);
 	const usesSequence = pattern === "random" || pattern === "colour-sequence-gumball" || pattern === "colour-sequence-layered";
 	const colourRows = createNamedColourPickerRows(pattern, colours, [
@@ -65,7 +72,7 @@ export function openStarEffectWindow(effect: StarEffect | undefined, onSave: (ef
 		applyLoadColoursEditor(colours);
 		isReopening = true;
 		handle?.close();
-		openStarEffectWindow(new StarEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours, spikeLength.get(), azimuth.get(), tilt.get(), randomAngle.get()), onSave, isEditing, onClose);
+		openStarEffectWindow(new StarEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours, spikeLength.get(), azimuth.get(), tilt.get(), randomAngle.get()), onSave, isEditing, onClose, sizeLimit);
 	};
 
 	handle = openEffectWindow({
@@ -83,16 +90,16 @@ export function openStarEffectWindow(effect: StarEffect | undefined, onSave: (ef
 			onClose?.();
 		},
 		content: [
-			createNumberRow("Density", size, 1, 100),
-			createNumberRow("Size", physicalSize, 1, 6, 0.1),
-			createNumberRow("Extra Longevity", extraLongevity, 0, 100),
-			createNumberRow("Spike Length", spikeLength, 1, 20),
-			createEffectSizePresetRow(sizePresets, preset => {
-				size.set(preset.size);
-				physicalSize.set(preset.physicalSize);
-				extraLongevity.set(preset.extraLongevity);
+			createNumberRow("Density", size, 1, limitPreset?.size ?? 100),
+			createNumberRow("Size", physicalSize, 1, limitPreset?.physicalSize ?? 6, 0.1),
+			createNumberRow("Extra Longevity", extraLongevity, 0, limitPreset?.extraLongevity ?? 100),
+			createNumberRow("Spike Length", spikeLength, 1, limitPreset?.spikeLength ?? 20),
+			createEffectSizePresetRow(getVisibleEffectSizePresets(sizePresets, sizeLimit), preset => {
+				size.set(Math.min(preset.size, limitPreset?.size ?? preset.size));
+				physicalSize.set(Math.min(preset.physicalSize, limitPreset?.physicalSize ?? preset.physicalSize));
+				extraLongevity.set(Math.min(preset.extraLongevity, limitPreset?.extraLongevity ?? preset.extraLongevity));
 				if (typeof preset.spikeLength === "number") {
-					spikeLength.set(preset.spikeLength);
+					spikeLength.set(Math.min(preset.spikeLength, limitPreset?.spikeLength ?? preset.spikeLength));
 				}
 			}),
 			createNumberRow("Azimuth", azimuth, 0, 360),

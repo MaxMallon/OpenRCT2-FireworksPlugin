@@ -1,4 +1,4 @@
-import { Colour, compute, label, LayoutDirection, store, flexible, groupbox, type OpenWindow } from "openrct2-flexui";
+﻿import { Colour, compute, label, LayoutDirection, store, flexible, groupbox, type OpenWindow } from "openrct2-flexui";
 import { getMainWindowPosition } from "./windowState";
 import { openPopupWindow } from "./popupWindows";
 import {
@@ -40,7 +40,7 @@ function openDebuggerExplanationWindow(): void {
 			label({ text: "MiscEntityCount is current number of all other\nmisc entities. Total particle budget is 6400.", height: 36, width: "1w" }),
 			label({ text: "Attempted Particles is number of particles that have\nbeen attemped to make.", height: 28, width: "1w" }),
 			label({ text: "Skipped Particles is number of particles were attempted\nto spawn but failed due to the limit being hit.", height: 28, width: "1w" }),
-			label({ text: "Attempted Fireworks Lit is the number of shells and\nground effects set off.", height: 28, width: "1w" }),
+			label({ text: "Attempted Fireworks Lit is the number of shells and\nsupport effects set off.", height: 28, width: "1w" }),
 			label({ text: "Delayed Fireworks is the number of shells that were\n delayed a tick due to the limit being hit.", height: 28, width: "1w" }),
 			label({ text: "Skipped Fireworks is the number of shells that were\n skipped due to the limit being hit.", height: 28, width: "1w" }),
 			label({ text: "", height: 10, width: "1w" }),

@@ -1,6 +1,6 @@
 import { checkbox, store } from "openrct2-flexui";
 import { RingEffect } from "../../fireworks/structures/effects/burstEffects/ringEffect";
-import { applyLoadColoursEditor, createEffectSizePresetRow, createLoadColoursEditor, createNamedColourPickerRows, createNumberRow, createPatternDropdownRow, createSequenceDropdownRowWithReverse, ExplanationParagraph, normalizePatternSelection , openEffectWindow } from "./effectWindowTemplate";
+import { applyLoadColoursEditor, createEffectSizePresetRow, createLoadColoursEditor, createNamedColourPickerRows, createNumberRow, createPatternDropdownRow, createSequenceDropdownRowWithReverse, EffectSizeLimit, ExplanationParagraph, getEffectSizeLimitPreset, getVisibleEffectSizePresets, normalizePatternSelection , openEffectWindow } from "./effectWindowTemplate";
 import { Effect } from "../../fireworks/structures/Effect";
 
 const explanation: ExplanationParagraph[] = [
@@ -26,7 +26,7 @@ const explanation: ExplanationParagraph[] = [
 	{ term: "Trail 2", description: "Colour two of the trail", height: 14 },
 ];
 
-export function openRingEffectWindow(effect: RingEffect | undefined, onSave: (effect: Effect) => void, isEditing: boolean = effect !== undefined, onClose?: () => void): void
+export function openRingEffectWindow(effect: RingEffect | undefined, onSave: (effect: Effect) => void, isEditing: boolean = effect !== undefined, onClose?: () => void, sizeLimit: EffectSizeLimit = EffectSizeLimit.None): void
 {
 	const size = store(effect?.size ?? 45);
 	const physicalSize = store(effect?.physicalSize ?? 3);
@@ -47,6 +47,12 @@ export function openRingEffectWindow(effect: RingEffect | undefined, onSave: (ef
 		{ label: "L", size: 60, physicalSize: 4, extraLongevity: 30 },
 		{ label: "XL", size: 80, physicalSize: 5, extraLongevity: 50 }
 	];
+	const limitPreset = getEffectSizeLimitPreset(sizePresets, sizeLimit);
+	if (limitPreset) {
+		size.set(Math.min(size.get(), limitPreset.size));
+		physicalSize.set(Math.min(physicalSize.get(), limitPreset.physicalSize));
+		extraLongevity.set(Math.min(extraLongevity.get(), limitPreset.extraLongevity));
+	}
 	const pattern = normalizePatternSelection(colours.pattern, patternOptions);
 	const usesSequence = pattern === "colour-sequence";
 	const allPatterns = [...patternOptions];
@@ -68,7 +74,7 @@ export function openRingEffectWindow(effect: RingEffect | undefined, onSave: (ef
 		applyLoadColoursEditor(colours);
 		isReopening = true;
 		handle?.close();
-		openRingEffectWindow(new RingEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours, azimuth.get(), tilt.get(), trail.get(), microburst.get(), trailDensity.get(), trailWidth.get(), randomAngle.get(), trailLength.get()), onSave, isEditing, onClose);
+		openRingEffectWindow(new RingEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours, azimuth.get(), tilt.get(), trail.get(), microburst.get(), trailDensity.get(), trailWidth.get(), randomAngle.get(), trailLength.get()), onSave, isEditing, onClose, sizeLimit);
 	};
 
 	handle = openEffectWindow({
@@ -86,13 +92,13 @@ export function openRingEffectWindow(effect: RingEffect | undefined, onSave: (ef
 			onClose?.();
 		},
 		content: [
-			createNumberRow("Density", size, 1, 100),
-			createNumberRow("Size", physicalSize, 1, 6, 0.1),
-			createNumberRow("Extra Longevity", extraLongevity, 0, 100),
-			createEffectSizePresetRow(sizePresets, preset => {
-				size.set(preset.size);
-				physicalSize.set(preset.physicalSize);
-				extraLongevity.set(preset.extraLongevity);
+			createNumberRow("Density", size, 1, limitPreset?.size ?? 100),
+			createNumberRow("Size", physicalSize, 1, limitPreset?.physicalSize ?? 6, 0.1),
+			createNumberRow("Extra Longevity", extraLongevity, 0, limitPreset?.extraLongevity ?? 100),
+			createEffectSizePresetRow(getVisibleEffectSizePresets(sizePresets, sizeLimit), preset => {
+				size.set(Math.min(preset.size, limitPreset?.size ?? preset.size));
+				physicalSize.set(Math.min(preset.physicalSize, limitPreset?.physicalSize ?? preset.physicalSize));
+				extraLongevity.set(Math.min(preset.extraLongevity, limitPreset?.extraLongevity ?? preset.extraLongevity));
 			}),
 			createNumberRow("Azimuth", azimuth, 0, 360),
 			createNumberRow("Tilt", tilt, 0, 360),

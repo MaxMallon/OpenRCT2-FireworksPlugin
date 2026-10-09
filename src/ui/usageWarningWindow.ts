@@ -1,4 +1,4 @@
-import { Colour, flexible, label, LayoutDirection, listview, store } from "openrct2-flexui";
+﻿import { Colour, flexible, label, LayoutDirection, listview, store } from "openrct2-flexui";
 import type { OpenWindow } from "openrct2-flexui";
 import { UsageReference } from "../fireworks/usageChecker";
 import { getMainWindowPosition } from "./windowState";
@@ -8,7 +8,7 @@ import { colouredButton } from "./ColouredButton";
 const KIND_LABELS: Record<string, string> = {
 	load: "Load",
 	shell: "Shell",
-	groundEffect: "Ground Effect",
+	groundEffect: "Support Effect",
 	sequence: "Sequence",
 	show: "Show",
 	unsavedEditor: "Unsaved Editor",

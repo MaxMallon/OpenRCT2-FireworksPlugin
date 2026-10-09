@@ -21,6 +21,8 @@ import { openPalmEffectWindow } from "./palmEffectWindow";
 import { openCometEffectWindow } from "./cometEffectWindow";
 import { openCometFanEffectWindow } from "./cometFanEffectWindow";
 import { openFlyingFishEffectWindow } from "./flyingFishEffectWindow";
+import { openRocketEffectWindow } from "./rocketEffectWindow";
+import { RocketEffect } from "../../fireworks/structures/effects/EmitterEffects/rocketEffect";
 import { openTourbillionRisingWispEffectWindow } from "./tourbillionRisingWispEffectWindow";
 import { openCrackleEffectWindow } from "./crackleEffectWindow";
 import { openFountainEffectWindow } from "./fountainEffectWindow";
@@ -37,14 +39,14 @@ import { openStarEffectWindow } from "./starEffectWindow";
 import { openSprayBurstEffectWindow } from "./sprayBurstEffectWindow";
 import { EffectType, Effect } from "../../fireworks/structures/Effect";
 import { isPopupOpen } from "../popupWindows";
-import { EFFECT_WINDOW_GROUP } from "./effectWindowTemplate";
+import { EFFECT_WINDOW_GROUP, EffectSizeLimit } from "./effectWindowTemplate";
 
 function effectWindowAlreadyOpen(): boolean
 {
 	return isPopupOpen(EFFECT_WINDOW_GROUP);
 }
 
-export function openEffectEditorWindowForType(effectType: EffectType, onSave: (effect: Effect) => void, onClose?: () => void): void
+export function openEffectEditorWindowForType(effectType: EffectType, onSave: (effect: Effect) => void, onClose?: () => void, sizeLimit: EffectSizeLimit = EffectSizeLimit.None): void
 {
 	if (effectWindowAlreadyOpen())
 	{
@@ -57,13 +59,16 @@ export function openEffectEditorWindowForType(effectType: EffectType, onSave: (e
 			openShellOfShellsEffectWindow(undefined, onSave, onClose);
 			return;
 		case EffectType.Palm:
-			openPalmEffectWindow(undefined, onSave, false, onClose);
+			openPalmEffectWindow(undefined, onSave, false, onClose, sizeLimit);
 			return;
 		case EffectType.SprayBurst:
-			openSprayBurstEffectWindow(undefined, onSave, false, onClose);
+			openSprayBurstEffectWindow(undefined, onSave, false, onClose, sizeLimit);
 			return;
 		case EffectType.FlyingFish:
-			openFlyingFishEffectWindow(undefined, onSave, false, onClose);
+			openFlyingFishEffectWindow(undefined, onSave, false, onClose, sizeLimit);
+			return;
+		case EffectType.Rocket:
+			openRocketEffectWindow(undefined, onSave, false, onClose);
 			return;
 		case EffectType.TourbillionRisingWisp:
 			openTourbillionRisingWispEffectWindow(undefined, onSave, onClose);
@@ -75,7 +80,7 @@ export function openEffectEditorWindowForType(effectType: EffectType, onSave: (e
 			openCometFanEffectWindow(undefined, onSave, false, onClose);
 			return;
 		case EffectType.Crackle:
-			openCrackleEffectWindow(undefined, onSave, onClose);
+			openCrackleEffectWindow(undefined, onSave, onClose, sizeLimit);
 			return;
 		case EffectType.Fountain:
 			openFountainEffectWindow(undefined, onSave, onClose);
@@ -90,13 +95,13 @@ export function openEffectEditorWindowForType(effectType: EffectType, onSave: (e
 			openPictEffectWindow(undefined, onSave, onClose);
 			return;
 		case EffectType.Ring:
-			openRingEffectWindow(undefined, onSave, false, onClose);
+			openRingEffectWindow(undefined, onSave, false, onClose, sizeLimit);
 			return;
 		case EffectType.Sphere:
-			openSphereEffectWindow(undefined, onSave, false, onClose);
+			openSphereEffectWindow(undefined, onSave, false, onClose, sizeLimit);
 			return;
 		case EffectType.Diabolo:
-			openDiaboloEffectWindow(undefined, onSave, false, onClose);
+			openDiaboloEffectWindow(undefined, onSave, false, onClose, sizeLimit);
 			return;
 		case EffectType.PrecisionBurst:
 			openPrecisionBurstEffectWindow(undefined, onSave, false, onClose);
@@ -108,14 +113,14 @@ export function openEffectEditorWindowForType(effectType: EffectType, onSave: (e
 			openSprayFanEffectWindow(undefined, onSave, false, onClose);
 			return;
 		case EffectType.Star:
-			openStarEffectWindow(undefined, onSave, false, onClose);
+			openStarEffectWindow(undefined, onSave, false, onClose, sizeLimit);
 			return;
 		default:
 			return;
 	}
 }
 
-export function openEffectEditorWindowForEffect(effect: Effect, onSave: (effect: Effect) => void, onClose?: () => void): void
+export function openEffectEditorWindowForEffect(effect: Effect, onSave: (effect: Effect) => void, onClose?: () => void, sizeLimit: EffectSizeLimit = EffectSizeLimit.None): void
 {
 	if (effectWindowAlreadyOpen())
 	{
@@ -128,16 +133,19 @@ export function openEffectEditorWindowForEffect(effect: Effect, onSave: (effect:
 			openShellOfShellsEffectWindow(effect as ShellOfShellsEffect, onSave, onClose);
 			return;
 		case EffectType.Palm:
-			openPalmEffectWindow(effect as PalmEffect, onSave, true, onClose);
+			openPalmEffectWindow(effect as PalmEffect, onSave, true, onClose, sizeLimit);
 			return;		
 		case EffectType.SprayBurst:
-			openSprayBurstEffectWindow(effect as SprayBurstEffect, onSave, true, onClose);
+			openSprayBurstEffectWindow(effect as SprayBurstEffect, onSave, true, onClose, sizeLimit);
+			return;
+		case EffectType.Rocket:
+			openRocketEffectWindow(effect as RocketEffect, onSave, true, onClose);
 			return;
 		case EffectType.TourbillionRisingWisp:
 			openTourbillionRisingWispEffectWindow(effect as TourbillionRisingWispEffect, onSave, onClose);
 			return;
 		case EffectType.FlyingFish:
-			openFlyingFishEffectWindow(effect as FlyingFishEffect, onSave, true, onClose);
+			openFlyingFishEffectWindow(effect as FlyingFishEffect, onSave, true, onClose, sizeLimit);
 			return;
 		case EffectType.Comet:
 			openCometEffectWindow(effect as CometEffect, onSave, true, onClose);
@@ -146,7 +154,7 @@ export function openEffectEditorWindowForEffect(effect: Effect, onSave: (effect:
 			openCometFanEffectWindow(effect as CometFanEffect, onSave, true, onClose);
 			return;
 		case EffectType.Crackle:
-			openCrackleEffectWindow(effect as CrackleEffect, onSave, onClose);
+			openCrackleEffectWindow(effect as CrackleEffect, onSave, onClose, sizeLimit);
 			return;
 		case EffectType.Fountain:
 			openFountainEffectWindow(effect as FountainEffect, onSave, onClose);
@@ -161,13 +169,13 @@ export function openEffectEditorWindowForEffect(effect: Effect, onSave: (effect:
 			openPictEffectWindow(effect as PictEffect, onSave, onClose);
 			return;
 		case EffectType.Ring:
-			openRingEffectWindow(effect as RingEffect, onSave, true, onClose);
+			openRingEffectWindow(effect as RingEffect, onSave, true, onClose, sizeLimit);
 			return;
 		case EffectType.Sphere:
-			openSphereEffectWindow(effect as SphereEffect, onSave, true, onClose);
+			openSphereEffectWindow(effect as SphereEffect, onSave, true, onClose, sizeLimit);
 			return;
 		case EffectType.Diabolo:
-			openDiaboloEffectWindow(effect as DiaboloEffect, onSave, true, onClose);
+			openDiaboloEffectWindow(effect as DiaboloEffect, onSave, true, onClose, sizeLimit);
 			return;
 		case EffectType.PrecisionBurst:
 			openPrecisionBurstEffectWindow(effect as PrecisionBurstEffect, onSave, true, onClose);
@@ -179,10 +187,9 @@ export function openEffectEditorWindowForEffect(effect: Effect, onSave: (effect:
 			openSprayFanEffectWindow(effect as SprayFanEffect, onSave, true, onClose);
 			return;
 		case EffectType.Star:
-			openStarEffectWindow(effect as StarEffect, onSave, true, onClose);
+			openStarEffectWindow(effect as StarEffect, onSave, true, onClose, sizeLimit);
 			return;
 		default:
 			return;
 	}
 }
-

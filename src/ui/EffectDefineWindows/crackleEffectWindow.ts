@@ -1,6 +1,6 @@
 import { Colour, store } from "openrct2-flexui";
 import { CrackleEffect } from "../../fireworks/structures/effects/EmitterEffects/crackleEffect";
-import { openEffectWindow, createColourPickerRow, createEffectSizePresetRow, createNumberRow, ExplanationParagraph  } from "./effectWindowTemplate";
+import { openEffectWindow, createColourPickerRow, createEffectSizePresetRow, createNumberRow, EffectSizeLimit, ExplanationParagraph, getEffectSizeLimitPreset, getVisibleEffectSizePresets } from "./effectWindowTemplate";
 import { Effect } from "../../fireworks/structures/Effect";
 
 const explanation: ExplanationParagraph[] = [
@@ -11,7 +11,7 @@ const explanation: ExplanationParagraph[] = [
 	
 ];
 
-export function openCrackleEffectWindow(effect: CrackleEffect | undefined, onSave: (effect: Effect) => void, onClose?: () => void): void
+export function openCrackleEffectWindow(effect: CrackleEffect | undefined, onSave: (effect: Effect) => void, onClose?: () => void, sizeLimit: EffectSizeLimit = EffectSizeLimit.None): void
 {
 	const size = store(effect?.size ?? 40);
 	const physicalSize = store(effect?.physicalSize ?? 2.5);
@@ -24,6 +24,12 @@ export function openCrackleEffectWindow(effect: CrackleEffect | undefined, onSav
 		{ label: "L", size: 70, physicalSize: 4, extraLongevity: 50 },
 		{ label: "XL", size: 100, physicalSize: 6, extraLongevity: 100 }
 	];
+	const limitPreset = getEffectSizeLimitPreset(sizePresets, sizeLimit);
+	if (limitPreset) {
+		size.set(Math.min(size.get(), limitPreset.size));
+		physicalSize.set(Math.min(physicalSize.get(), limitPreset.physicalSize));
+		extraLongevity.set(Math.min(extraLongevity.get(), limitPreset.extraLongevity));
+	}
 	const duration = store(effect?.duration ?? (extraLongevity.get() + 8 * physicalSize.get()));
 	const timeLeft = store(effect?.timeLeft ?? duration.get());
 	const posX = store(effect?.posOri.x ?? 0);
@@ -38,11 +44,11 @@ export function openCrackleEffectWindow(effect: CrackleEffect | undefined, onSav
 		onClose,
 		explanation,
 		content: [
-			createNumberRow("Size", physicalSize, 0, 6, 0.1),
-			createEffectSizePresetRow(sizePresets, preset => {
-				size.set(preset.size);
-				physicalSize.set(preset.physicalSize);
-				extraLongevity.set(preset.extraLongevity);
+			createNumberRow("Size", physicalSize, 0, limitPreset?.physicalSize ?? 6, 0.1),
+			createEffectSizePresetRow(getVisibleEffectSizePresets(sizePresets, sizeLimit), preset => {
+				size.set(Math.min(preset.size, limitPreset?.size ?? preset.size));
+				physicalSize.set(Math.min(preset.physicalSize, limitPreset?.physicalSize ?? preset.physicalSize));
+				extraLongevity.set(Math.min(preset.extraLongevity, limitPreset?.extraLongevity ?? preset.extraLongevity));
 			}),
 			createNumberRow("Delay", delay, 0, 60),
 			createColourPickerRow("Colour", colour),

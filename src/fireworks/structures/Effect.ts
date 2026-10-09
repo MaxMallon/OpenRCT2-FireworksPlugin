@@ -28,6 +28,7 @@ export enum EffectType {
     SingularFish = "Singular Fish",
     FlyingFish = "Flying Fish",
     TourbillionRisingWisp = "Tourbillion Rising Wisp",
+    Rocket = "Rocket",
     Unknown = "Unknown"
 }
 

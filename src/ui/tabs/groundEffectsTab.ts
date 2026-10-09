@@ -1,4 +1,4 @@
-import { box, Colour, compute, dropdown, flexible, groupbox, label, LayoutDirection, listview, store, textbox } from "openrct2-flexui";
+﻿import { box, Colour, compute, dropdown, flexible, groupbox, label, LayoutDirection, listview, store, textbox } from "openrct2-flexui";
 import { cloneEffect, cloneGroundEffect } from "../../fireworks/cloneHelpers";
 import { openEffectEditorWindowForEffect, openEffectEditorWindowForType } from "../EffectDefineWindows/registry";
 import { Play, Stop, explodeLoad } from "../../fireworks/fireworksEffectsPlayer";
@@ -57,6 +57,7 @@ function getAddEffectTypeLabels(): string[] {
 			sprite(GetColouredEffectSprite("effectFountain", Colour.LightOrange)) + " Fountain",
 			sprite(GetColouredEffectSprite("effectRomanCandle", Colour.BrightRed)) + " Roman Candle",
 			sprite(GetColouredEffectSprite("effectWisp", Colour.White)) + " Tourbillion Rising Wisp",
+			sprite(GetColouredEffectSprite("effectRocket", Colour.BrightYellow)) + " Rocket",
 		];
 	}
 	return addEffectTypeLabels;
@@ -70,6 +71,7 @@ const addEffectTypes: EffectType[] = [
 	EffectType.Fountain,
 	EffectType.RomanCandle,
 	EffectType.TourbillionRisingWisp,
+	EffectType.Rocket,
 ];
 
 function getTileHeightAt(worldX: number, worldY: number): number | undefined {
@@ -95,9 +97,9 @@ function onTestGroundEffectButtonClick(): void {
 	if (currentEdit) {
 		const ctx = buildValidationContext();
 		const issues: ValidationIssue[] = [];
-		if (!currentEdit.isValid(ctx, issues, `Ground effect "${currentEdit.name}"`)) {
+		if (!currentEdit.isValid(ctx, issues, `Support effect "${currentEdit.name}"`)) {
 			if (typeof ui !== "undefined" && typeof ui.showError === "function") {
-				ui.showError("Invalid ground effect", formatValidationIssues(issues));
+				ui.showError("Invalid support effect", formatValidationIssues(issues));
 			}
 			return;
 		}
@@ -171,7 +173,7 @@ function onStopClick(): void {
 }
 
 function getFallbackName(): string {
-	return `G.E. ${definedGroundEffects.get().length + 1}`;
+	return `S.E. ${definedGroundEffects.get().length + 1}`;
 }
 
 function syncEditorToEdit(): void {
@@ -181,13 +183,13 @@ function syncEditorToEdit(): void {
 function validateGroundEffectEditor(): boolean {
 	if (editedEffects.get().length === 0) {
 		if (typeof ui !== "undefined" && typeof ui.showError === "function")
-			ui.showError("Invalid ground effect", "A ground effect must have at least one effect.");
+			ui.showError("Invalid support effect", "A support effect must have at least one effect.");
 		return false;
 	}
 
 	if (!selectedLaunchSiteName.get().trim()) {
 		if (typeof ui !== "undefined" && typeof ui.showError === "function")
-			ui.showError("Invalid ground effect", "A ground effect must have a selected launch site.");
+			ui.showError("Invalid support effect", "A support effect must have a selected launch site.");
 		return false;
 	}
 
@@ -393,7 +395,7 @@ function deleteSelectedGroundEffect(): void {
 
 	if (usages.length > 0) {
 		openUsageWarningWindow(
-			`Ground effect "${ge.name}"`,
+			`Support effect "${ge.name}"`,
 			usages,
 			doDelete,
 			() => {
@@ -429,7 +431,7 @@ export function createGroundEffectsTab() {
 			direction: LayoutDirection.Horizontal,
 			content: [
 				groupbox({
-					text: "Ground Effects Editor",
+					text: "Support Effects Editor",
 					content: [
 						flexible({
 							direction: LayoutDirection.Horizontal,
@@ -438,7 +440,7 @@ export function createGroundEffectsTab() {
 									width: 350,
 									height: 290,
 									padding: 6,
-									text: "Current Ground Effect",
+									text: "Current Support Effect",
 									content: flexible({
 										direction: LayoutDirection.Vertical,
 										content: [
@@ -528,7 +530,7 @@ export function createGroundEffectsTab() {
 													}),
 													label({ text: "", width: "1w" }),
 													colouredButton({
-														text: "{WHITE}Test Ground Effect",
+														text: "{WHITE}Test Support Effect",
 														width: 115, height: 22,
 														colour: Colour.LightOrange, colourDark: Colour.DarkOrange, colourLight: Colour.OrangeLight,
 														onClick: onTestGroundEffectButtonClick
@@ -543,7 +545,7 @@ export function createGroundEffectsTab() {
 												direction: LayoutDirection.Horizontal,
 												content: [
 													colouredButton({
-														text: "{WHITE}Add Ground Effect",
+														text: "{WHITE}Add Support Effect",
 														width: 110, height: 22,
 														colour: Colour.SaturatedGreen, colourDark: Colour.GrassGreenDark, colourLight: Colour.BrightGreen,
 														onClick: addOrUpdateGroundEffect
@@ -555,7 +557,7 @@ export function createGroundEffectsTab() {
 														onClick: () => confirmDiscardChanges(isGroundEffectEditorDirty, resetEditor)
 													}),
 													colouredButton({
-														text: "{WHITE}Delete G.E.",
+														text: "{WHITE}Delete S.E.",
 														width: 90, height: 22,
 														colour: Colour.SaturatedRed, colourDark: Colour.BordeauxRedDark, colourLight: Colour.BrightRed,
 														onClick: deleteSelectedGroundEffect
@@ -574,7 +576,7 @@ export function createGroundEffectsTab() {
 									width: "1w",
 									height: "1w",
 									padding: 6,
-									text: "Defined Ground Effects",
+									text: "Defined Support Effects",
 									content: flexible({
 										direction: LayoutDirection.Vertical,
 										content: [

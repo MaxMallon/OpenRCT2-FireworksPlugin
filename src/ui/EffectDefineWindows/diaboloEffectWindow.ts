@@ -1,6 +1,6 @@
 import { checkbox, store } from "openrct2-flexui";
 import { DiaboloEffect } from "../../fireworks/structures/effects/burstEffects/diaboloEffect";
-import { applyLoadColoursEditor, createEffectSizePresetRow, createLoadColoursEditor, createNamedColourPickerRows, createNumberRow, createPatternDropdownRow, createSequenceDropdownRowWithReverse, ExplanationParagraph, normalizePatternSelection, openEffectWindow } from "./effectWindowTemplate";
+import { applyLoadColoursEditor, createEffectSizePresetRow, createLoadColoursEditor, createNamedColourPickerRows, createNumberRow, createPatternDropdownRow, createSequenceDropdownRowWithReverse, EffectSizeLimit, ExplanationParagraph, getEffectSizeLimitPreset, getVisibleEffectSizePresets, normalizePatternSelection, openEffectWindow } from "./effectWindowTemplate";
 import { Effect } from "../../fireworks/structures/Effect";
 
 const explanation: ExplanationParagraph[] = [
@@ -24,7 +24,7 @@ const explanation: ExplanationParagraph[] = [
 	{ term: "   colour-sequence-layered", description: "A diabolo with colours arranged in layers\naccording to the sequence", height: 28 },
 ];
 
-export function openDiaboloEffectWindow(effect: DiaboloEffect | undefined, onSave: (effect: Effect) => void, isEditing: boolean = effect !== undefined, onClose?: () => void): void {
+export function openDiaboloEffectWindow(effect: DiaboloEffect | undefined, onSave: (effect: Effect) => void, isEditing: boolean = effect !== undefined, onClose?: () => void, sizeLimit: EffectSizeLimit = EffectSizeLimit.None): void {
 	const size = store(effect?.size ?? 40);
 	const physicalSize = store(effect?.physicalSize ?? 2.5);
 	const extraLongevity = store(effect?.extraLongevity ?? 20);
@@ -39,6 +39,12 @@ export function openDiaboloEffectWindow(effect: DiaboloEffect | undefined, onSav
 		{ label: "L", size: 60, physicalSize: 4, extraLongevity: 30 },
 		{ label: "XL", size: 80, physicalSize: 5, extraLongevity: 50 }
 	];
+	const limitPreset = getEffectSizeLimitPreset(sizePresets, sizeLimit);
+	if (limitPreset) {
+		size.set(Math.min(size.get(), limitPreset.size));
+		physicalSize.set(Math.min(physicalSize.get(), limitPreset.physicalSize));
+		extraLongevity.set(Math.min(extraLongevity.get(), limitPreset.extraLongevity));
+	}
 	const pattern = normalizePatternSelection(colours.pattern, patternOptions);
 	const usesSequence = pattern === "random" || pattern === "colour-sequence-layered";
 	const colourRows = createNamedColourPickerRows(pattern, colours, [
@@ -63,7 +69,7 @@ export function openDiaboloEffectWindow(effect: DiaboloEffect | undefined, onSav
 		applyLoadColoursEditor(colours);
 		isReopening = true;
 		handle?.close();
-		openDiaboloEffectWindow(new DiaboloEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours, azimuth.get(), tilt.get(), randomAngle.get()), onSave, isEditing, onClose);
+		openDiaboloEffectWindow(new DiaboloEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours, azimuth.get(), tilt.get(), randomAngle.get()), onSave, isEditing, onClose, sizeLimit);
 	};
 
 	handle = openEffectWindow({
@@ -80,13 +86,13 @@ export function openDiaboloEffectWindow(effect: DiaboloEffect | undefined, onSav
 			onClose?.();
 		},
 		content: [
-			createNumberRow("Density", size, 1, 100),
-			createNumberRow("Size", physicalSize, 1, 6, 0.1),
-			createNumberRow("Extra Longevity", extraLongevity, 0, 100),
-			createEffectSizePresetRow(sizePresets, preset => {
-				size.set(preset.size);
-				physicalSize.set(preset.physicalSize);
-				extraLongevity.set(preset.extraLongevity);
+			createNumberRow("Density", size, 1, limitPreset?.size ?? 100),
+			createNumberRow("Size", physicalSize, 1, limitPreset?.physicalSize ?? 6, 0.1),
+			createNumberRow("Extra Longevity", extraLongevity, 0, limitPreset?.extraLongevity ?? 100),
+			createEffectSizePresetRow(getVisibleEffectSizePresets(sizePresets, sizeLimit), preset => {
+				size.set(Math.min(preset.size, limitPreset?.size ?? preset.size));
+				physicalSize.set(Math.min(preset.physicalSize, limitPreset?.physicalSize ?? preset.physicalSize));
+				extraLongevity.set(Math.min(preset.extraLongevity, limitPreset?.extraLongevity ?? preset.extraLongevity));
 			}),
 			createNumberRow("Azimuth", azimuth, 0, 360),
 			createNumberRow("Tilt", tilt, 0, 360),

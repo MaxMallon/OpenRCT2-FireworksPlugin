@@ -20,6 +20,7 @@ import { CometEffect } from "./structures/effects/burstEffects/cometEffect";
 import { FlyingFishEffect } from "./structures/effects/burstEffects/flyingFishEffect";
 import { SingularFishEffect } from "./structures/effects/EmitterEffects/singularFishEffect";
 import { TrailEffect } from "./structures/effects/EmitterEffects/trailEffect";
+import { RocketEffect } from "./structures/effects/EmitterEffects/rocketEffect";
 import { TourbillionRisingWispEffect } from "./structures/effects/EmitterEffects/tourbillionRisingWispEffect";
 import { Effect } from "./structures/Effect";
 import { LaunchSite } from "./structures/LaunchSite";
@@ -157,6 +158,8 @@ export function decodeEffect(effect: any): Effect {
 			return ShellOfShellsEffect.fromParkData(effect, decodeEffect);
 		case "TourbillionRisingWispEffect":
 			return TourbillionRisingWispEffect.fromParkData(effect);
+		case "RocketEffect":
+			return RocketEffect.fromParkData(effect, decodeEffect);
 		case "FlyingFishEffect":
 			return FlyingFishEffect.fromParkData(effect);
 		case "SingularFishEffect":

@@ -1,6 +1,6 @@
 import { store } from "openrct2-flexui";
 import { SprayBurstEffect } from "../../fireworks/structures/effects/burstEffects/palmEffect";
-import { openEffectWindow , applyLoadColoursEditor, createEffectSizePresetRow, createLoadColoursEditor, createNumberRow, createSequenceDropdownRowWithReverse, ExplanationParagraph, normalizePatternSelection} from "./effectWindowTemplate";
+import { openEffectWindow , applyLoadColoursEditor, createEffectSizePresetRow, createLoadColoursEditor, createNumberRow, createSequenceDropdownRowWithReverse, EffectSizeLimit, ExplanationParagraph, getEffectSizeLimitPreset, getVisibleEffectSizePresets, normalizePatternSelection} from "./effectWindowTemplate";
 import { Effect } from "../../fireworks/structures/Effect";
 
 const explanation: ExplanationParagraph[] = [
@@ -13,7 +13,7 @@ const explanation: ExplanationParagraph[] = [
 	{ term: "Colour Sequence", description: "The colours of sprays to use in random order", height: 14 },
 ];
 
-export function openSprayBurstEffectWindow(effect: SprayBurstEffect | undefined, onSave: (effect: Effect) => void, isEditing: boolean = effect !== undefined, onClose?: () => void): void
+export function openSprayBurstEffectWindow(effect: SprayBurstEffect | undefined, onSave: (effect: Effect) => void, isEditing: boolean = effect !== undefined, onClose?: () => void, sizeLimit: EffectSizeLimit = EffectSizeLimit.None): void
 {
 	const size = store(effect?.size ?? 80);
 	const physicalSize = store(effect?.physicalSize ?? 3);
@@ -26,6 +26,12 @@ export function openSprayBurstEffectWindow(effect: SprayBurstEffect | undefined,
 		{ label: "L", size: 100, physicalSize: 4, extraLongevity: 30 },
 		{ label: "XL", size: 130, physicalSize: 5.5, extraLongevity: 40 }
 	];
+	const limitPreset = getEffectSizeLimitPreset(sizePresets, sizeLimit);
+	if (limitPreset) {
+		size.set(Math.min(size.get(), limitPreset.size));
+		physicalSize.set(Math.min(physicalSize.get(), limitPreset.physicalSize));
+		extraLongevity.set(Math.min(extraLongevity.get(), limitPreset.extraLongevity));
+	}
 	const colours = createLoadColoursEditor(effect?.colours, ["head", "trail1", "trail2", "crackle", "headA", "trail1A", "trail2A", "crackleA", "headB", "trail1B", "trail2B", "crackleB"]);
 	const patternOptions = ["sprays-mixed"];
 	normalizePatternSelection(colours.pattern, patternOptions);
@@ -46,15 +52,15 @@ export function openSprayBurstEffectWindow(effect: SprayBurstEffect | undefined,
 			onClose?.();
 		},
 		content: [
-			createNumberRow("Density", size, 50, 150),
-			createNumberRow("Size", physicalSize, 1, 6, 0.1),
-			createNumberRow("Extra Longevity", extraLongevity, 0, 100),
+			createNumberRow("Density", size, 50, limitPreset?.size ?? 150),
+			createNumberRow("Size", physicalSize, 1, limitPreset?.physicalSize ?? 6, 0.1),
+			createNumberRow("Extra Longevity", extraLongevity, 0, limitPreset?.extraLongevity ?? 100),
 			createNumberRow("Angle", sprayAngle, 0, 180, 1),
 			createNumberRow("Vertical Spread", verticalSpread, 0, 1, 0.01),
-			createEffectSizePresetRow(sizePresets, preset => {
-				size.set(preset.size);
-				physicalSize.set(preset.physicalSize);
-				extraLongevity.set(preset.extraLongevity);
+			createEffectSizePresetRow(getVisibleEffectSizePresets(sizePresets, sizeLimit), preset => {
+				size.set(Math.min(preset.size, limitPreset?.size ?? preset.size));
+				physicalSize.set(Math.min(preset.physicalSize, limitPreset?.physicalSize ?? preset.physicalSize));
+				extraLongevity.set(Math.min(preset.extraLongevity, limitPreset?.extraLongevity ?? preset.extraLongevity));
 			}),			
 			...[createSequenceDropdownRowWithReverse(colours.sequenceName, colours.reverseSequence)],
 		],

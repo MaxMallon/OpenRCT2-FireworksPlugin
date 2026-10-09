@@ -1,4 +1,4 @@
-import { Colour, flexible, label, LayoutDirection, tab } from "openrct2-flexui";
+﻿import { Colour, flexible, label, LayoutDirection, tab } from "openrct2-flexui";
 import { customImageFor } from "../img/images";
 import { openPopupTabWindow } from "./popupWindows";
 
@@ -195,17 +195,17 @@ function createTutorialShellsTab() {
 
 function createTutorialGroundEffectsTab() {
     const ge1 =
-        "While shells form the spectacle of any given show, ground effects form the\n" +
-        "supporting backbone role, like the bassist in band. The ground effects tab is\n" +
+        "While shells form the spectacle of any given show, support effects form the\n" +
+        "supporting backbone role, like the bassist in band. The support effects tab is\n" +
         "similar to both shells and loads.\n\n"+
-        " Left is the editor, right is the list. Remember to name your ground effects.\n\n";
+        " Left is the editor, right is the list. Remember to name your support effects.\n\n";
     const ge2 =
-        "Since ground effects are not fired up, you can add effects directly in a\n" +
-        "ground effect and assign a launch site to them. The effects available here\n" +
+        "Since support effects are not fired up, you can add effects directly in a\n" +
+        "support effect and assign a launch site to them. The effects available here\n" +
         "differ from the ones in loads as these ones are suited for lighting on the\n" +
         "ground.\n\n";
     const ge3 =
-        "Unlike shells, which pop once and are over then, some ground effects can\n" +
+        "Unlike shells, which pop once and are over then, some support effects can\n" +
         "last a while, continuously emitting sparks.\n" +
         "Much like in the previous tabs, you can call the debugger, test out what\n" +
         "you made, and delete unwanted effects.";
@@ -224,7 +224,7 @@ function createTutorialGroundEffectsTab() {
 function createTutorialSequenceTab() {
     const seq1 =
         "Sequences are the very core of this plugin.\n\n" +
-        "The basic concept is quite easy, it's just a list of shells and ground effects\n" +
+        "The basic concept is quite easy, it's just a list of shells and support effects\n" +
         "to be lit at a certain time\n" +
         "However, sequences can also contain other sequences to build up parts of\n" +
         "your show, and reuse certain combinations more easily.\n\n";
@@ -232,7 +232,7 @@ function createTutorialSequenceTab() {
         "(A sequence cannot contain itself.)\n\n" +
         "Once more the left panel is the editor, and the right panel the list.\n" +
         "Naming is still important, even here.\n\n" +
-        "You begin your first sequence by adding a shell or ground effect.";
+        "You begin your first sequence by adding a shell or support effect.";
     const seq3 =
         "You will notice three input fields and two different 'add' buttons, as well as\n" +
         "two little 'lock' checkmarks above sequence listview.\n" +

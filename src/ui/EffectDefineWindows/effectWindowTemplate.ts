@@ -173,6 +173,26 @@ export interface EffectSizePreset {
 	spikeLength?: number;
 }
 
+export enum EffectSizeLimit {
+	S = "S",
+	M = "M",
+	L = "L",
+	XL = "XL",
+	None = "none"
+}
+
+export function getEffectSizeLimitPreset<T extends { label: string }>(presets: T[], limit: EffectSizeLimit): T | undefined
+{
+	return limit === EffectSizeLimit.None ? undefined : presets.find(preset => preset.label === limit);
+}
+
+export function getVisibleEffectSizePresets<T extends { label: string }>(presets: T[], limit: EffectSizeLimit): T[]
+{
+	if (limit === EffectSizeLimit.None) return presets;
+	const limitIndex = presets.findIndex(preset => preset.label === limit);
+	return limitIndex < 0 ? presets : presets.slice(0, limitIndex + 1);
+}
+
 export function createLoadColoursEditor(source?: LoadColours, namedColourKeys: string[] = []): LoadColoursEditorModel
 {
 	const colours = cloneLoadColours(source);

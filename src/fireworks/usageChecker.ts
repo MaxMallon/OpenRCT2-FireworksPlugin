@@ -1,4 +1,4 @@
-import { ColourSequence } from "./structures/ColourStructures";
+﻿import { ColourSequence } from "./structures/ColourStructures";
 import { cloneEffect, cloneLoad, cloneSequence } from "./cloneHelpers";
 import { getLoadMap, getShellMap, getGroundEffectMap, getSequenceMap, getShotShowMap, resolveSequence, setLoadList, setShellList, setGroundEffectList, setSequenceList, setShotShow, colourSequences, launchSites, getEditLoad, setEditLoad, getShellToEdit, setShellToEdit, getGroundEffectToEdit, setGroundEffectToEdit, getEditSequence, setEditSequence, getEditShow, setEditShow } from "./persistent";
 import { Effect, EffectType } from "./structures/Effect";
@@ -168,7 +168,7 @@ export function findColourSequenceUsages(seqName: string): UsageReference[] {
 	}
 	const editedGroundEffect = getGroundEffectToEdit();
 	if (editedGroundEffect && editedGroundEffect.effects.some(e => (e.colours?.sequenceName ?? "").trim() === trimmed)) {
-		refs.push(unsavedEditorUsage("Ground effect tab (unsaved ground effect)"));
+		refs.push(unsavedEditorUsage("Support effect tab (unsaved support effect)"));
 	}
 	return refs;
 }
@@ -200,7 +200,7 @@ export function findLaunchSiteUsages(siteName: string): UsageReference[] {
 	}
 	const editedGroundEffect = getGroundEffectToEdit();
 	if (editedGroundEffect && editedGroundEffect.position.trim() === trimmed) {
-		refs.push(unsavedEditorUsage("Ground effect tab (unsaved ground effect)"));
+		refs.push(unsavedEditorUsage("Support effect tab (unsaved support effect)"));
 	}
 	const editedShow = getEditShow();
 	if (editedShow && (editedShow.launchTerrain ?? "").trim() === trimmed) {
@@ -359,7 +359,7 @@ function removeLockOnTimeItemsFromSequence(seq: Sequence, indicesToRemove: numbe
 
 /**
  * Remove any effects that reference the given colour sequence from every load
- * and every ground effect. The load/ground effect itself is kept; only the
+ * and every support effect. The load/support effect itself is kept; only the
  * matching effects are removed.
  */
 export function removeColourSequenceUsages(seqName: string): void {
@@ -373,7 +373,7 @@ export function removeColourSequenceUsages(seqName: string): void {
 	});
 	setLoadList(updatedLoads);
 
-	// Strip matching effects from ground effects
+	// Strip matching effects from support effects
 	const updatedGes = [...getGroundEffectMap().values()].map(ge => {
 		const kept = ge.effects.filter(e => (e.colours?.sequenceName ?? "").trim() !== trimmed);
 		if (kept.length === ge.effects.length) return ge;
@@ -424,7 +424,7 @@ export function removeColourSequenceUsages(seqName: string): void {
 }
 
 /**
- * Cascade-delete every shell and ground effect that uses the given launch site
+ * Cascade-delete every shell and support effect that uses the given launch site
  * as their position. Each deleted item is first removed from all sequences
  * (lock-on-time), then deleted from its respective map.
  */
@@ -447,7 +447,7 @@ export function removeLaunchSiteUsages(siteName: string): void {
 		setShellList([...getShellMap().values()].filter(s => shellNames.indexOf(s.name) < 0));
 	}
 
-	// Remove each affected ground effect from sequences, then delete from groundEffectMap
+	// Remove each affected support effect from sequences, then delete from groundEffectMap
 	for (const name of geNames) {
 		removeItemFromSequences(name, SequenceItemType.GroundEffect);
 	}
@@ -504,7 +504,7 @@ function clearPositionOverrideUsages(siteName: string): void {
  * Cascade-delete every shell that uses the given load (main load or any ascend
  * load). Each shell is first removed from all sequences (lock-on-time), then
  * deleted from the shellMap. Shell-of-Shells sub-load references
- * inside other loads and ground effects are stripped rather than causing
+ * inside other loads and support effects are stripped rather than causing
  * full deletions.
  */
 export function removeLoadUsages(loadName: string): void {
@@ -546,7 +546,7 @@ export function removeLoadUsages(loadName: string): void {
 	});
 	if (loadChanged) setLoadList(updatedLoads);
 
-	// Strip Shell-of-Shells sub-load references from ground effects
+	// Strip Shell-of-Shells sub-load references from support effects
 	let geChanged = false;
 	const updatedGes = [...getGroundEffectMap().values()].map(ge => {
 		let changed = false;

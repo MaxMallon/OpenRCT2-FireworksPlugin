@@ -1,4 +1,4 @@
-import { colourPicker, compute, flexible, groupbox, label, LayoutDirection, listview, store, textbox, Colour } from "openrct2-flexui";
+﻿import { colourPicker, compute, flexible, groupbox, label, LayoutDirection, listview, store, textbox, Colour } from "openrct2-flexui";
 import type { OpenWindow } from "openrct2-flexui";
 import { numberInputSpinner } from "../numberInputSpinner";
 import { ColourSequence, maxColourSequenceLength } from "../../fireworks/structures/ColourStructures";
@@ -185,7 +185,7 @@ function deleteSelectedColourSequence()
 				selectedColourSequenceIndex.set(undefined);
 				resetColourSequenceEditor();
 			},
-			// Remove from all – clear references in loads, ground effects, and sequences, then delete
+			// Remove from all – clear references in loads, support effects, and sequences, then delete
 			() => {
 				removeColourSequenceUsages(sequence.name);
 				setColourSequences(colourSequences.get().filter((_, index) => index !== selectedIndex));
