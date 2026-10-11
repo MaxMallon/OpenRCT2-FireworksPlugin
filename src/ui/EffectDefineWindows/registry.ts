@@ -20,6 +20,8 @@ import { openShellOfShellsEffectWindow as openShellOfShellsEffectWindow } from "
 import { openPalmEffectWindow } from "./palmEffectWindow";
 import { openCometEffectWindow } from "./cometEffectWindow";
 import { openCometFanEffectWindow } from "./cometFanEffectWindow";
+import { openBatteryEffectWindow } from "./batteryEffectWindow";
+import { BatteryEffect } from "../../fireworks/structures/effects/sequenceEffects/batteryEffect";
 import { openFlyingFishEffectWindow } from "./flyingFishEffectWindow";
 import { openRocketEffectWindow } from "./rocketEffectWindow";
 import { RocketEffect } from "../../fireworks/structures/effects/EmitterEffects/rocketEffect";
@@ -78,6 +80,9 @@ export function openEffectEditorWindowForType(effectType: EffectType, onSave: (e
 			return;
 		case EffectType.CometFan:
 			openCometFanEffectWindow(undefined, onSave, false, onClose);
+			return;
+		case EffectType.Battery:
+			openBatteryEffectWindow(undefined, onSave, false, onClose);
 			return;
 		case EffectType.Crackle:
 			openCrackleEffectWindow(undefined, onSave, onClose, sizeLimit);
@@ -152,6 +157,9 @@ export function openEffectEditorWindowForEffect(effect: Effect, onSave: (effect:
 			return;
 		case EffectType.CometFan:
 			openCometFanEffectWindow(effect as CometFanEffect, onSave, true, onClose);
+			return;
+		case EffectType.Battery:
+			openBatteryEffectWindow(effect as BatteryEffect, onSave, true, onClose);
 			return;
 		case EffectType.Crackle:
 			openCrackleEffectWindow(effect as CrackleEffect, onSave, onClose, sizeLimit);

@@ -5,6 +5,8 @@ import { GetColouredEffectSprite, sprite } from "../../img/images";
 import { PersistentDataObject } from "./PersistentDataObject";
 import { Load } from "./Load";
 import { ShellLoad } from "./ShellLoad";
+import type { Firework } from "./Firework";
+import type { Sequence } from "./Sequence";
 
 export enum EffectType {
     Star = "Star",
@@ -29,6 +31,7 @@ export enum EffectType {
     FlyingFish = "Flying Fish",
     TourbillionRisingWisp = "Tourbillion Rising Wisp",
     Rocket = "Rocket",
+    Battery = "Battery",
     Unknown = "Unknown"
 }
 
@@ -115,6 +118,34 @@ export class BurstEffect extends Effect {
         public randomAngle: boolean = false
     ) {
         super(type, colours);
+    }
+}
+
+type SequenceLauncherFn = (sequence: Sequence) => void;
+let _sequenceLauncher: SequenceLauncherFn | undefined;
+export function setSequenceLauncher(fn: SequenceLauncherFn): void {
+    _sequenceLauncher = fn;
+}
+
+// Effect that, when made, generates a sequence of fireworks and hands it to the effect players
+export class SequenceProducingEffect extends Effect {
+    /** Runtime only: launch site name the generated shots keep following (e.g. one attached to a moving entity). */
+    launchSite?: string;
+
+    /** Builds the sequence to play, with times relative to the moment the effect is made. */
+    produceSequence(_origin: CoordsXYZ): Sequence | undefined {
+        return undefined;
+    }
+
+    /** Rebuilds the runtime item of one produced entry (used when restoring a saved, partly played sequence). */
+    buildRuntimeItem(_index: number, _origin: CoordsXYZ, _shot?: number): Firework | undefined {
+        return undefined;
+    }
+
+    override Make(posOri: CoordsXYZ, _velocity: CoordsXYZ): Effect | undefined {
+        const sequence = this.produceSequence(posOri);
+        if (sequence && _sequenceLauncher) _sequenceLauncher(sequence);
+        return undefined;
     }
 }
 

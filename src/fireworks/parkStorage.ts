@@ -2,6 +2,7 @@ import { Colour } from "openrct2-flexui";
 import { ColourSequence } from "./structures/ColourStructures";
 import { ShellOfShellsEffect } from "./structures/effects/burstEffects/shellOfShellsEffect";
 import { CometFanEffect } from "./structures/effects/burstEffects/cometFanEffect";
+import { BatteryEffect } from "./structures/effects/sequenceEffects/batteryEffect";
 import { MicroBurstEffect } from "./structures/effects/burstEffects/microBurstEffect";
 import { PalmEffect, SprayBurstEffect } from "./structures/effects/burstEffects/palmEffect";
 import { PictEffect } from "./structures/effects/burstEffects/pictEffect";
@@ -170,6 +171,8 @@ export function decodeEffect(effect: any): Effect {
 			return CometEffect.fromParkData(effect);
 		case "CometFanEffect":
 			return CometFanEffect.fromParkData(effect);
+		case "BatteryEffect":
+			return BatteryEffect.fromParkData(effect);
 		case "CrackleEffect":
 			return CrackleEffect.fromParkData(effect);
 		case "FountainEffect":

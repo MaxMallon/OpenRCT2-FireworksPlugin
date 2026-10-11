@@ -8,7 +8,7 @@ import * as persistent from "./persistent";
 import { TrailEffect } from "./structures/effects/EmitterEffects/trailEffect";
 import type { PlaybackState, SerializedPlayerState, SerializedExplosion } from "./parkStorage";
 import { decodeEffect } from "./parkStorage";
-import { EmitterEffect, Effect } from "./structures/Effect";
+import { EmitterEffect, Effect, SequenceProducingEffect, setSequenceLauncher } from "./structures/Effect";
 import { Shell, GroundEffect, ShellFactorySource, ShotHeadType, setShellLauncher, setGroundEffectLauncher } from "./structures/Firework";
 import { SequenceEntry, Sequence, SequenceItemType } from "./structures/Sequence";
 import { ShellLoad } from "./structures/ShellLoad";
@@ -57,7 +57,8 @@ class FireworksPlayer {
 				item.positionOverride,
 				item.colourOverrides.map((value, index) => ColourOverrideSlot.fromParkData(value, index + 1)),
 				item.colourOverrideMode,
-				item.colourOverrideSequenceName
+				item.colourOverrideSequenceName,
+				item.runtimeRebuild
 			));
 		}
 		this.fireworksToBeShot.sort((a, b) => a.cumulativeTimeTillLight - b.cumulativeTimeTillLight);
@@ -344,7 +345,14 @@ export function restorePlayersFromSnapshot(playback: PlaybackState): void {
 			player.inheritedPalette = playerData.inheritedPalette?.map(colour => colour === null ? undefined : colour);
 			player.fireworksToBeShot.length = 0;
 			for (const entryData of playerData.fireworksToBeShot ?? []) {
-				player.fireworksToBeShot.push(SequenceEntry.fromParkData(entryData));
+				const entry = SequenceEntry.fromParkData(entryData);
+				if (entry.runtimeRebuild) {
+					const source = decodeEffect(entry.runtimeRebuild.effect);
+					if (source instanceof SequenceProducingEffect) {
+						entry.runtimeItem = source.buildRuntimeItem(entry.runtimeRebuild.index, entry.runtimeRebuild.origin, entry.runtimeRebuild.shot);
+					}
+				}
+				player.fireworksToBeShot.push(entry);
 			}
 			if (player.fireworksToBeShot.length > 0) {
 				activePlayers.push(player);
@@ -425,7 +433,7 @@ function explodeShellLoad(shellLoad: ShellLoad): void {
 
 function lightShell(shell: Shell): boolean {
 	let particle;
-	let pos = resolveLaunchSitePosition(shell.position);
+	let pos = withOffset(resolveLaunchSitePosition(shell.position), shell.positionOffset);
 	if (shell.factorySource == ShellFactorySource.Ground)
 		shell.CalculateVelocityVector();
 	if (!pos)
@@ -525,8 +533,20 @@ export function FireWorksLoop(): void {
 
 setShellLauncher(lightShell);
 
+function withOffset(pos: CoordsXYZ | undefined, offset: CoordsXYZ | undefined): CoordsXYZ | undefined {
+	if (!pos || !offset) return pos;
+	return { x: pos.x + offset.x, y: pos.y + offset.y, z: pos.z + offset.z };
+}
+
 function lightGroundEffect(groundEffect: GroundEffect): boolean {
-	const pos = resolveLaunchSitePosition(groundEffect.position);
+	const pos = withOffset(groundEffect.positionCoords ?? resolveLaunchSitePosition(groundEffect.position), groundEffect.positionOffset);
+	if (pos) {
+		// Sequence-producing effects follow the launch site (which may be attached to a moving entity) for every shot they generate
+		const site = groundEffect.position.trim();
+		for (const effect of groundEffect.effects) {
+			if (effect instanceof SequenceProducingEffect) effect.launchSite = site || undefined;
+		}
+	}
 	if (!pos)
 		return false;
 	explodeLoad(new Load(groundEffect.effects), pos, { x: 0, y: 0, z: 0 });
@@ -534,6 +554,8 @@ function lightGroundEffect(groundEffect: GroundEffect): boolean {
 }
 
 setGroundEffectLauncher(lightGroundEffect);
+
+setSequenceLauncher(sequence => AddFireworksPlayer(sequence, persistent.effectTick));
 
 /**
  * Called from startup() after all modules have initialised. Registers the

@@ -32,7 +32,7 @@ function getTypeLabel(itemType: SequenceItemType): string {
     switch (itemType) {
         case SequenceItemType.Sequence: return "Seq.";
         case SequenceItemType.Shell: return "Shell";
-        case SequenceItemType.GroundEffect: return "G.E.";
+        case SequenceItemType.GroundEffect: return "S.E.";
         default: return "Unknown";
     }
 }

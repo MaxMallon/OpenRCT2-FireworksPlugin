@@ -713,7 +713,7 @@ export function createSequenceTab() {
                                                         })
                                                     }),
                                                     colouredButton({
-                                                        text: compute(textColour, c => `${c}GroundEffect`),
+                                                        text: compute(textColour, c => `${c}SupportEffect`),
                                                         width: 100, height: 17,
                                                         colour: Colour.DarkPurple, colourDark: Colour.Black, colourLight: Colour.LightPurple,
                                                         disabled: isPlaying,

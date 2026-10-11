@@ -8,7 +8,7 @@ import { resolveLaunchSitePosition } from "../../fireworks/persistent";
 import { openDebuggerWindow } from "../debuggerWindow";
 import { buildValidationContext, findGroundEffectUsages, formatValidationIssues, removeItemFromSequences, ValidationIssue } from "../../fireworks/usageChecker";
 import { openUsageWarningWindow } from "../usageWarningWindow";
-import { Effect, EffectType, EmitterEffect } from "../../fireworks/structures/Effect";
+import { Effect, EffectType, EmitterEffect, SequenceProducingEffect } from "../../fireworks/structures/Effect";
 import { GroundEffect } from "../../fireworks/structures/Firework";
 import { Load } from "../../fireworks/structures/Load";
 import { SequenceItemType } from "../../fireworks/structures/Sequence";
@@ -55,9 +55,10 @@ function getAddEffectTypeLabels(): string[] {
 			sprite(GetColouredEffectSprite("effectCometMine", Colour.LightPurple)) + " Comet Mine",
 			sprite(GetColouredEffectSprite("effectCometFan", Colour.BrightGreen)) + " Comet Fan",
 			sprite(GetColouredEffectSprite("effectFountain", Colour.LightOrange)) + " Fountain",
-			sprite(GetColouredEffectSprite("effectRomanCandle", Colour.BrightRed)) + " Roman Candle",
+			sprite(GetColouredEffectSprite("effectRomanCandle", Colour.DarkBlue)) + " Roman Candle",
 			sprite(GetColouredEffectSprite("effectWisp", Colour.White)) + " Tourbillion Rising Wisp",
 			sprite(GetColouredEffectSprite("effectRocket", Colour.BrightYellow)) + " Rocket",
+			sprite(GetColouredEffectSprite("effectBattery", Colour.White)) + " Battery",
 		];
 	}
 	return addEffectTypeLabels;
@@ -72,6 +73,7 @@ const addEffectTypes: EffectType[] = [
 	EffectType.RomanCandle,
 	EffectType.TourbillionRisingWisp,
 	EffectType.Rocket,
+	EffectType.Battery,
 ];
 
 function getTileHeightAt(worldX: number, worldY: number): number | undefined {
@@ -160,6 +162,9 @@ function onTestGroundEffectButtonClick(): void {
 		const cloned = cloneEffect(effect);
 		if (cloned instanceof EmitterEffect && launchSiteName) {
 			cloned.position = launchSiteName;
+		}
+		if (cloned instanceof SequenceProducingEffect) {
+			cloned.launchSite = launchSiteName || undefined;
 		}
 		return cloned;
 	});
@@ -302,6 +307,9 @@ function addOrUpdateGroundEffect(): void {
 		const cloned = cloneEffect(effect);
 		if (cloned instanceof EmitterEffect) {
 			cloned.position = positionName;
+		}
+		if (cloned instanceof SequenceProducingEffect) {
+			cloned.launchSite = positionName;
 		}
 		return cloned;
 	});

@@ -79,8 +79,10 @@ export function cloneGroundEffect(groundEffect: GroundEffect): GroundEffect
 	return new GroundEffect(
 		groundEffect.effects.map(cloneEffect),
 		groundEffect.name,
-		groundEffect.position
-	);
+		groundEffect.position,
+		groundEffect.positionCoords ? { x: groundEffect.positionCoords.x, y: groundEffect.positionCoords.y, z: 		groundEffect.positionCoords.z } : undefined,
+				groundEffect.positionOffset ? { x: groundEffect.positionOffset.x, y: groundEffect.positionOffset.y, z: groundEffect.positionOffset.z } : undefined
+			);
 }
 
 export function cloneShow(show: Show): Show
@@ -110,7 +112,7 @@ export function cloneShellBlueprint(shell: Shell): Shell
 		? shell.position
 		: { x: shell.position.x, y: shell.position.y, z: shell.position.z };
 
-	return new Shell(
+	const clone = new Shell(
 		shell.name,
 		cloneShellLoad(shell.load),
 		shell.ascendEffects.map(cloneShellLoad),
@@ -136,4 +138,6 @@ export function cloneShellBlueprint(shell: Shell): Shell
 		shell.loadRandomAngle,
 		shell.trailLength
 	);
+	if (shell.positionOffset) clone.positionOffset = { x: shell.positionOffset.x, y: shell.positionOffset.y, z: shell.positionOffset.z };
+	return clone;
 }
