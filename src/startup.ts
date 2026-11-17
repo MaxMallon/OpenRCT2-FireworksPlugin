@@ -7,6 +7,7 @@ import { initShowPlayerCallbacks, isShowProgrammeRunning } from "./fireworks/sho
 import { UpdateLaunchSiteMapResize } from "./fireworks/persistent";
 import { openTutorialWindow } from "./ui/tutorialWindow";
 import { downloadURL } from "./pluginInfo";
+import { initCustomSounds } from "./audio/sounds";
 
 let wereSpecialColourSchemesEnabled: boolean = false;
 function onClickMenuItem()
@@ -44,6 +45,7 @@ function addParkMessageIfShowsRunning()
 export function startup()
 {
 	initCustomSprites();
+	initCustomSounds();
 	initPlayerCallbacks();
 	initShowPlayerCallbacks();
 	
