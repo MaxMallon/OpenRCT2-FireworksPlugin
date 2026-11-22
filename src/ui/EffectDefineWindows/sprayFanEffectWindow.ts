@@ -2,19 +2,19 @@ import { store } from "openrct2-flexui";
 import { SprayFanEffect } from "../../fireworks/structures/effects/burstEffects/sprayFanEffect";
 import { applyLoadColoursEditor, createEffectSizePresetRow, createLoadColoursEditor, createNamedColourPickerRows, createNumberRow, createPatternDropdownRow, createSequenceDropdownRowWithReverse, EffectSizePreset, ExplanationParagraph, normalizePatternSelection , openEffectWindow } from "./effectWindowTemplate";
 import { Effect } from "../../fireworks/structures/Effect";
-import { createFanModel, createFanRows, fanExplanation } from "./fanEffectWindowParts";
+import { createFanModel, createFanExplanation, createFanRows, setFanAngle } from "./fanEffectWindowParts";
 
 const explanation: ExplanationParagraph[] = [
 	{ text: "Multiple Spray Mines combine to form a fan,\nlaunched as a sequence.", height: 28 },
 	{ term: "Amount", description: "Exact number of particles per spray", height: 14 },
-	...fanExplanation,
+	...createFanExplanation("Number Sprays"),
 	{ term: "Extra Longevity", description: "Additional persistence in ticks", height: 14 },
 	{ term: "Time Till Stall", description: "The number of ticks before the particles reach\ntheir max height. Affects life time of particles.", height: 28 },
 	{ term: "Colour pattern", description: "Determines the sequence and arrangement\nof colours", height: 28 },
 	{ term: "   solid", description: "Fan is one colour", height: 14 },
 	{ term: "   2-col-alternating", description: "Sprays alternate in colour for stripes", height: 14 },
-	{ term: "   colour-sequence-layered", description: "A colour sequence is used to create horizontal\nlayers,like a rainbow", height: 28 },
-	{ term: "   colour-sequence", description: "A colour sequence is used to create vertical\nstripes, like the French flag", height: 14 },
+	{ term: "   colour-sequence-layered", description: "A colour sequence is used to create horizontal\nlayers, like a rainbow", height: 28 },
+	{ term: "   colour-sequence", description: "A colour sequence is used to create vertical\nstripes, like the French flag", height: 28 },
 ];
 
 export function openSprayFanEffectWindow(effect: SprayFanEffect | undefined, onSave: (effect: Effect) => void, isEditing: boolean = effect !== undefined, onClose?: () => void): void
@@ -33,6 +33,7 @@ export function openSprayFanEffectWindow(effect: SprayFanEffect | undefined, onS
 	]);
 	let handle: { close: () => void } | undefined;
 	let isReopening = false;
+	let isClosed = false; // a value prompt can still confirm after this window has closed
 
 	// size=amount, physicalSize=numberSprays, extraLongevity=timeTillStall, spikeLength=fanAngle
 	const sizePresets: EffectSizePreset[] = [
@@ -45,6 +46,7 @@ export function openSprayFanEffectWindow(effect: SprayFanEffect | undefined, onS
 	const build = (): SprayFanEffect => new SprayFanEffect(amount.get(), extraLongevity.get(), timeTillStall.get(), colours.colours, fan.toSettings());
 
 	const reopenForPatternChange = (): void => {
+		if (isClosed) return;
 		applyLoadColoursEditor(colours);
 		isReopening = true;
 		handle?.close();
@@ -53,11 +55,12 @@ export function openSprayFanEffectWindow(effect: SprayFanEffect | undefined, onS
 
 	handle = openEffectWindow({
 		title: "Spray Fan Effect",
-		width: 340,
+		width: 420,
 		height: 600,
 		saveText: isEditing ? "Update Effect" : "Add Effect",
 		explanation,
 		onClose: () => {
+			isClosed = true;
 			if (isReopening) {
 				isReopening = false;
 				return;
@@ -70,10 +73,10 @@ export function openSprayFanEffectWindow(effect: SprayFanEffect | undefined, onS
 				amount.set(preset.size);
 				fan.numberShots.set(preset.physicalSize);
 				timeTillStall.set(preset.extraLongevity);
-				fan.fanAngle.set(preset.spikeLength ?? 45);
 				extraLongevity.set(0);
+				setFanAngle(fan, preset.spikeLength ?? 45, reopenForPatternChange);
 			}),
-			createNumberRow("Amount", amount, 10, 50),
+			createNumberRow("Amount", amount, 8, 50),
 			...createFanRows(fan, { shotsLabel: "Number Sprays", shotsMin: 1, shotsMax: 40, onLayoutChange: reopenForPatternChange }),
 			createNumberRow("Extra Longevity", extraLongevity, 0, 50),
 			createNumberRow("Time Till Stall", timeTillStall, 20, 50),
@@ -82,7 +85,7 @@ export function openSprayFanEffectWindow(effect: SprayFanEffect | undefined, onS
 			...colourRows
 		],
 		onSave: () => {
-			applyLoadColoursEditor(colours);
+			applyLoadColoursEditor(colours, usesSequence);
 			onSave(build());
 		}
 	});

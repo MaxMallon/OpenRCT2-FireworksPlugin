@@ -1,29 +1,33 @@
 import { button, checkbox, Colour, compute, dropdown, flexible, groupbox, label, LayoutDirection, listview, store, type FlexibleLayoutContainer } from "openrct2-flexui";
-import { DEFAULT_FAN_SETTINGS, FanEffect, FanFireOrder, FanLaunchMode, FanProfile, FanSettings, normalizeFanSettings } from "../../fireworks/structures/effects/sequenceEffects/fanEffect";
+import { DEFAULT_FAN_SETTINGS, FAN_FREE_PROFILE_MAX_ANGLE, FanEffect, FanFireOrder, FanLaunchMode, FanProfile, FanSettings, normalizeFanSettings } from "../../fireworks/structures/effects/sequenceEffects/fanEffect";
 import { launchSites, launchSitesRevision } from "../../fireworks/persistent";
 import { colouredButton } from "../ColouredButton";
+import { customImageFor } from "../../img/images";
 import { createNumberRow, ExplanationParagraph } from "./effectWindowTemplate";
 
 const launchModes: FanLaunchMode[] = [FanLaunchMode.OneSite, FanLaunchMode.Offsets, FanLaunchMode.MultiSite];
 const launchModeLabels = ["One site", "Offsets", "Multi-site"];
 const fireOrders: FanFireOrder[] = [FanFireOrder.LeftToRight, FanFireOrder.RightToLeft, FanFireOrder.MiddleOut, FanFireOrder.OutsideIn, FanFireOrder.Random];
 const profiles: FanProfile[] = [FanProfile.Flat, FanProfile.Concave, FanProfile.Convex, FanProfile.DiagonalLeft, FanProfile.DiagonalRight];
+// Button images for the profiles above, in the same order, for a fan from one site and from several sites.
+const oneSiteProfileImages = ["fanOneSiteFlat", "fanOneSiteConcave", "fanOneSiteConvex", "fanOneSiteDiagonalLeft", "fanOneSiteDiagonalRight"] as const;
+const multiSiteProfileImages = ["fanMultiSiteFlat", "fanMultiSiteConcave", "fanMultiSiteConvex", "fanMultiSiteDiagonalLeft", "fanMultiSiteDiagonalRight"] as const;
 
-/** Explanation of the settings shared by all fan effects. */
-export const fanExplanation: ExplanationParagraph[] = [
+/** Explanation of the settings shared by all fan effects; `shotsLabel` is the label of the window's shots row. */
+export const createFanExplanation = (shotsLabel: string): ExplanationParagraph[] => [
 	{ term: "Launch Sites", description: "Where the fan is launched from", height: 14 },
 	{ term: "   One site", description: "All shots come from the launch site", height: 14 },
-	{ term: "   Offsets", description: "Virtual sites are spread out in a line around the\nlaunch site, along the fan orientation. Each one\nfires one shot of the fan.", height: 42 },
-	{ term: "   Multi-site", description: "Pick several launch sites, ordered left to right.\nEach one fires one shot of the fan.", height: 28 },
-	{ term: "Number of shots", description: "Shots in the fan. With Offsets or Multi-site this\nis the number of sites instead.", height: 28 },
+	{ term: "   Offsets", description: "Virtual sites are spread out in a line\naround the launch site, along the fan\norientation. Each one fires one shot.", height: 42 },
+	{ term: "   Multi-site", description: "Pick several launch sites, ordered left\nto right. Each one fires one shot.", height: 28 },
+	{ term: shotsLabel, description: "Shots in the fan. With Offsets or\nMulti-site: the number of sites.", height: 28 },
 	{ term: "Fan Angle", description: "How wide the fan is. 0 gives parallel shots", height: 14 },
-	{ term: "Fan Azimuth", description: "Horizontal direction the centre of the fan points\ntowards, like a single shot", height: 28 },
+	{ term: "Fan Azimuth", description: "Horizontal direction the centre of the\nfan points towards, like a single shot", height: 28 },
 	{ term: "Fan Tilt", description: "Tilt of the centre of the fan. 0 = up", height: 14 },
 	{ term: "Fan Orientation", description: "Rotates the plane the fan spreads out in,\naround the axis made by azimuth and tilt", height: 28 },
-	{ term: "Invert fan", description: "Make the edge trajectories point toward the centre", height: 28 },
+	{ term: "Invert fan", description: "Makes the edge trajectories point\ntoward the centre", height: 28 },
 	{ term: "Fire Order", description: "Order of the shots, as seen along the fan.\nMiddle/outwards orders fire two shots at once,\nexcept for the middle one of an odd fan.", height: 42 },
-	{ term: "Delay", description: "Ticks between firings. 0 fires everything at once", height: 14 },
-	{ term: "Profile", description: "The shape drawn by the top of the fan", height: 14 },
+	{ term: "Delay", description: "Ticks between firings.\n0 fires everything at once", height: 28 },
+	{ term: "Profile", description: "The shape drawn by the top of the fan. Above\n30 degrees only convex-top is available", height: 28 },
 	{ term: "   flat-top", description: "All shots reach the same height", height: 14 },
 	{ term: "   concave-top", description: "Highest at the edges, lowest in the middle", height: 14 },
 	{ term: "   convex-top", description: "Highest in the middle, lowest at the edges", height: 14 },
@@ -50,6 +54,7 @@ export interface FanModel {
 	siteNames: ReturnType<typeof store<string[]>>;
 	selectedSite: ReturnType<typeof store<number | undefined>>;
 	addSiteIndex: ReturnType<typeof store<number>>;
+	profileRestricted: boolean; // whether the window currently offers only the convex profile
 	toSettings: () => FanSettings;
 }
 
@@ -73,6 +78,7 @@ export function createFanModel(effect: FanEffect | undefined, defaults: Partial<
 		siteNames: store<string[]>((effect?.siteNames ?? d.siteNames).slice()),
 		selectedSite: store<number | undefined>(undefined),
 		addSiteIndex: store(0),
+		profileRestricted: false,
 		toSettings: () => ({
 			numberShots: model.numberShots.get(),
 			fanAngle: model.fanAngle.get(),
@@ -177,6 +183,20 @@ function createSiteListEditor(model: FanModel)
 	});
 }
 
+/**
+ * Sets the fan angle. When that changes which profiles are available, the profile is reset to match
+ * and the window is rebuilt through `onLayoutChange`.
+ */
+export function setFanAngle(model: FanModel, value: number, onLayoutChange: () => void): void
+{
+	model.fanAngle.set(value);
+	const restricted = value > FAN_FREE_PROFILE_MAX_ANGLE;
+	if (restricted === model.profileRestricted) return;
+	model.profileRestricted = restricted;
+	model.profileIndex.set(profiles.indexOf(restricted ? FanProfile.Convex : FanProfile.Flat));
+	onLayoutChange();
+}
+
 export interface FanRowOptions {
 	shotsLabel: string;
 	shotsMin: number;
@@ -188,8 +208,9 @@ export interface FanRowOptions {
 export function createFanRows(model: FanModel, options: FanRowOptions): FlexibleLayoutContainer
 {
 	const mode = launchModes[model.launchModeIndex.get()] ?? FanLaunchMode.OneSite;
-	const restrictedProfile = model.fanAngle.get() > 10;
-	const profileSelection = restrictedProfile ? store(0) : model.profileIndex;
+	const restrictedProfile = model.fanAngle.get() > FAN_FREE_PROFILE_MAX_ANGLE;
+	model.profileRestricted = restrictedProfile;
+	const profileImages = mode === FanLaunchMode.OneSite ? oneSiteProfileImages : multiSiteProfileImages;
 	const modeRows: FlexibleLayoutContainer =
 		mode === FanLaunchMode.OneSite ? [createNumberRow(options.shotsLabel, model.numberShots, options.shotsMin, options.shotsMax)]
 		: mode === FanLaunchMode.Offsets ? [
@@ -204,20 +225,27 @@ export function createFanRows(model: FanModel, options: FanRowOptions): Flexible
 			options.onLayoutChange();
 		}),
 		...modeRows,
-		createNumberRow("Fan Angle", model.fanAngle, mode === FanLaunchMode.OneSite ? 10 : 0, 150, 1, 90, undefined, value => {
-			if ((value > 10) !== restrictedProfile) {
-				model.profileIndex.set(value > 10 ? profiles.indexOf(FanProfile.Convex) : profiles.indexOf(FanProfile.Flat));
-				options.onLayoutChange();
-			}
-		}),
+		createNumberRow("Fan Angle", model.fanAngle, mode === FanLaunchMode.OneSite ? 10 : 0, 150, 1, 90, undefined, value => setFanAngle(model, value, options.onLayoutChange)),
 		createNumberRow("Fan Azimuth", model.azimuth, -360, 360, 5),
 		createNumberRow("Fan Tilt", model.tilt, 0, 90, 1),
 		createNumberRow("Fan Orientation", model.fanOrientation, -360, 360, 5),
 		checkbox({ text: "Invert fan", isChecked: model.invert, onChange: value => model.invert.set(value), height: 14 }),
 		dropdownRow("Fire Order", fireOrders.map(o => o as string), model.fireOrderIndex, index => model.fireOrderIndex.set(index)),
 		createNumberRow("Delay (ticks)", model.delay, 0, 100),
-		dropdownRow("Profile", (restrictedProfile ? [FanProfile.Convex] : profiles).map(p => p as string), profileSelection, index => {
-			model.profileIndex.set(restrictedProfile ? profiles.indexOf(FanProfile.Convex) : index);
+		label({ text: restrictedProfile ? `Profile (only convex-top above ${FAN_FREE_PROFILE_MAX_ANGLE} degrees)` : "Profile", height: 14 }),
+		flexible({
+			direction: LayoutDirection.Horizontal,
+			height: 50,
+			content: profiles.map((profile, index) => button({
+				image: customImageFor(profileImages[index]),
+				border: true,
+				width: 74,
+				height: 50,
+				tooltip: profile,
+				isPressed: compute(model.profileIndex, selected => selected === index),
+				disabled: restrictedProfile && profile !== FanProfile.Convex,
+				onClick: () => model.profileIndex.set(index)
+			}))
 		}),
 		createNumberRow("Profile Depth (%)", model.profileDepth, 0, 90, 5)
 	];

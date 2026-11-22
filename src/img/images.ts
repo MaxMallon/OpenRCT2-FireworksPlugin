@@ -38,7 +38,17 @@ enum ImageMoniker {
     "effectRomanCandle",
     "effectBattery",
     "effectRocket",
-    "effectUnknown"
+    "effectUnknown",
+    "fanOneSiteFlat",
+    "fanOneSiteConcave",
+    "fanOneSiteConvex",
+    "fanOneSiteDiagonalLeft",
+    "fanOneSiteDiagonalRight",
+    "fanMultiSiteFlat",
+    "fanMultiSiteConcave",
+    "fanMultiSiteConvex",
+    "fanMultiSiteDiagonalLeft",
+    "fanMultiSiteDiagonalRight"
 }
 
 type ImageStringNames = keyof typeof ImageMoniker;

@@ -90,6 +90,9 @@ export function parseFanSettings(effect: any, legacyNumberShots?: number): FanSe
 	};
 }
 
+/** Above this fan angle, in degrees, only the convex profile can be used. */
+export const FAN_FREE_PROFILE_MAX_ANGLE = 30;
+
 function fanHasOneSite(settings: FanSettings): boolean {
 	if (settings.launchMode === FanLaunchMode.Offsets) return Math.floor(settings.siteCount) <= 1;
 	if (settings.launchMode === FanLaunchMode.MultiSite) return settings.siteNames.length <= 1;
@@ -99,7 +102,7 @@ function fanHasOneSite(settings: FanSettings): boolean {
 export function normalizeFanSettings(settings: FanSettings): FanSettings {
 	const normalized = { ...settings, siteNames: settings.siteNames.slice() };
 	if (fanHasOneSite(normalized)) normalized.fanAngle = Math.max(10, normalized.fanAngle);
-	if (normalized.fanAngle > 10 && normalized.profile !== FanProfile.Convex) normalized.profile = FanProfile.Convex;
+	if (normalized.fanAngle > FAN_FREE_PROFILE_MAX_ANGLE && normalized.profile !== FanProfile.Convex) normalized.profile = FanProfile.Convex;
 	return normalized;
 }
 
@@ -250,8 +253,22 @@ export abstract class FanEffect extends SequenceProducingEffect {
 		if (index < 0 || index >= count) return undefined;
 		const site = this.siteFor(index, count, origin);
 		const angles = this.anglesFor(index, count);
-		const stall = this.timeTillStall * Math.sqrt(this.profileHeightFactor(index, count)) * this.verticalSpeedCorrection(this.deflectionFor(index, count));
-		return this.createShot(index, count, site.position, site.offset, angles.azimuth, angles.tilt, stall);
+		return this.createShot(index, count, site.position, site.offset, angles.azimuth, angles.tilt, this.stallFor(index, count));
+	}
+
+	/** Time till stall of one shot, after the height profile and the correction for its trajectory angle. */
+	private stallFor(index: number, count: number): number {
+		return this.timeTillStall * Math.sqrt(this.profileHeightFactor(index, count)) * this.verticalSpeedCorrection(this.deflectionFor(index, count));
+	}
+
+	/** The longest time till stall any shot of the fan gets. */
+	protected get longestStall(): number {
+		const count = this.shotCount;
+		let longest = 0;
+		for (let index = 0; index < count; index++) {
+			longest = Math.max(longest, this.stallFor(index, count));
+		}
+		return longest;
 	}
 
 	/** Groups of fan positions (0 = leftmost), fired together, in the order they fire. */

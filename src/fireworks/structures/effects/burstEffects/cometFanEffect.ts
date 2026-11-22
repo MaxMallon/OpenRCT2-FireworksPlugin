@@ -21,7 +21,8 @@ export class CometFanEffect extends FanEffect {
 	}
 
 	protected override get shotDuration(): number {
-		return this.timeTillStall + this.extraLongevity * 1.5 + 20;
+		// Flight time of the longest-lived comet, plus a margin for its fading trail
+		return this.extraLongevity + this.longestStall * 1.5 + 20;
 	}
 
 	protected override createShot(index: number, shotCount: number, position: string | CoordsXYZ, offset: CoordsXYZ | undefined, azimuth: number, tilt: number, timeTillStall: number): Firework | undefined {

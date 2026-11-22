@@ -2,11 +2,11 @@ import { store } from "openrct2-flexui";
 import { CometFanEffect } from "../../fireworks/structures/effects/burstEffects/cometFanEffect";
 import { openEffectWindow, applyLoadColoursEditor, createEffectSizePresetRow, createLoadColoursEditor, createNamedColourPickerRows, createNumberRow, createPatternDropdownRow, createSequenceDropdownRowWithReverse, EffectSizePreset, ExplanationParagraph, normalizePatternSelection  } from "./effectWindowTemplate";
 import { Effect } from "../../fireworks/structures/Effect";
-import { createFanModel, createFanRows, fanExplanation } from "./fanEffectWindowParts";
+import { createFanModel, createFanExplanation, createFanRows, setFanAngle } from "./fanEffectWindowParts";
 
 const explanation: ExplanationParagraph[] = [
 	{ text: "A fan of comets is launched as a sequence.", height: 20 },
-	...fanExplanation,
+	...createFanExplanation("Number Comets"),
 	{ term: "Extra Longevity", description: "Additional persistence in ticks", height: 14 },
 	{ term: "Time Till Stall", description: "The number of ticks before the particles reach\ntheir max height. Affects life time of particles.", height: 28 },
 	{ term: "Trail Density", description: "Controls the density of the comet trails", height: 14 },
@@ -48,6 +48,7 @@ export function openCometFanEffectWindow(effect: CometFanEffect | undefined, onS
 	]);
 	let handle: { close: () => void } | undefined;
 	let isReopening = false;
+	let isClosed = false; // a value prompt can still confirm after this window has closed
 
 	// size=numberComets, physicalSize=timeTillStall, extraLongevity=extraLongevity, spikeLength=fanAngle
 	const trailWidthByLabel: { [key: string]: number } = { "S": 2, "M": 3, "L": 3, "XL": 4 };
@@ -62,6 +63,7 @@ export function openCometFanEffectWindow(effect: CometFanEffect | undefined, onS
 	const build = (): CometFanEffect => new CometFanEffect(colours.colours, extraLongevity.get(), timeTillStall.get(), trailDensity.get(), trailWidth.get(), trailLength.get(), fan.toSettings());
 
 	const reopenForPatternChange = (): void => {
+		if (isClosed) return;
 		applyLoadColoursEditor(colours);
 		isReopening = true;
 		handle?.close();
@@ -70,11 +72,12 @@ export function openCometFanEffectWindow(effect: CometFanEffect | undefined, onS
 
 	handle = openEffectWindow({
 		title: "Comet Fan Effect",
-		width: 340,
+		width: 420,
 		height: 700,
 		saveText: isEditing ? "Update Effect" : "Add Effect",
 		explanation,
 		onClose: () => {
+			isClosed = true;
 			if (isReopening) {
 				isReopening = false;
 				return;
@@ -87,9 +90,9 @@ export function openCometFanEffectWindow(effect: CometFanEffect | undefined, onS
 				fan.numberShots.set(preset.physicalSize);
 				timeTillStall.set(preset.size);
 				extraLongevity.set(preset.extraLongevity);
-				fan.fanAngle.set(preset.spikeLength ?? 45);
 				trailDensity.set(trailDensityByLabel[preset.label] ?? 0.5);
 				trailWidth.set(trailWidthByLabel[preset.label] ?? 3);
+				setFanAngle(fan, preset.spikeLength ?? 45, reopenForPatternChange);
 			}),
 			...createFanRows(fan, { shotsLabel: "Number Comets", shotsMin: 1, shotsMax: 40, onLayoutChange: reopenForPatternChange }),
 			createNumberRow("Extra Longevity", extraLongevity, 0, 50),
@@ -102,7 +105,7 @@ export function openCometFanEffectWindow(effect: CometFanEffect | undefined, onS
 			...colourRows
 		],
 		onSave: () => {
-			applyLoadColoursEditor(colours);
+			applyLoadColoursEditor(colours, usesSequence);
 			onSave(build());
 		}
 	});

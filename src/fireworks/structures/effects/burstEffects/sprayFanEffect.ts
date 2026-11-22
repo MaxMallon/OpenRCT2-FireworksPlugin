@@ -24,7 +24,7 @@ export class SprayFanEffect extends FanEffect
 
 	protected override get shotDuration(): number
 	{
-		return this.extraLongevity + this.timeTillStall + 30;
+		return this.extraLongevity + this.longestStall + 30;
 	}
 
 	protected override createShot(index: number, shotCount: number, position: string | CoordsXYZ, offset: CoordsXYZ | undefined, azimuth: number, tilt: number, timeTillStall: number): Firework | undefined
@@ -32,14 +32,23 @@ export class SprayFanEffect extends FanEffect
 		const effects: Effect[] = [];
 		if (this.colours.pattern == "colour-sequence-layered") {
 			const list = this.colours.getColourList();
+			// Layers sit 4 ticks of stall apart, closer together when the list is long, so the lowest keeps at least half the stall time
+			const layerSpacing = SprayFanEffect.layerSpacing(timeTillStall, list.length);
 			for (let j = 0; j < list.length; j++) {
-				effects.push(new SprayEffectFromGround(Math.ceil(this.amount / list.length), azimuth, tilt, timeTillStall + 4 * j - (4 * list.length), 0.9, this.extraLongevity, list[list.length - 1 - j]));
+				effects.push(new SprayEffectFromGround(Math.ceil(this.amount / list.length), azimuth, tilt, timeTillStall - layerSpacing * (list.length - j), 0.9, this.extraLongevity, list[list.length - 1 - j]));
 			}
 		}
 		else {
 			effects.push(new SprayEffectFromGround(this.amount, azimuth, tilt, timeTillStall, 0.8, this.extraLongevity, this.colourForShot(index, shotCount)));
 		}
 		return FanEffect.groundEffectAt(effects, position, offset);
+	}
+
+	/** Stall time between neighbouring layers of a layered colour sequence. */
+	static layerSpacing(timeTillStall: number, layerCount: number): number
+	{
+		if (layerCount <= 0) return 0;
+		return Math.min(4, Math.max(0, timeTillStall) / (2 * layerCount));
 	}
 
 	private colourForShot(i: number, count: number): Colour

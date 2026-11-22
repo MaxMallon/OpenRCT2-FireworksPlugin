@@ -10,7 +10,8 @@ import { createPrecisionBurstItem, PrecisionBurstEffect } from "../src/fireworks
 import { RingEffect } from "../src/fireworks/structures/effects/burstEffects/ringEffect";
 import { ShellOfShellsEffect } from "../src/fireworks/structures/effects/burstEffects/shellOfShellsEffect";
 import { SphereEffect } from "../src/fireworks/structures/effects/burstEffects/sphereEffect";
-import { SprayEffectFromAir } from "../src/fireworks/structures/effects/burstEffects/sprayEffect";
+import { SprayEffectFromAir, SprayEffectFromGround } from "../src/fireworks/structures/effects/burstEffects/sprayEffect";
+import { SprayFanEffect } from "../src/fireworks/structures/effects/burstEffects/sprayFanEffect";
 import { StarEffect } from "../src/fireworks/structures/effects/burstEffects/starEffect";
 import { CrackleEffect } from "../src/fireworks/structures/effects/EmitterEffects/crackleEffect";
 import { FountainEffect, FountainEffectPhase } from "../src/fireworks/structures/effects/EmitterEffects/fountainEffect";
@@ -273,6 +274,26 @@ describe("roman candle", () => {
 	});
 });
 
+describe("spray fan layered colour sequence", () => {
+	it("keeps every layer's stall positive and ordered for a long list", () => {
+		const list = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+		const fan = new SprayFanEffect(40, 0, 20, new LoadColours(list, "", false, "colour-sequence-layered", {}), { ...DEFAULT_FAN_SETTINGS, numberShots: 1 });
+		const shot = fan.buildRuntimeItem(0, origin) as GroundEffect;
+		const stalls = shot.effects.map(effect => (effect as SprayEffectFromGround).timeTillStall);
+
+		expect(stalls).toHaveLength(10);
+		expect(stalls[0]).toBeGreaterThanOrEqual(10);
+		for (let index = 1; index < stalls.length; index++) expect(stalls[index]).toBeGreaterThan(stalls[index - 1]);
+		expect(stalls[stalls.length - 1]).toBeLessThan(20);
+		expect(shot.effects.map(effect => (effect as SprayEffectFromGround).colour.colour)).toEqual([...list].reverse());
+	});
+
+	it("spaces layers 4 ticks apart when there is room", () => {
+		expect(SprayFanEffect.layerSpacing(50, 5)).toBe(4);
+		expect(SprayFanEffect.layerSpacing(20, 10)).toBe(1);
+	});
+});
+
 describe("crackle", () => {
 	it("restores at its anchor when saved during the start delay", () => {
 		const running = cloneEffect(new CrackleEffect(20, 3, 40, 40, 1, 0)) as CrackleEffect;
@@ -311,9 +332,13 @@ describe("fountain", () => {
 describe("durations match what is fired", () => {
 	const colours = () => new LoadColours([], "", false, "solid", { head: 1, trail1: 2, trail2: 3 });
 
-	it("comet and battery follow the comet's flight time", () => {
+	it("comet, comet fan and battery follow the comet's flight time", () => {
 		expect(new CometEffect(0, colours(), 80, 0.5, 3, 0, 0).getDuration()).toBe(80 * 1.5 + 20);
 		expect(new CometEffect(100, colours(), 0, 0.5, 3, 0, 0).getDuration()).toBe(100 + 20);
+
+		const fan = new CometFanEffect(colours(), 10, 60, 0.5, 3, 40, { ...DEFAULT_FAN_SETTINGS, numberShots: 5, fanAngle: 60 });
+		const delays = [0, 1, 2, 3, 4].map(index => (fan.buildRuntimeItem(index, origin) as Shell).delay);
+		expect(fan.getDuration()).toBeCloseTo(Math.max(...delays) + 20);
 
 		const battery = new BatteryEffect(colours(), 2, 2, 4, 5, BatteryProjectile.Comet, 5, 0, 0, 0, false, 0.5, 3, 40, 80, 10);
 		expect(battery.getDuration()).toBe(3 * 5 + 10 + 80 * 1.5 + 20);

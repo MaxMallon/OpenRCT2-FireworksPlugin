@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 48" width="72" height="48">
+  <title>Fan, five sites, diagonal right top</title>
+  <!-- Trajectories; the burst points at their tops trace the profile. -->
+  <g stroke="#2b1a05" stroke-width="3.6" stroke-linecap="round" fill="none">
+    <path d="M12 42 L7 5 M24 42 L21.5 10.38 M36 42 L36 15.75 M48 42 L50.5 21.12 M60 42 L65 26.5"/>
+  </g>
+  <g stroke="#f0a020" stroke-width="1.8" stroke-linecap="round" fill="none">
+    <path d="M12 42 L7 5 M24 42 L21.5 10.38 M36 42 L36 15.75 M48 42 L50.5 21.12 M60 42 L65 26.5"/>
+  </g>
+  <!-- Burst points at the top of each trajectory. -->
+  <g fill="#fff6c8" stroke="#2b1a05" stroke-width="1">
+    <circle cx="7" cy="5" r="2.6"/>
+    <circle cx="21.5" cy="10.38" r="2.6"/>
+    <circle cx="36" cy="15.75" r="2.6"/>
+    <circle cx="50.5" cy="21.12" r="2.6"/>
+    <circle cx="65" cy="26.5" r="2.6"/>
+  </g>
+  <!-- Launch sites. -->
+  <rect x="8.5" y="39.5" width="7" height="6" rx="1" fill="#6b6b6b" stroke="#1e1e1e" stroke-width="1"/>
+  <rect x="20.5" y="39.5" width="7" height="6" rx="1" fill="#6b6b6b" stroke="#1e1e1e" stroke-width="1"/>
+  <rect x="32.5" y="39.5" width="7" height="6" rx="1" fill="#6b6b6b" stroke="#1e1e1e" stroke-width="1"/>
+  <rect x="44.5" y="39.5" width="7" height="6" rx="1" fill="#6b6b6b" stroke="#1e1e1e" stroke-width="1"/>
+  <rect x="56.5" y="39.5" width="7" height="6" rx="1" fill="#6b6b6b" stroke="#1e1e1e" stroke-width="1"/>
+</svg>
