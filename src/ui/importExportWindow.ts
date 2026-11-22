@@ -14,6 +14,7 @@ import { ColourSequence } from "../fireworks/structures/ColourStructures";
 import { getMainWindowPosition } from "./windowState";
 import { makePopupGroupSwitchable, openPopupWindow } from "./popupWindows";
 import { colouredButton } from "./ColouredButton";
+import { pluginVersion } from "../pluginInfo";
 
 const EXPORTS_KEY = "fireworks.exports";
 
@@ -60,10 +61,28 @@ interface ParsedData {
 	sequenceMap: Map<string, Sequence>;
 	showMap: Map<string, Show>;
 	colourSequences: ColourSequence[];
+	version: string; // plugin version the export was saved with
 }
 
-function parseExport(serialized: string): ParsedData | undefined {
+/** Whether `savedVersion` is a later plugin version than `currentVersion`, comparing their numeric parts in order. */
+export function isNewerVersion(savedVersion: string, currentVersion: string): boolean {
+	const savedParts = savedVersion.match(/\d+/g);
+	const currentParts = currentVersion.match(/\d+/g);
+	if (!savedParts || !currentParts) return false;
+
+	const partCount = Math.max(savedParts.length, currentParts.length);
+	for (let index = 0; index < partCount; index++) {
+		const savedPart = Number(savedParts[index] ?? 0);
+		const currentPart = Number(currentParts[index] ?? 0);
+		if (savedPart !== currentPart) return savedPart > currentPart;
+	}
+	return false;
+}
+
+/** Reads an export without applying it. Returns undefined when it cannot be parsed or its data is malformed. */
+export function parseExport(serialized: string): ParsedData | undefined {
 	const result: ParsedData = {
+		version: "",
 		launchSites: [],
 		loadMap: new Map(),
 		shellMap: new Map(),
@@ -73,18 +92,39 @@ function parseExport(serialized: string): ParsedData | undefined {
 		colourSequences: []
 	};
 
-	const ok = deserializeParkState(serialized, {
-		setLaunchSites: (sites) => { result.launchSites = sites; },
-		setLoadMap: (map) => { result.loadMap = new Map(map); },
-		setShellMap: (map) => { result.shellMap = new Map(map); },
-		setGroundEffectMap: (map) => { result.groundEffectMap = new Map(map); },
-		setSequenceMap: (map) => { result.sequenceMap = new Map(map); },
-		setShotShowMap: (map) => { result.showMap = new Map(map); },
-		setColourSequences: (seqs) => { result.colourSequences = seqs; },
-		resetTransientState: () => {}
-	});
+	try {
+		const ok = deserializeParkState(serialized, {
+			setLaunchSites: (sites) => { result.launchSites = sites; },
+			setLoadMap: (map) => { result.loadMap = new Map(map); },
+			setShellMap: (map) => { result.shellMap = new Map(map); },
+			setGroundEffectMap: (map) => { result.groundEffectMap = new Map(map); },
+			setSequenceMap: (map) => { result.sequenceMap = new Map(map); },
+			setShotShowMap: (map) => { result.showMap = new Map(map); },
+			setColourSequences: (seqs) => { result.colourSequences = seqs; },
+			resetTransientState: () => {},
+			onPluginVersionLoaded: (version) => { result.version = version; }
+		});
 
-	return ok ? result : undefined;
+		return ok ? result : undefined;
+	}
+	catch (error) {
+		// Rebuilding the items throws on data that parses as JSON but does not have the expected shape
+		return undefined;
+	}
+}
+
+function showError(title: string, message: string): void {
+	ui.showError(title, message);
+}
+
+/** Warning lines for an export saved with a newer plugin version than this one; empty when it is not newer. */
+function newerVersionWarning(exportVersion: string): string[] {
+	if (!isNewerVersion(exportVersion, pluginVersion)) return [];
+	return [
+		`{WHITE}Export saved with plugin version ${exportVersion}{WHITE}.`,
+		`{WHITE}Installed plugin version: ${pluginVersion}{WHITE}.`,
+		"{WHITE}Some or all of it may not import correctly."
+	];
 }
 
 interface ConflictSummary {
@@ -181,6 +221,49 @@ function applyOverwrite(imported: ParsedData): void {
 function windowPos() {
 	const p = getMainWindowPosition();
 	return p ? { x: p.x + 30, y: p.y + 30 } : "center" as const;
+}
+
+/** Opens a small window showing the given lines, with a Cancel button and a button that runs `onConfirm`. */
+function openConfirmWindow(key: string, title: string, lines: string[], confirmText: string, onConfirm: () => void): void {
+	let handle: OpenWindow | undefined;
+
+	handle = openPopupWindow(key, {
+		title,
+		width: 380,
+		height: 72 + lines.length * 14,
+		padding: 8,
+		position: windowPos(),
+		colours: [Colour.BordeauxRedDark, Colour.Grey],
+		direction: LayoutDirection.Vertical,
+		content: [
+			...lines.map(line => label({ text: line })),
+			flexible({
+				direction: LayoutDirection.Horizontal,
+				content: [
+					label({ text: "", width: "1w" }),
+					colouredButton({
+						text: "Cancel",
+						width: 80,
+						height: 22,
+						colour: Colour.Grey, colourDark: Colour.Black, colourLight: Colour.White,
+						onClick: () => handle?.close()
+					}),
+					label({ text: "", width: "1w" }),
+					colouredButton({
+						text: confirmText,
+						width: 110,
+						height: 22,
+						colour: Colour.Black, colourDark: Colour.Void, colourLight: Colour.Grey,
+						onClick: () => {
+							handle?.close();
+							onConfirm();
+						}
+					}),
+					label({ text: "", width: "1w" })
+				]
+			})
+		]
+	});
 }
 
 function openConflictWindow(_imported: ParsedData, conflicts: ConflictSummary, onResolved: (keepNew: boolean) => void): void {
@@ -301,11 +384,25 @@ export function openExportWindow(): void {
 						colour: Colour.SaturatedGreen, colourDark: Colour.GrassGreenDark, colourLight: Colour.BrightGreen,
 						onClick: () => {
 							const name = nameInput.get().trim();
-							if (!name) return;
-							const exports = loadSavedExports();
-							exports[name] = serializeCurrentData();
-							writeSavedExports(exports);
-							handle?.close();
+							if (!name) {
+								showError("No name", "Enter a name to save the export under.");
+								return;
+							}
+							const save = (): void => {
+								const exports = loadSavedExports();
+								exports[name] = serializeCurrentData();
+								writeSavedExports(exports);
+								handle?.close();
+							};
+							if (Object.prototype.hasOwnProperty.call(loadSavedExports(), name)) {
+								openConfirmWindow("export-overwrite-confirm", "Overwrite Export", [
+									"{WHITE}An export with this name already exists:",
+									`{WHITE}${name}`,
+									"{WHITE}Replace it with the current data?"
+								], "{RED}Overwrite", save);
+								return;
+							}
+							save();
 						}
 					})
 				]
@@ -326,32 +423,53 @@ export function openImportWindow(): void {
 	exportNames = Object.keys(loadSavedExports());
 	exportsListStore.set(exportNames.map(n => [n]));
 
-	function getSelectedSerialized(): string | undefined {
-		if (!selectedName) return undefined;
-		return loadSavedExports()[selectedName];
+	/** Reads the selected export, showing an error when nothing is selected or it cannot be read. */
+	function readSelectedExport(): ParsedData | undefined {
+		if (!selectedName) {
+			showError("No export selected", "Select an export from the list first.");
+			return undefined;
+		}
+		const serialized = loadSavedExports()[selectedName];
+		const imported = typeof serialized === "string" ? parseExport(serialized) : undefined;
+		if (!imported) {
+			showError("Import failed", `The export "${selectedName}" could not be read. Nothing was imported.`);
+		}
+		return imported;
 	}
 
 	function doOverwrite(): void {
-		const serialized = getSelectedSerialized();
-		if (!serialized) return;
-		const imported = parseExport(serialized);
+		const name = selectedName;
+		const imported = readSelectedExport();
 		if (!imported) return;
-		handle?.close();
-		applyOverwrite(imported);
+		openConfirmWindow("import-overwrite-confirm", "Import Overwrite", [
+			"{WHITE}Are you sure?",
+			"{WHITE}This replaces all current fireworks data with:",
+			`{WHITE}${name}`,
+			...newerVersionWarning(imported.version)
+		], "{RED}Yes", () => {
+			handle?.close();
+			applyOverwrite(imported);
+		});
 	}
 
 	function doAdd(): void {
-		const serialized = getSelectedSerialized();
-		if (!serialized) return;
-		const imported = parseExport(serialized);
+		const imported = readSelectedExport();
 		if (!imported) return;
-		const conflicts = findConflicts(imported);
-		handle?.close();
-		if (hasConflicts(conflicts)) {
-			openConflictWindow(imported, conflicts, keepNew => applyMerge(imported, keepNew));
-		} else {
-			applyMerge(imported, false);
+		const add = (): void => {
+			const conflicts = findConflicts(imported);
+			handle?.close();
+			if (hasConflicts(conflicts)) {
+				openConflictWindow(imported, conflicts, keepNew => applyMerge(imported, keepNew));
+			} else {
+				applyMerge(imported, false);
+			}
+		};
+		const warning = newerVersionWarning(imported.version);
+		if (warning.length > 0) {
+			openConfirmWindow("import-newer-version", "Newer Fireworks Plugin Version", warning, "Import anyway", add);
+			return;
 		}
+		add();
 	}
 
 	function doDelete(): void {

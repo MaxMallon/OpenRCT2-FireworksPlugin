@@ -1,7 +1,7 @@
 import { Colour, store } from "openrct2-flexui";
 import { ColourOverrideSlot, ColourSequence } from "./structures/ColourStructures";
 import { defaultColourSequences, deserializeParkState, serializeParkState } from "./parkStorage";
-import type { PlaybackState, SerializedPlayerState, SerializedShowPlayerState, SerializedExplosion, SerializedEditorStates } from "./parkStorage";
+import type { PlaybackState, SerializedPlayerState, SerializedShowPlayerState, SerializedExplosion, SerializedEditorStates, UndecodedParkItems } from "./parkStorage";
 import { Effect, EmitterEffect } from "./structures/Effect";
 import { Shell, GroundEffect } from "./structures/Firework";
 import { LaunchSite } from "./structures/LaunchSite";
@@ -15,6 +15,7 @@ import { openNewerPluginVersionWarningWindow } from "../ui/newerPluginVersionWar
 // Everything that needs to be saved to file
 
 const parkStorageKey = "fireworks-plugin-state";
+const unreadableParkStorageKey = "fireworks-plugin-state-unreadable";
 
 export const launchSites: LaunchSite[] = [];
 export const launchSitesRevision = store(0);
@@ -51,6 +52,11 @@ export let externalShowTriggerActive: boolean = false;
 let isRestoringParkState = false;
 // Runtime only: true once the park has saved plugin data or the user has defined something.
 let pluginUsed = false;
+// Stored items that could not be decoded when the park was loaded; saved back as they were.
+let undecodedItems: UndecodedParkItems = {};
+// The park's stored state when it could not be read at all. While set, saving leaves the stored state alone
+// until the user defines something, and then keeps this copy under its own key.
+let unreadableRawState: string | undefined = undefined;
 
 function markPluginUsed(): void
 {
@@ -300,6 +306,21 @@ export function resetPersistentStateToDefaults(): void
 	launchSitesRevision.set(0);
 	clearTransientState();
 	pluginUsed = false;
+	undecodedItems = {};
+}
+
+function warnParkStateUnreadable(): void
+{
+	const title = "Fireworks data could not be read";
+	const message = "The fireworks stored in this park could not be read and are left untouched. They are only replaced if you define new fireworks here and save.";
+	// A headless server has no ui; the console is all there is.
+	if (typeof ui !== "undefined")
+	{
+		ui.showError(title, message);
+		return;
+	}
+
+	console.log(`Warning: ${title}: ${message}`);
 }
 
 export function saveParkState(): void
@@ -313,6 +334,18 @@ export function saveParkState(): void
 	if (!storage)
 	{
 		return;
+	}
+
+	if (unreadableRawState !== undefined)
+	{
+		// Nothing was defined since the load, so the state that could not be read stays as it is.
+		if (!pluginUsed)
+		{
+			return;
+		}
+
+		storage.set(unreadableParkStorageKey, unreadableRawState);
+		unreadableRawState = undefined;
 	}
 
 	// Overwrite any previously saved data so older parks get cleaned.
@@ -342,7 +375,8 @@ export function saveParkState(): void
 			showPlayers: _getShowPlayerSnapshot ? _getShowPlayerSnapshot() : undefined,
 			externalShowTriggerActive
 		},
-		editors
+		editors,
+		undecoded: undecodedItems
 	}));
 }
 
@@ -351,6 +385,7 @@ export function loadParkState(): void
 	const storage = getParkStorage();
 	resetPersistentStateToDefaults();
 	pluginUsed = false;
+	unreadableRawState = undefined;
 
 	if (!storage)
 	{
@@ -363,10 +398,11 @@ export function loadParkState(): void
 		return;
 	}
 
+	let readable = false;
 	isRestoringParkState = true;
 	try
 	{
-		deserializeParkState(rawState, {
+		readable = deserializeParkState(rawState, {
 			setLaunchSites,
 			setLoadMap,
 			setShellMap,
@@ -382,16 +418,22 @@ export function loadParkState(): void
 					warnIfParkUsesNewerPluginVersion(version);
 				}
 			},
+			setUndecodedItems: (items: UndecodedParkItems) => { undecodedItems = items; },
 			restorePlaybackState: (playback: PlaybackState) => {
 				effectTick = isFinite(playback.ticks) ? Math.max(0, Math.floor(playback.ticks)) : 0;
 				fireworkEffectsActive = !!playback.fireworkEffectsActive;
 				interruptWhenTooManyParticles = playback.interruptWhenTooManyParticles !== false;
 				externalShowTriggerActive = !!playback.externalShowTriggerActive;
-				if (_restorePlayersFromSnapshot) {
-					_restorePlayersFromSnapshot(playback);
+				// The show schedule is restored even when the running effects cannot be.
+				try {
+					if (_restorePlayersFromSnapshot) {
+						_restorePlayersFromSnapshot(playback);
+					}
 				}
-				if (_restoreShowPlayer) {
-					_restoreShowPlayer(playback);
+				finally {
+					if (_restoreShowPlayer) {
+						_restoreShowPlayer(playback);
+					}
 				}
 			},
 			restoreEditorState: (editors, decodeEffectFn) => {
@@ -401,10 +443,28 @@ export function loadParkState(): void
 			}
 		});
 	}
-	finally
+	catch (error)
 	{
-		isRestoringParkState = false;
+		console.log(`Fireworks: failed to load park state: ${error}`);
+		readable = false;
 	}
+
+	if (!readable)
+	{
+		// Start from an empty state rather than a partly loaded one, and keep what is stored.
+		try
+		{
+			resetPersistentStateToDefaults();
+		}
+		catch (error)
+		{
+			console.log(`Fireworks: failed to reset after an unreadable park state: ${error}`);
+		}
+		unreadableRawState = rawState;
+		warnParkStateUnreadable();
+	}
+
+	isRestoringParkState = false;
 }
 
 export function getLoadMap(): Map<string, Load> { return loadMap; }
