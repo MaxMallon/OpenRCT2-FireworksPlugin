@@ -18,9 +18,9 @@ const explanation: ExplanationParagraph[] = [
 	{ term: "Comets Burst At End", description: "Lets the comets pop into a small burst\nat the end", height: 28 },
 	{ term: "Colour pattern", description: "Determines the sequence and arrangement\nof colours", height: 28 },
 	{ term: "   solid", description: "A ring of one colour", height: 14 },
-	{ term: "   solid-transition", description: "A ring of one colour that changes colour\nhalfway through", height: 28 },
+	{ term: "   solid-transition", description: "A ring of one colour that changes colour\npartway through", height: 28 },
 	{ term: "   2-col", description: "A ring of alternating two colours", height: 14 },
-	{ term: "   2-col-transition", description: "A ring of alternating two colours that\nchange halfway through", height: 28 },
+	{ term: "   2-col-transition", description: "A ring of alternating two colours that\nchange partway through", height: 28 },
 	{ term: "   colour-sequence", description: "A ring of colours arranged according to a\nsequence", height: 28 },
 	{ term: "Trail 1", description: "Colour one of the trail", height: 14 },
 	{ term: "Trail 2", description: "Colour two of the trail", height: 14 },
@@ -114,7 +114,7 @@ export function openRingEffectWindow(effect: RingEffect | undefined, onSave: (ef
 			...colourRows
 		],
 		onSave: () => {
-			applyLoadColoursEditor(colours);
+			applyLoadColoursEditor(colours, usesSequence);
 			onSave(new RingEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours, azimuth.get(), tilt.get(), trail.get(), microburst.get(), trailDensity.get(), trailWidth.get(), randomAngle.get(), trailLength.get()));
 		}
 	});

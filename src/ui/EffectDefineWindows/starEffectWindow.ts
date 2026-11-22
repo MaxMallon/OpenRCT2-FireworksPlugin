@@ -15,8 +15,8 @@ const explanation: ExplanationParagraph[] = [
 	{ term: "Colour pattern", description: "Determines the sequence and arrangement\nof colours", height: 28 },
 	{ term: "   one-pair", description: "Star made of a single type of particle", height: 14 },
 	{ term: "   2-halves", description: "Two halve stars of different colours", height: 14 },
-	{ term: "   2-mixed", description: "Two colours mixed randomly", height: 14 },
-	{ term: "   3-mixed", description: "Three colours mixed randomly", height: 14 },
+	{ term: "   2-mixed", description: "Two colours alternating evenly", height: 14 },
+	{ term: "   3-mixed", description: "Three colours alternating evenly", height: 14 },
 	{ term: "   random", description: "Using a colour sequence in random order", height: 14 },
 	{ term: "   2-layer-gumball", description: "A star with an innard of one colour\nand an outer layer of another colour", height: 28 },
 	{ term: "   3-layer-gumball", description: "A star with three inside-outside\nlayers of colours, like a gumball", height: 28 },
@@ -110,7 +110,7 @@ export function openStarEffectWindow(effect: StarEffect | undefined, onSave: (ef
 			...colourRows
 		],
 		onSave: () => {
-			applyLoadColoursEditor(colours);
+			applyLoadColoursEditor(colours, usesSequence);
 			onSave(new StarEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours, spikeLength.get(), azimuth.get(), tilt.get(), randomAngle.get()));
 		}
 	});

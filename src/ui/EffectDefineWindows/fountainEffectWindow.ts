@@ -24,8 +24,8 @@ const fountainExplanation: ExplanationParagraph[] = [
 	{ term: "Edit", description: "Opens the window to edit the selected phase.", height: 14 },
 	{ term: "Clone", description: "Duplicates the selected phase and inserts\nit right after.", height: 28 },
 	{ term: "Delete", description: "Deletes the selected phase.", height: 14 },
-	{ term: "^", description: "Moves the selected phase 1 postion up.", height: 14 },
-	{ term: "v", description: "Moves the selected phase 1 postion up.", height: 14 },
+	{ term: "^", description: "Moves the selected phase 1 position up.", height: 14 },
+	{ term: "v", description: "Moves the selected phase 1 position down.", height: 14 },
 	
 	
 ];
@@ -85,6 +85,33 @@ function openFountainPhaseWindow(phase: FountainEffectPhase | undefined, onSave:
 			));
 		}
 	});
+}
+
+function clonePhase(phase: FountainEffectPhase): FountainEffectPhase
+{
+	return new FountainEffectPhase(
+		phase.density,
+		phase.maxHeight,
+		phase.colour1,
+		phase.colour2,
+		phase.colour3,
+		phase.crackleColour,
+		phase.crackle,
+		phase.angularSize,
+		phase.tilt,
+		phase.azimuth,
+		phase.duration
+	);
+}
+
+/** Replaces `original` in the list with `updated`. The list is returned unchanged when `original` is no longer in it. */
+export function replacePhase(phases: FountainEffectPhase[], original: FountainEffectPhase, updated: FountainEffectPhase): FountainEffectPhase[]
+{
+	const index = phases.indexOf(original);
+	if (index < 0) return phases;
+	const next = [...phases];
+	next[index] = updated;
+	return next;
 }
 
 interface FountainPreset {
@@ -150,7 +177,7 @@ export function openFountainEffectWindow(effect: FountainEffect | undefined, onS
 		if (index === 0) return;
 		const preset = fountainPresets[index - 1];
 		if (!preset) return;
-		phases.set([...preset.phases]);
+		phases.set(preset.phases.map(clonePhase));
 		selectedPhaseIndex.set(undefined);
 	};
 
@@ -167,10 +194,9 @@ export function openFountainEffectWindow(effect: FountainEffect | undefined, onS
 		if (typeof idx !== "number") return;
 		const phase = phases.get()[idx];
 		if (!phase) return;
+		// The phase is found again by identity on save, as the list can change while its window is open
 		openFountainPhaseWindow(phase, updated => {
-			const next = [...phases.get()];
-			next[idx] = updated;
-			phases.set(next);
+			phases.set(replacePhase(phases.get(), phase, updated));
 		});
 	};
 
@@ -187,19 +213,7 @@ export function openFountainEffectWindow(effect: FountainEffect | undefined, onS
 		const phase = phases.get()[idx];
 		if (!phase) return;
 		const next = [...phases.get()];
-		next.splice(idx + 1, 0, new FountainEffectPhase(
-			phase.density,
-			phase.maxHeight,
-			phase.colour1,
-			phase.colour2,
-			phase.colour3,
-			phase.crackleColour,
-			phase.crackle,
-			phase.angularSize,
-			phase.tilt,
-			phase.azimuth,
-			phase.duration
-		));
+		next.splice(idx + 1, 0, clonePhase(phase));
 		phases.set(next);
 		selectedPhaseIndex.set(idx + 1);
 	};
@@ -298,6 +312,11 @@ export function openFountainEffectWindow(effect: FountainEffect | undefined, onS
 			})
 		],
 		onSave: () => {
+			if (phases.get().length === 0)
+			{
+				ui.showError("No phases", "A fountain effect needs at least one phase.");
+				return false;
+			}
 			const totalDuration = phases.get().reduce((sum, p) => sum + p.duration, 0);
 			onSave(new FountainEffect(
 				phases.get(),
@@ -305,6 +324,7 @@ export function openFountainEffectWindow(effect: FountainEffect | undefined, onS
 				effect?.position ?? "",
 				effect?.currentPhaseIndex ?? -1
 			));
+			return true;
 		}
 	});
 }

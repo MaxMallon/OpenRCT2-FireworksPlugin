@@ -14,8 +14,8 @@ const explanation: ExplanationParagraph[] = [
 	{ term: "Colour pattern", description: "Determines the sequence and arrangement\nof colours", height: 28 },
 	{ term: "   one-pair", description: "Diabolo made of a single type of particle", height: 14 },
 	{ term: "   2-halves", description: "Two halves of different colours", height: 14 },
-	{ term: "   2-mixed", description: "Two colours mixed randomly", height: 14 },
-	{ term: "   3-mixed", description: "Three colours mixed randomly", height: 14 },
+	{ term: "   2-mixed", description: "Two colours alternating evenly", height: 14 },
+	{ term: "   3-mixed", description: "Three colours alternating evenly", height: 14 },
 	{ term: "   random", description: "Using a colour sequence in random order", height: 14 },
 	{ term: "   blinking-uniform-1zone", description: "A blinking diabolo", height: 14 },
 	{ term: "   blinking-uniform-2zones", description: "A blinking diabolo of two halves", height: 14 },
@@ -102,7 +102,7 @@ export function openDiaboloEffectWindow(effect: DiaboloEffect | undefined, onSav
 			...colourRows
 		],
 		onSave: () => {
-			applyLoadColoursEditor(colours);
+			applyLoadColoursEditor(colours, usesSequence);
 			onSave(new DiaboloEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours, azimuth.get(), tilt.get(), randomAngle.get()));
 		}
 	});

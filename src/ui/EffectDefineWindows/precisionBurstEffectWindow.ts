@@ -33,6 +33,11 @@ const explanation: ExplanationParagraph[] = [
 const addItemLabels = ["Add Item", "Spray", "Comet", "Load"];
 const addItemTypes: PrecisionBurstItemType[] = ["Spray", "Comet", "Load"];
 
+/** A number for the item list, without the floating-point noise of repeated steps (such as 0.30000000000000004). */
+export function formatListNumber(value: number): string {
+	return `${Math.round(value * 1000) / 1000}`;
+}
+
 interface PrecisionBurstPreset {
 	label: string;
 	items: PrecisionBurstItem[];
@@ -362,7 +367,7 @@ export function openPrecisionBurstEffectWindow(effect: PrecisionBurstEffect | un
 						}),
 						listview({
 							items: compute(items, isItemDeleteMode, (entries, deleteMode) => entries.map(item => {
-								const values = [item.type, precisionBurstItemSprite(item), `${item.azimuth}`, `${item.tilt}`, `${item.speed}`, `${item.lifetime}`];
+								const values = [item.type, precisionBurstItemSprite(item), formatListNumber(item.azimuth), formatListNumber(item.tilt), formatListNumber(item.speed), `${item.lifetime}`];
 								return deleteMode ? values.map(value => `{RED}${value}`) : values;
 							})),
 							columns: [

@@ -33,7 +33,7 @@ export function openMicroBurstEffectWindow(effect: MicroBurstEffect | undefined,
 			...colourRows
 		],
 		onSave: () => {
-			applyLoadColoursEditor(colours);
+			applyLoadColoursEditor(colours, false);
 			onSave(new MicroBurstEffect(colours.colours, speedMultiplier.get()));
 		}
 	});

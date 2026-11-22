@@ -9,7 +9,7 @@ import { openEffectEditorWindowForEffect, openEffectEditorWindowForType } from "
 
 const explanation: ExplanationParagraph[] = [
 	{ text: "A small rocket that accelerates upwards and\nbursts into a single effect at the end of its flight.", height: 28 },
-	{ term: "Effect", description: "Payload fired at the end. Size limits:\nM for sphere, star, ring and diabolo;\nS for flying fish, palm, spray burst and crackle.\nMicro Burst uses normal limits.", height: 56 },
+	{ term: "Effect", description: "Payload fired at the end. Size limits:\nM for sphere, star, ring, diabolo and crackle;\nS for flying fish, palm and spray burst.\nMicro Burst uses normal limits.", height: 56 },
 	{ term: "Edit", description: "Edit the selected burst effect", height: 14 },
 	{ term: "Thrust Build Time", description: "Ticks for thrust to build from 0 to 3g", height: 14 },
 	{ term: "Burn Time", description: "Length of the burn phase.", height: 14 },
@@ -73,7 +73,7 @@ export function openRocketEffectWindow(effect: RocketEffect | undefined, onSave:
 	let isReopening = false;
 
 	const buildRocket = (): RocketEffect => {
-		applyLoadColoursEditor(colours);
+		applyLoadColoursEditor(colours, false);
 		return new RocketEffect(colours.colours, thrustBuildTime.get(), burnTime.get(), coastTime.get(), payload, trailDensity.get(), trailWidth.get(), trailLength.get(), azimuth.get(), tilt.get(), randomness.get());
 	};
 

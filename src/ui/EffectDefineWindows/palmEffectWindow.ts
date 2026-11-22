@@ -8,7 +8,7 @@ const explanation: ExplanationParagraph[] = [
 	{ term: "Density", description: "Affects number of comets", height: 14 },
 	{ term: "Size", description: "Physical size of effect, affects duration\nof the effect", height: 28 },
 	{ term: "Extra Longevity", description: "Additional persistence in ticks", height: 14 },
-	{ term: "Comets Burst Crackle", description: "Each comet ends in a crackle", height: 14 },
+	{ term: "Comet Bursts Crackle", description: "Each comet ends in a crackle", height: 14 },
 	{ term: "Comet Head Big", description: "Gives the comets a larger cluster head\ninstead of a single particle", height: 28 },
 	{ term: "Azimuth", description: "Orientation of the effect in the horizontal plane", height: 14 },
 	{ term: "Tilt", description: "Orientation of the effect in the vertical plane", height: 14 },
@@ -18,8 +18,8 @@ const explanation: ExplanationParagraph[] = [
 	{ term: "Comet Trail Length", description: "Lifetime of comet trail particles (5-40 ticks)", height: 14 },
 	{ term: "Colour pattern", description: "Determines the sequence and arrangement\nof colours", height: 28 },
 	{ term: "   comets-one-type", description: "One set of colours for the comets", height: 14 },
-	{ term: "   comets-two-halves", description: "One set of colours for comets fired up,\nand one for the ones down", height: 28 },
-	{ term: "   comets-mixed", description: "Two sets of colours, to be mixed randomly", height: 14 },
+	{ term: "   comets-2-halves", description: "One set of colours for comets fired up,\nand one for the ones down", height: 28 },
+	{ term: "   comets-mixed", description: "Two sets of colours, alternating per comet", height: 14 },
 ];
 
 export function openPalmEffectWindow(effect: PalmEffect | undefined, onSave: (effect: Effect) => void, isEditing: boolean = effect !== undefined, onClose?: () => void, sizeLimit: EffectSizeLimit = EffectSizeLimit.None): void
@@ -117,7 +117,7 @@ export function openPalmEffectWindow(effect: PalmEffect | undefined, onSave: (ef
 			...colourRows
 		],
 		onSave: () => {
-			applyLoadColoursEditor(colours);
+			applyLoadColoursEditor(colours, false);
 			onSave(new PalmEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours, crackle.get(), bigHead.get(), trailDensity.get(), trailWidth.get(), azimuth.get(), tilt.get(), randomAngle.get(), effect?.sprayAngle ?? 2, effect?.verticalSpread ?? 0.92, trailLength.get()));
 		}
 	});

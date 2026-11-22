@@ -1,17 +1,26 @@
 import { Colour } from "openrct2-flexui";
-import { LoadColours } from "../../ColourStructures";
+import { ColourOverridable, LoadColours } from "../../ColourStructures";
 import { counterGravity1sec, tileSize, zScaleOffset } from "../../../helpers";
 import { SpawnLight } from "../../../particleSpawner";
-import { EmitterEffect, EffectType } from "../../Effect";
+import { ColourOverrideResolver, EmitterEffect, EffectType } from "../../Effect";
 import { GetColouredEffectSprite, sprite } from "../../../../img/images";
 
 export class CrackleEffect extends EmitterEffect
 {
 	override readonly className: string = "CrackleEffect";
 
-	constructor(public size: number, public physicalSize: number, public delay: number, public fullDelay: number = delay, public colour: Colour, public extraLongevity: number, duration: number = extraLongevity + 8 * physicalSize,  timeLeft: number = duration, public posOri: CoordsXYZ = { x: 0, y: 0, z: 0 })
+	/** Overridable by sequence entries when the crackle is an effect of its own; a plain colour when another effect makes it. */
+	public colour: ColourOverridable;
+
+	constructor(public size: number, public physicalSize: number, public delay: number, public fullDelay: number = delay, colour: Colour | ColourOverridable, public extraLongevity: number, duration: number = extraLongevity + 8 * physicalSize,  timeLeft: number = duration, public posOri: CoordsXYZ = { x: 0, y: 0, z: 0 })
 	{
 		super(EffectType.Crackle, duration, timeLeft,  0 as unknown as LoadColours, posOri);
+		this.colour = ColourOverridable.fromParkData(colour);
+	}
+
+	override applyColourOverride(resolve: ColourOverrideResolver): void
+	{
+		this.colour = resolve(this.colour);
 	}
 
 	static fromParkData(effect: any): CrackleEffect
@@ -55,7 +64,7 @@ export class CrackleEffect extends EmitterEffect
 				x-= 0.5 * ((this.duration - this.timeLeft) + this.fullDelay);
 				y-= 0.5 * ((this.duration - this.timeLeft) + this.fullDelay);
 				z += this.fullDelay * 2.5;
-				SpawnLight({x, y, z}, { x: 0, y: 0, z: counterGravity1sec}, this.colour, this.colour, 5);
+				SpawnLight({x, y, z}, { x: 0, y: 0, z: counterGravity1sec}, this.colour.colour, this.colour.colour, 5);
 			}
 			
 		}		
@@ -63,6 +72,6 @@ export class CrackleEffect extends EmitterEffect
 	}
 
 	override GetSpriteString(): string {
-		return sprite(GetColouredEffectSprite("effectCrackle", this.colour));
+		return sprite(GetColouredEffectSprite("effectCrackle", this.colour.colour));
 	}
 }

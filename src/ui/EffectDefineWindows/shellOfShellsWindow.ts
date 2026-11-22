@@ -14,13 +14,13 @@ const explanation: ExplanationParagraph[] = [
 	{ term: "   mono-colour-spheres", description: "Spheres of solid colours using Colour 1-6", height: 14 },
 	{ term: "   mono-colour-stars", description: "Stars of solid colours using Colour 1-6", height: 14 },
 	{ term: "   duo-colour-spheres", description: "Spheres of two colours mixed using random\ncombinations of Colour 1-6", height: 28 },
-	{ term: "   duo-colour-stars", description: "Spheres of two colours mixed using random\ncombinations of Colour 1-6", height: 28 },
+	{ term: "   duo-colour-stars", description: "Stars of two colours mixed using random\ncombinations of Colour 1-6", height: 28 },
 	{ term: "   custom-load", description: "Select up to four of your own saved loads.\nYou cannot select loads with 'shell-of-shells'\neffects as subshells themselves.", height: 36 },
 	{ term: "Sub Shell Density", description: "Affects number of particles of sub shells", height: 14 },
 	{ term: "Sub Shell Size", description: "Affects physical size of sub shells", height: 14 },
 	{ term: "Size", description: "Physical Size over which sub shells are\nlaunched", height: 28 },
 	{ term: "Sub Shells", description: "Exact number of sub shells", height: 14 },
-	{ term: "Extra Longevity", description: "Additional persistence in ticks before\nsub shells explode", height: 28 },
+	{ term: "Extra Longevity", description: "Additional persistence in ticks of the sub\nshell bursts. Not used with custom-load", height: 28 },
 	{ term: "Heads", description: "Colour of the the launched subshells", height: 14 },
 ];
 
@@ -170,11 +170,12 @@ export function openShellOfShellsEffectWindow(effect: ShellOfShellsEffect | unde
 			if (pattern === "custom-load" && subLoads.get().length === 0)
 			{
 				showError("Invalid custom loads", "A custom-load shell of shells effect needs at least one load.");
-				return;
+				return false;
 			}
 
-			applyLoadColoursEditor(colours);
+			applyLoadColoursEditor(colours, false);
 			onSave(new ShellOfShellsEffect(subSize.get(), subPhysicalSize.get(), physicalSize.get(), numberSubShots.get(), extraLongevity.get(), colours.colours, subLoads.get().map(cloneShellLoad)));
+			return true;
 		}
 	});
 }

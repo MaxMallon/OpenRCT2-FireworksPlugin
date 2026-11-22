@@ -1,6 +1,7 @@
 import { Colour, store } from "openrct2-flexui";
 import { CrackleEffect } from "../../fireworks/structures/effects/EmitterEffects/crackleEffect";
 import { openEffectWindow, createColourPickerRow, createEffectSizePresetRow, createNumberRow, EffectSizeLimit, ExplanationParagraph, getEffectSizeLimitPreset, getVisibleEffectSizePresets } from "./effectWindowTemplate";
+import { ColourOverridable } from "../../fireworks/structures/ColourStructures";
 import { Effect } from "../../fireworks/structures/Effect";
 
 const explanation: ExplanationParagraph[] = [
@@ -16,7 +17,7 @@ export function openCrackleEffectWindow(effect: CrackleEffect | undefined, onSav
 	const size = store(effect?.size ?? 40);
 	const physicalSize = store(effect?.physicalSize ?? 2.5);
 	const delay = store(effect?.delay ?? 1);
-	const colour = store(effect?.colour ?? Colour.BrightYellow);
+	const colour = store(ColourOverridable.fromParkData(effect?.colour ?? Colour.BrightYellow));
 	const extraLongevity = store(effect?.extraLongevity ?? 20);
 	const sizePresets = [
 		{ label: "S", size: 20, physicalSize: 1.5, extraLongevity: 0 },
@@ -30,8 +31,6 @@ export function openCrackleEffectWindow(effect: CrackleEffect | undefined, onSav
 		physicalSize.set(Math.min(physicalSize.get(), limitPreset.physicalSize));
 		extraLongevity.set(Math.min(extraLongevity.get(), limitPreset.extraLongevity));
 	}
-	const duration = store(effect?.duration ?? (extraLongevity.get() + 8 * physicalSize.get()));
-	const timeLeft = store(effect?.timeLeft ?? duration.get());
 	const posX = store(effect?.posOri.x ?? 0);
 	const posY = store(effect?.posOri.y ?? 0);
 	const posZ = store(effect?.posOri.z ?? 0);
@@ -54,7 +53,8 @@ export function openCrackleEffectWindow(effect: CrackleEffect | undefined, onSav
 			createColourPickerRow("Colour", colour),
 		],
 		onSave: () => {
-			onSave(new CrackleEffect(size.get(), physicalSize.get(), delay.get(), delay.get(), colour.get(), extraLongevity.get(), duration.get(), timeLeft.get(),{ x: posX.get(), y: posY.get(), z: posZ.get() }));
+			// Duration and time left are left to the effect, which derives them from the size and longevity being saved
+			onSave(new CrackleEffect(size.get(), physicalSize.get(), delay.get(), delay.get(), colour.get(), extraLongevity.get(), undefined, undefined, { x: posX.get(), y: posY.get(), z: posZ.get() }));
 		}
 	});
 }
