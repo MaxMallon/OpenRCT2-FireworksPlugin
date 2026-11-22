@@ -17,7 +17,8 @@ export class CometEffect extends BurstEffect {
 	}
 
 	override getDuration(): number {
-		return this.timeTillStall + this.extraLongevity * 1.5 + 20;
+		// Flight time of the comet, plus a margin for its fading trail
+		return this.extraLongevity + this.timeTillStall * 1.5 + 20;
 	}
 
 	override Make(posOri: CoordsXYZ, _velocity: CoordsXYZ): BurstEffect | undefined {

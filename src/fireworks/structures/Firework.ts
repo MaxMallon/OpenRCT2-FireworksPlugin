@@ -56,12 +56,18 @@ export class GroundEffect extends Firework {
     constructor(public effects: Effect[] = [], name: string = "", public position: string = "", public positionCoords?: CoordsXYZ, public positionOffset?: CoordsXYZ) { super(name); }
 
     isValid(ctx: ValidationContext, issues: ValidationIssue[], path: string): boolean {
+        let valid = true;
         const siteName = this.position.trim();
         if (siteName && !ctx.launchSites.some(s => s.name === siteName)) {
             issues.push({ path, problem: `Launch site "${siteName}" not found` });
-            return false;
+            valid = false;
         }
-        return true;
+        for (let i = 0; i < this.effects.length; i++) {
+            if (!this.effects[i].isValid(ctx, issues, `${path} > Effect ${i + 1}`)) {
+                valid = false;
+            }
+        }
+        return valid;
     }
 
     override Light(): boolean {
@@ -305,7 +311,7 @@ export class Shell extends Firework {
 
     override GetSpriteString(): string {
         const mainLoad = this.load.runtimeLoad ?? loadMap.get(this.load.loadName);
-        return  mainLoad?.GetSpriteString() + (this.ascendEffects.length > 0 ? sprite(customImageFor("ascendLoadsPresent")) : "");
+        return (mainLoad?.GetSpriteString() ?? "") + (this.ascendEffects.length > 0 ? sprite(customImageFor("ascendLoadsPresent")) : "");
     }
 }
 

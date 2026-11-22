@@ -2,7 +2,7 @@ import { Colour } from "openrct2-flexui";
 import { counterGravity1sec, DegreeToRad, tilePerSecond } from "../../../helpers";
 import { SpawnLight } from "../../../particleSpawner";
 import { ColourOverridable, LoadColours, ShellColours } from "../../ColourStructures";
-import { ColourOverrideResolver, Effect, EffectType } from "../../Effect";
+import { ColourOverrideResolver, Effect, EffectCloneLoad, EffectType } from "../../Effect";
 import { Shell, ShotHeadType } from "../../Firework";
 import { Load } from "../../Load";
 import { ShellLoad } from "../../ShellLoad";
@@ -35,6 +35,7 @@ export interface PrecisionBurstItem {
 	loadAzimuth: number;
 	loadTilt: number;
 	loadRandomAngle: boolean;
+	runtimeLoad?: Load; // Not persisted; an overridden copy of the load to launch instead of the stored one
 }
 
 export function createPrecisionBurstItem(type: PrecisionBurstItemType): PrecisionBurstItem {
@@ -104,20 +105,45 @@ export class PrecisionBurstEffect extends Effect {
 		}
 	}
 
-	override cloneNestedState(clone: Effect): void {
-		(clone as PrecisionBurstEffect).items = this.items.map(item => ({
-			...item,
-			colour: ColourOverridable.fromParkData(item.colour),
-			trailColour: ColourOverridable.fromParkData(item.trailColour),
-			crackleColour: ColourOverridable.fromParkData(item.crackleColour)
-		}));
+	override cloneNestedState(clone: Effect, cloneLoad: EffectCloneLoad): void {
+		(clone as PrecisionBurstEffect).items = this.items.map(item => {
+			const copy: PrecisionBurstItem = {
+				...item,
+				colour: ColourOverridable.fromParkData(item.colour),
+				trailColour: ColourOverridable.fromParkData(item.trailColour),
+				crackleColour: ColourOverridable.fromParkData(item.crackleColour)
+			};
+			if (item.runtimeLoad) copy.runtimeLoad = cloneLoad(item.runtimeLoad);
+			return copy;
+		});
+	}
+
+	override applyNestedLoadOverrides(resolveLoad: (name: string) => Load | undefined, applyLoad: (load: Load) => Load): void {
+		for (const item of this.items) {
+			if (item.type !== "Load") continue;
+			const sourceLoad = item.runtimeLoad ?? resolveLoad(item.loadName);
+			if (sourceLoad) item.runtimeLoad = applyLoad(sourceLoad);
+		}
+	}
+
+	override toParkData(): any {
+		return {
+			...super.toParkData(),
+			items: this.items.map(PrecisionBurstEffect.withoutRuntimeLoad)
+		};
+	}
+
+	private static withoutRuntimeLoad(item: PrecisionBurstItem): PrecisionBurstItem {
+		const persisted = { ...item };
+		delete persisted.runtimeLoad;
+		return persisted;
 	}
 
 	static fromParkData(effect: any): PrecisionBurstEffect {
 		const items = Array.isArray(effect?.items) ? effect.items.map((item: any) => {
 			const type: PrecisionBurstItemType = item?.type === "Spray" ? "Spray" : item?.type === "Load" ? "Load" : "Comet";
 			const legacySingleParticle = item?.type === "Single Particle";
-			return {
+			return PrecisionBurstEffect.withoutRuntimeLoad({
 				...createPrecisionBurstItem(type),
 				...item,
 				type,
@@ -128,7 +154,7 @@ export class PrecisionBurstEffect extends Effect {
 				trail: legacySingleParticle ? false : item?.trail ?? true,
 				trailLength: item?.trailLength ?? 40,
 				particleCount: item?.particleCount ?? 12
-			};
+			});
 		}) : [];
 		return new PrecisionBurstEffect(items);
 	}
@@ -136,7 +162,11 @@ export class PrecisionBurstEffect extends Effect {
 	override getDuration(): number {
 		return this.items.reduce((duration, item) => {
 			if (item.type === "Load") {
-				return Math.max(duration, item.lifetime + (GetLoadByName(item.loadName)?.getDuration() ?? 0));
+				return Math.max(duration, item.lifetime + ((item.runtimeLoad ?? GetLoadByName(item.loadName))?.getDuration() ?? 0));
+			}
+			// Spray particles live up to 30 ticks beyond the configured lifetime
+			if (item.type === "Spray") {
+				return Math.max(duration, item.lifetime + 30);
 			}
 			return Math.max(duration, item.lifetime + (item.burst || item.crackle ? 40 : 0));
 		}, 0);
@@ -245,7 +275,7 @@ export class PrecisionBurstEffect extends Effect {
 	}
 
 	private makeLoad(posOri: CoordsXYZ, item: PrecisionBurstItem, velocity: CoordsXYZ): void {
-		const shellLoad = new ShellLoad(item.loadName, ShellLoad.explodeAtEnd);
+		const shellLoad = new ShellLoad(item.loadName, ShellLoad.explodeAtEnd, undefined, item.runtimeLoad);
 		const comet = Shell.fromBurst(
 			"",
 			shellLoad,

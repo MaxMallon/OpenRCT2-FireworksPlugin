@@ -41,6 +41,10 @@ export class ShellOfShellsEffect extends BurstEffect {
 
 	override isValid(ctx: ValidationContext, issues: ValidationIssue[], path: string): boolean {
 		let valid = super.isValid(ctx, issues, path);
+		if (this.colours.pattern === "custom-load" && this.subLoads.length === 0) {
+			issues.push({ path, problem: "Shell of Shells uses custom loads but has no load selected" });
+			valid = false;
+		}
 		for (let i = 0; i < this.subLoads.length; i++) {
 			const sl = this.subLoads[i];
 			const subLoadName = sl.loadName.trim();
@@ -86,6 +90,9 @@ export class ShellOfShellsEffect extends BurstEffect {
 		const subShotDelay = 120;
 
 		let effectDuration = this.extraLongevity + this.subPhysicalSize * 35;
+		if (this.colours.pattern === "mono-colour-stars" || this.colours.pattern === "duo-colour-stars") {
+			effectDuration = new StarEffect(this.subSize, this.subPhysicalSize, this.extraLongevity, new LoadColours(), 5).getDuration();
+		}
 		if (this.colours.pattern === "custom-load") {
 			for (const sl of this.subLoads) {
 				const subLoad = sl.runtimeLoad ?? GetLoadByName(sl.loadName);
@@ -97,6 +104,8 @@ export class ShellOfShellsEffect extends BurstEffect {
 	}
 
 	override Make(posOri: CoordsXYZ, _velocity: CoordsXYZ): BurstEffect | undefined {
+		// Without any custom load there is nothing for the sub shells to carry
+		if (this.colours.pattern == "custom-load" && this.subLoads.length === 0) return undefined;
 		for (let i = 0; i < this.numberSubShots; i++) {
 			let x = Math.random() * this.physicalSize - this.physicalSize / 2;
 			let y = Math.random() * this.physicalSize - this.physicalSize / 2;
@@ -148,7 +157,7 @@ export class ShellOfShellsEffect extends BurstEffect {
 		if (this.colours.pattern == "custom-load" && this.subLoads.length > 0) {
 			const subLoad = this.subLoads[0];
 			const load = subLoad.runtimeLoad ?? GetLoadByName(subLoad.loadName);
-			return sprite(GetColouredEffectSprite("effectShellOfShells", Colour.Yellow))  + load?.GetSpriteString();
+			return sprite(GetColouredEffectSprite("effectShellOfShells", Colour.Yellow)) + (load?.GetSpriteString() ?? "");
 		}
 		return sprite(GetColouredEffectSprite("effectShellOfShells", this.colours.getColourList()[0]));
 	}

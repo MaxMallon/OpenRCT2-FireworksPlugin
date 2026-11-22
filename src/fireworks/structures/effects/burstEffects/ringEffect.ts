@@ -80,14 +80,8 @@ export class RingEffect extends BurstEffect {
 					particle = SpawnLightCluster(posOri, velocity, colour, duration, 3);
 					break;
 				case "2-col":
-					if (i % 2 == 0) {
-					SpawnLightCluster(posOri, velocity, this.colours.getColour("head1"), duration, 5);
-						particle = SpawnLightCluster(posOri, velocity, colour, duration, 5);
-					}
-					else {
-					SpawnLightCluster(posOri, velocity, this.colours.getColour("head2"), duration, 5);
-						particle = SpawnLightCluster(posOri, velocity, colour, duration, 5);
-					}
+					colour = this.colours.getColour(i % 2 == 0 ? "head1" : "head2");
+					particle = SpawnLightCluster(posOri, velocity, colour, duration, 5);
 					break;
 				case "2-col-transition":
 					if (i % 2 == 0) {
@@ -120,7 +114,8 @@ export class RingEffect extends BurstEffect {
 				if (!(this.colours.pattern == "colour-sequence" && this.colours.getColour("trail1") == undefined))
 					trailColours = new ShellColours(Colour.Yellow, this.colours.getColour("trail1"), this.colours.getColour("trail2"));
 
-				AddTrailToEmit(duration + 30, this.trailWidth, this.trailDensity, trailColours.trail1Colour.colour, trailColours.trail2Colour.colour, particle, this.trailLength);
+				// The trail lasts exactly as long as the particle it follows
+				AddTrailToEmit(particle.timeToLive, this.trailWidth, this.trailDensity, trailColours.trail1Colour.colour, trailColours.trail2Colour.colour, particle, this.trailLength);
 			}
 
 		}

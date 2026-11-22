@@ -1,0 +1,365 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cloneEffect } from "../src/fireworks/cloneHelpers";
+import { ColourOverridable, LoadColours } from "../src/fireworks/structures/ColourStructures";
+import { GroundEffect, Shell } from "../src/fireworks/structures/Firework";
+import { Load } from "../src/fireworks/structures/Load";
+import { ShellLoad } from "../src/fireworks/structures/ShellLoad";
+import { CometEffect } from "../src/fireworks/structures/effects/burstEffects/cometEffect";
+import { CometFanEffect } from "../src/fireworks/structures/effects/burstEffects/cometFanEffect";
+import { createPrecisionBurstItem, PrecisionBurstEffect } from "../src/fireworks/structures/effects/burstEffects/precisionBurstEffect";
+import { RingEffect } from "../src/fireworks/structures/effects/burstEffects/ringEffect";
+import { ShellOfShellsEffect } from "../src/fireworks/structures/effects/burstEffects/shellOfShellsEffect";
+import { SphereEffect } from "../src/fireworks/structures/effects/burstEffects/sphereEffect";
+import { SprayEffectFromAir } from "../src/fireworks/structures/effects/burstEffects/sprayEffect";
+import { StarEffect } from "../src/fireworks/structures/effects/burstEffects/starEffect";
+import { CrackleEffect } from "../src/fireworks/structures/effects/EmitterEffects/crackleEffect";
+import { FountainEffect, FountainEffectPhase } from "../src/fireworks/structures/effects/EmitterEffects/fountainEffect";
+import { RocketEffect } from "../src/fireworks/structures/effects/EmitterEffects/rocketEffect";
+import { RomanCandleEffect } from "../src/fireworks/structures/effects/EmitterEffects/romanCandleEffect";
+import { TrailEffect } from "../src/fireworks/structures/effects/EmitterEffects/trailEffect";
+import { BatteryEffect, BatteryProjectile } from "../src/fireworks/structures/effects/sequenceEffects/batteryEffect";
+import { DEFAULT_FAN_SETTINGS, FanLaunchMode } from "../src/fireworks/structures/effects/sequenceEffects/fanEffect";
+import type { ValidationContext, ValidationIssue } from "../src/fireworks/usageChecker";
+
+const state = vi.hoisted(() => ({
+	sequences: new Map<string, number[]>(),
+	loads: new Map<string, unknown>(),
+	light: vi.fn(),
+	cluster: vi.fn(),
+	trail: vi.fn()
+}));
+
+vi.mock("../src/img/images", () => ({
+	GetColouredEffectSprite: () => 0,
+	customImageFor: () => 0,
+	sprite: () => "#"
+}));
+
+vi.mock("../src/fireworks/persistent", () => ({
+	GetConfiguredColourSequence: (name: string) => state.sequences.get(name),
+	GetLoadByName: (name: string) => state.loads.get(name),
+	loadMap: state.loads
+}));
+
+vi.mock("../src/fireworks/particleSpawner", () => ({
+	SpawnLight: state.light,
+	SpawnLightCluster: state.cluster
+}));
+
+vi.mock("../src/fireworks/fireworksEffectsPlayer", () => ({
+	AddTrailToEmit: state.trail,
+	AddFireworkToEmit: () => {}
+}));
+
+const origin = { x: 100, y: 100, z: 0 };
+const still = { x: 0, y: 0, z: 0 };
+const particle = (time: number) => ({ id: 1, timeToLive: Math.max(1, Math.floor(time)), x: 1, y: 2, z: 3, acceleration: { x: 0, y: 0, z: 0 } });
+const context = (overrides: Partial<ValidationContext> = {}): ValidationContext => ({
+	colourSequences: [],
+	loadMap: new Map(),
+	shellMap: new Map(),
+	groundEffectMap: new Map(),
+	sequenceMap: new Map(),
+	launchSites: [],
+	...overrides
+});
+
+beforeEach(() => {
+	state.sequences.clear();
+	state.loads.clear();
+	state.light.mockReset().mockImplementation((_pos, _velocity, _c0, _c1, time) => particle(time));
+	state.cluster.mockReset().mockImplementation((_pos, _velocity, _colour, time) => particle(time));
+	state.trail.mockReset();
+});
+afterEach(() => {
+	vi.restoreAllMocks();
+});
+
+describe("rocket payload", () => {
+	const rocket = () => new RocketEffect(
+		new LoadColours([], "", false, "solid", { head: 1, trail1: 2, trail2: 3 }), 10, 40, 40,
+		new SphereEffect(10, 2, 0, new LoadColours([], "", false, "one-pair", { colour1: new ColourOverridable(5, true, 1), colour2: 6 }))
+	);
+
+	it("gives a clone its own payload colours", () => {
+		const blueprint = rocket();
+		const clone = cloneEffect(blueprint) as RocketEffect;
+
+		expect(clone.payload).not.toBe(blueprint.payload);
+		expect(clone.payload!.colours).not.toBe(blueprint.payload!.colours);
+
+		clone.applyColourOverride(value => value.overridable ? new ColourOverridable(20, true, value.index) : value);
+
+		expect(clone.payload!.colours.getColour("colour1")).toBe(20);
+		expect(blueprint.payload!.colours.getColour("colour1")).toBe(5);
+	});
+
+	it("validates its payload", () => {
+		const effect = rocket();
+		effect.payload!.colours.sequenceName = "Missing";
+		const issues: ValidationIssue[] = [];
+
+		expect(effect.isValid(context(), issues, "Rocket")).toBe(false);
+		expect(issues[0].problem).toContain("Missing");
+	});
+});
+
+describe("shell of shells with custom loads", () => {
+	const empty = () => new ShellOfShellsEffect(20, 2, 5, 5, 0, new LoadColours([], "", false, "custom-load", { heads: 1 }), []);
+
+	it("fires nothing without any sub-load", () => {
+		expect(() => empty().Make(origin, still)).not.toThrow();
+		expect(state.light).not.toHaveBeenCalled();
+	});
+
+	it("reports the missing sub-load", () => {
+		const issues: ValidationIssue[] = [];
+		expect(empty().isValid(context(), issues, "Load")).toBe(false);
+		expect(issues).toHaveLength(1);
+	});
+
+	it("leaves the sprite string free of missing loads", () => {
+		const effect = new ShellOfShellsEffect(20, 2, 5, 5, 0, new LoadColours([], "", false, "custom-load", { heads: 1 }), [new ShellLoad("Gone")]);
+		expect(effect.GetSpriteString()).toBe("#");
+	});
+});
+
+describe("random colour pairs", () => {
+	it("pairs a final unpaired colour with itself", () => {
+		const colours = new LoadColours([1, 2, 3]);
+		vi.spyOn(Math, "random").mockReturnValue(0.99);
+		expect(colours.getRandomColourPair()).toEqual({ first: 3, second: 3 });
+		vi.spyOn(Math, "random").mockReturnValue(0);
+		expect(colours.getRandomColourPair()).toEqual({ first: 1, second: 2 });
+	});
+
+	it("spawns every particle of a sphere and a star with an odd colour list", () => {
+		const count = (pattern: string, make: (colours: LoadColours) => { Make(pos: CoordsXYZ, velocity: CoordsXYZ): unknown }): number => {
+			state.light.mockClear();
+			make(new LoadColours([1, 2, 3], "", false, pattern, pattern === "one-pair" ? { colour1: 1, colour2: 2 } : {})).Make(origin, still);
+			for (const call of state.light.mock.calls) {
+				expect(call[2]).toBeDefined();
+				expect(call[3]).toBeDefined();
+			}
+			return state.light.mock.calls.length;
+		};
+		const sphere = (colours: LoadColours) => new SphereEffect(20, 2, 0, colours);
+		const star = (colours: LoadColours) => new StarEffect(50, 2, 0, colours, 3);
+
+		expect(count("one-pair", sphere)).toBeGreaterThan(0);
+		expect(count("random", sphere)).toBe(count("one-pair", sphere));
+		expect(count("one-pair", star)).toBeGreaterThan(0);
+		expect(count("random", star)).toBe(count("one-pair", star));
+	});
+});
+
+describe("support effect validation", () => {
+	it("validates its effects", () => {
+		const fan = new CometFanEffect(new LoadColours([], "", false, "solid", { head: 1, trail1: 2, trail2: 3 }), 0, 50, 0.5, 3, 40,
+			{ ...DEFAULT_FAN_SETTINGS, launchMode: FanLaunchMode.MultiSite, siteNames: ["A", "Gone"] });
+		const support = new GroundEffect([fan], "Support", "A");
+		const issues: ValidationIssue[] = [];
+		const sites = [{ name: "A" }] as ValidationContext["launchSites"];
+
+		expect(support.isValid(context({ launchSites: sites }), issues, "Support")).toBe(false);
+		expect(issues).toHaveLength(1);
+		expect(issues[0].problem).toContain("Gone");
+		expect(new GroundEffect([], "Empty", "A").isValid(context({ launchSites: sites }), [], "Empty")).toBe(true);
+	});
+});
+
+describe("ring", () => {
+	const ring = (pattern: string, trail: boolean, microburst = false) => new RingEffect(13, 2, 10,
+		new LoadColours([], "", false, pattern, { head: 9, head1: 1, head2: 2, trail1: 7, trail2: 8 }), 0, 0, trail, microburst);
+
+	it("spawns one cluster per point in that point's colour for 2-col", () => {
+		ring("2-col", false).Make(origin, still);
+
+		const colours = state.cluster.mock.calls.map(call => call[2]);
+		expect(colours.length).toBeGreaterThan(1);
+		colours.forEach((colour, index) => expect(colour).toBe(index % 2 == 0 ? 1 : 2));
+	});
+
+	it("lets a trail last exactly as long as its particle", () => {
+		ring("solid", true).Make(origin, still);
+
+		expect(state.trail).toHaveBeenCalled();
+		state.trail.mock.calls.forEach((call, index) => {
+			const spawned = state.cluster.mock.results[index].value;
+			expect(call[0]).toBe(spawned.timeToLive);
+			expect(call[5]).toBe(spawned);
+		});
+	});
+});
+
+describe("trail", () => {
+	it("follows a live particle", () => {
+		const followed = particle(50);
+		const trail = new TrailEffect(50, 3, 5, 1, 2, followed as unknown as CrashedVehicleParticle);
+		trail.Make(origin, still);
+
+		expect(state.light).toHaveBeenCalled();
+		expect(trail.timeLeft).toBe(49);
+	});
+
+	it("stops when its particle has no lifetime left", () => {
+		const followed = particle(50);
+		const trail = new TrailEffect(50, 3, 5, 1, 2, followed as unknown as CrashedVehicleParticle);
+		followed.timeToLive = 0;
+		trail.Make(origin, still);
+
+		expect(state.light).not.toHaveBeenCalled();
+		expect(trail.timeLeft).toBe(0);
+	});
+
+	it("stops when the entity slot holds a different particle", () => {
+		const followed = particle(50);
+		const trail = new TrailEffect(50, 3, 5, 1, 2, followed as unknown as CrashedVehicleParticle);
+		trail.Make(origin, still);
+		state.light.mockClear();
+		followed.timeToLive = 80;
+		trail.Make(origin, still);
+
+		expect(state.light).not.toHaveBeenCalled();
+		expect(trail.timeLeft).toBe(0);
+	});
+
+	it("stops when restored without its particle", () => {
+		const trail = TrailEffect.fromParkData({ timeLeft: 30, position: { x: 5, y: 5, z: 5 } });
+		trail.Make(origin, still);
+
+		expect(state.light).not.toHaveBeenCalled();
+		expect(trail.timeLeft).toBe(0);
+	});
+});
+
+describe("roman candle", () => {
+	const candle = (shots: number, interval: number, colours = new LoadColours([], "", false, "one-colour", { colour1: 1 })) =>
+		new RomanCandleEffect(shots, interval, 0, 0, 15, 0, colours);
+
+	it("fires every shot, one per interval, within its duration", () => {
+		const effect = candle(120, 1);
+		const ticks: number[] = [];
+		for (let tick = 1; effect.timeLeft > 0; tick++) {
+			const before = state.cluster.mock.calls.length;
+			effect.Make(origin, still);
+			if (state.cluster.mock.calls.length > before) ticks.push(tick);
+		}
+
+		expect(ticks).toHaveLength(120);
+		expect(ticks.slice(0, 4)).toEqual([1, 2, 3, 4]);
+	});
+
+	it("spaces shots by the interval", () => {
+		const effect = candle(3, 4);
+		const ticks: number[] = [];
+		for (let tick = 1; tick <= 12; tick++) {
+			const before = state.cluster.mock.calls.length;
+			effect.Make(origin, still);
+			if (state.cluster.mock.calls.length > before) ticks.push(tick);
+		}
+
+		expect(ticks).toEqual([1, 5, 9]);
+	});
+
+	it("follows edits to its colour sequence", () => {
+		state.sequences.set("Fire", [1, 2]);
+		const effect = candle(2, 1, new LoadColours([], "Fire", false, "colour-sequence", {}));
+		state.sequences.set("Fire", [30, 40]);
+		effect.Make(origin, still);
+		effect.Make(origin, still);
+
+		expect(state.cluster.mock.calls.map(call => call[2])).toEqual([30, 40]);
+	});
+});
+
+describe("crackle", () => {
+	it("restores at its anchor when saved during the start delay", () => {
+		const running = cloneEffect(new CrackleEffect(20, 3, 40, 40, 1, 0)) as CrackleEffect;
+		running.position = { x: 500, y: 600, z: 70 };
+		const restored = CrackleEffect.fromParkData(JSON.parse(JSON.stringify(running.toParkData())));
+
+		expect(restored.position).toEqual({ x: 500, y: 600, z: 70 });
+		expect(restored.delay).toBe(40);
+	});
+
+	it("counts its start delay in the duration", () => {
+		expect(new CrackleEffect(20, 3, 40, 40, 1, 0).getDuration()).toBe(40 + 24 + 5);
+	});
+});
+
+describe("fountain", () => {
+	it("does nothing without phases and reports it", () => {
+		const issues: ValidationIssue[] = [];
+		const fountain = FountainEffect.fromParkData({ className: "FountainEffect" });
+
+		expect(fountain.phases).toEqual([]);
+		expect(() => fountain.Make(origin, still)).not.toThrow();
+		expect(fountain.timeLeft).toBe(0);
+		expect(() => fountain.GetSpriteString()).not.toThrow();
+		expect(fountain.isValid(context(), issues, "Fountain")).toBe(false);
+		expect(issues).toHaveLength(1);
+		expect(state.light).not.toHaveBeenCalled();
+	});
+
+	it("is valid with a phase", () => {
+		const fountain = new FountainEffect([new FountainEffectPhase(2, 20, 1, 2, 3, 4, false, 8, 0, 0, 40)], 40, "");
+		expect(fountain.isValid(context(), [], "Fountain")).toBe(true);
+	});
+});
+
+describe("durations match what is fired", () => {
+	const colours = () => new LoadColours([], "", false, "solid", { head: 1, trail1: 2, trail2: 3 });
+
+	it("comet and battery follow the comet's flight time", () => {
+		expect(new CometEffect(0, colours(), 80, 0.5, 3, 0, 0).getDuration()).toBe(80 * 1.5 + 20);
+		expect(new CometEffect(100, colours(), 0, 0.5, 3, 0, 0).getDuration()).toBe(100 + 20);
+
+		const battery = new BatteryEffect(colours(), 2, 2, 4, 5, BatteryProjectile.Comet, 5, 0, 0, 0, false, 0.5, 3, 40, 80, 10);
+		expect(battery.getDuration()).toBe(3 * 5 + 10 + 80 * 1.5 + 20);
+	});
+
+	it("star covers its longest-lived particle", () => {
+		expect(new StarEffect(50, 1, 10, new LoadColours(), 20).getDuration()).toBe(10 + 18 + 15 + 100);
+	});
+
+	it("air spray covers the random tail of its particles", () => {
+		expect(new SprayEffectFromAir(10, { x: 0, y: 0, z: 1 }, 60, 1, 5, 0.5, 1).getDuration()).toBe(90);
+	});
+});
+
+describe("shell sprite string", () => {
+	it("is empty when the load is missing", () => {
+		expect(new Shell("Shell", new ShellLoad("Gone")).GetSpriteString()).toBe("");
+	});
+});
+
+describe("precision burst nested loads", () => {
+	const burst = () => {
+		const item = createPrecisionBurstItem("Load");
+		item.loadName = "Inner";
+		return new PrecisionBurstEffect([item, createPrecisionBurstItem("Comet")]);
+	};
+
+	it("hands load items an overridden runtime copy", () => {
+		const inner = new Load([], "Inner");
+		const overridden = new Load([], "Inner");
+		const effect = burst();
+		effect.applyNestedLoadOverrides(name => name === "Inner" ? inner : undefined, load => load === inner ? overridden : load);
+
+		expect(effect.items[0].runtimeLoad).toBe(overridden);
+		expect(effect.items[1].runtimeLoad).toBeUndefined();
+	});
+
+	it("clones the runtime copy and keeps it out of park data", () => {
+		const effect = burst();
+		effect.items[0].runtimeLoad = new Load([], "Inner");
+		const clone = cloneEffect(effect) as PrecisionBurstEffect;
+
+		expect(clone.items[0].runtimeLoad).toBeInstanceOf(Load);
+		expect(clone.items[0].runtimeLoad).not.toBe(effect.items[0].runtimeLoad);
+		expect(effect.toParkData().items[0]).not.toHaveProperty("runtimeLoad");
+		expect(effect.toParkData().items[1]).not.toHaveProperty("runtimeLoad");
+		expect(PrecisionBurstEffect.fromParkData({ items: [{ type: "Load", loadName: "Inner", runtimeLoad: { name: "Inner" } }] }).items[0]).not.toHaveProperty("runtimeLoad");
+	});
+});

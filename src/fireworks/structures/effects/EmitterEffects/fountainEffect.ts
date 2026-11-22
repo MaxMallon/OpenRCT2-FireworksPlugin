@@ -8,6 +8,7 @@ import { Shell, ShotHeadType } from "../../Firework";
 import { ShellLoad } from "../../ShellLoad";
 import { Load } from "../../Load";
 import { GetColouredEffectSprite, sprite } from "../../../../img/images";
+import type { ValidationContext, ValidationIssue } from "../../../usageChecker";
 export class FountainEffectPhase{
 	public colour1: ColourOverridable;
 	public colour2: ColourOverridable;
@@ -37,8 +38,21 @@ export class FountainEffectPhase{
 export class FountainEffect extends EmitterEffect {
 	override readonly className: string = "FountainEffect";
 
-	constructor(public phases: FountainEffectPhase[], timeLeft: number, position: string | CoordsXYZ, public currentPhaseIndex: number = -1) {
-		super(EffectType.Fountain, phases[0].duration, timeLeft,  0 as unknown as LoadColours, position);
+	constructor(public phases: FountainEffectPhase[] = [], timeLeft: number, position: string | CoordsXYZ, public currentPhaseIndex: number = -1) {
+		super(EffectType.Fountain, phases[0]?.duration ?? 0, timeLeft,  0 as unknown as LoadColours, position);
+	}
+
+	protected override getDirtyCheckExcludedFields(): readonly string[] {
+		return ["position"];
+	}
+
+	override isValid(ctx: ValidationContext, issues: ValidationIssue[], path: string): boolean {
+		let valid = super.isValid(ctx, issues, path);
+		if (this.phases.length === 0) {
+			issues.push({ path, problem: "Fountain has no phases" });
+			valid = false;
+		}
+		return valid;
 	}
 
 	override applyColourOverride(resolve: ColourOverrideResolver): void {
@@ -61,10 +75,10 @@ export class FountainEffect extends EmitterEffect {
 
 	static fromParkData(effect: any): FountainEffect {
 		// v1.0 saves stored a single tilt/azimuth for the whole effect instead of per-phase - apply it to every phase.
-		const legacyTilt = effect.tilt ?? 0;
-		const legacyAzimuth = effect.azimuth ?? 0;
-		const phases = effect.phases.map((phase: any) => new FountainEffectPhase(phase.density, phase.maxHeight, phase.colour1, phase.colour2, phase.colour3, phase.crackleColour, phase.crackle, phase.angularSize, phase.tilt ?? legacyTilt, phase.azimuth ?? legacyAzimuth, phase.duration));
-		const fe = new FountainEffect(phases, effect.timeLeft, effect.position, effect.currentPhaseIndex ?? -1);
+		const legacyTilt = effect?.tilt ?? 0;
+		const legacyAzimuth = effect?.azimuth ?? 0;
+		const phases = (Array.isArray(effect?.phases) ? effect.phases : []).map((phase: any) => new FountainEffectPhase(phase.density, phase.maxHeight, phase.colour1, phase.colour2, phase.colour3, phase.crackleColour, phase.crackle, phase.angularSize, phase.tilt ?? legacyTilt, phase.azimuth ?? legacyAzimuth, phase.duration));
+		const fe = new FountainEffect(phases, effect?.timeLeft, effect?.position, effect?.currentPhaseIndex ?? -1);
 		if (fe.currentPhaseIndex >= 0 && fe.currentPhaseIndex < fe.phases.length) {
 			fe.duration = fe.phases[fe.currentPhaseIndex].duration;
 		}
@@ -99,6 +113,11 @@ export class FountainEffect extends EmitterEffect {
 	}
 
 	override Make(_posOri: CoordsXYZ, _velocity: CoordsXYZ): EmitterEffect | undefined {
+		// A fountain without phases has nothing to emit
+		if (this.phases.length === 0) {
+			this.timeLeft = 0;
+			return undefined;
+		}
 		if (this.currentPhaseIndex == -1){
 			this.currentPhaseIndex = 0;
 			this.timeLeft = this.phases[0].duration;
@@ -174,7 +193,7 @@ export class FountainEffect extends EmitterEffect {
 		return undefined;
 	}
 	override GetSpriteString(): string {
-		return sprite(GetColouredEffectSprite("effectFountain", this.phases[0].colour1.colour));
+		return sprite(GetColouredEffectSprite("effectFountain", this.phases[0]?.colour1.colour ?? Colour.Invisible));
 	}
 }
 

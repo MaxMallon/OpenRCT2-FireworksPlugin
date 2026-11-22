@@ -117,6 +117,21 @@ export class LoadColours extends PersistentDataObject
 		return this.colourList.map(value => value.colour);
 	}
 
+	/** Picks a random pair from the colour list. Pairs are (0,1), (2,3), ...; a final unpaired colour forms a pair with itself. */
+	getRandomColourPair(): { first: Colour; second: Colour } | undefined
+	{
+		const list = this.getColourList();
+		if (list.length === 0)
+		{
+			return undefined;
+		}
+
+		const pair = Math.min(Math.floor(Math.random() * Math.ceil(list.length / 2)), Math.ceil(list.length / 2) - 1);
+		const first = list[pair * 2];
+		const second = pair * 2 + 1 < list.length ? list[pair * 2 + 1] : first;
+		return { first, second };
+	}
+
 	setColour(name: string, value: Colour | ColourOverridable): void
 	{
 		this.writeNamedColour(name, ColourOverridable.fromParkData(value));

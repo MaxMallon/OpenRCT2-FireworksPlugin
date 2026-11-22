@@ -182,77 +182,21 @@ export function GetAzimuthFromVehicle(_id: number): number { return 0; }
 export function GetTiltFromVehicle(_id: number): number { return 0; }
 export function GetRollFromVehicle(_id: number): number { return 0; }
 
-type OrientationValue = {
-	azimuth?: unknown;
-	tilt?: unknown;
-	yaw?: unknown;
-	pitch?: unknown;
-	roll?: unknown;
-	x?: unknown;
-	y?: unknown;
-	z?: unknown;
-};
-
-/** Reads the current entity direction or the vehicle orientation adapter. */
+/** Reads the heading of a peep, or the vehicle orientation adapter for a ride car. */
 export function getEntityOrientation(entity: Entity): EntityOrientation | undefined
 {
 	if (entity.type === "car" && entity.id !== null) {
-		const result = {
+		return {
 			azimuth: GetAzimuthFromVehicle(entity.id),
 			tilt: GetTiltFromVehicle(entity.id),
 			roll: GetRollFromVehicle(entity.id)
 		};
-		console.log(`[Fireworks orientation] entity=${entity.id} type=car resolved=azimuth=${result.azimuth},tilt=${result.tilt},roll=${result.roll}`);
-		return result;
 	}
-	const extended = entity as Entity & { orientation?: unknown; direction?: unknown };
-	const report = (result: EntityOrientation | undefined): EntityOrientation | undefined => {
-		const orientation = extended.orientation;
-		const orientationText = orientation !== null && typeof orientation === "object"
-			? JSON.stringify(orientation)
-			: String(orientation);
-		console.log(`[Fireworks orientation] entity=${String(entity.id)} type=${String(entity.type)} direction=${String(extended.direction)} orientation=${orientationText} resolved=${result ? `azimuth=${result.azimuth},tilt=${result.tilt},roll=${result.roll}` : "none"}`);
-		return result;
-	};
-	const orientation = extended.orientation !== null && typeof extended.orientation === "object"
-		? extended.orientation as OrientationValue
-		: undefined;
-	if (orientation) {
-		const azimuth = typeof orientation.azimuth === "number"
-			? orientation.azimuth
-			: typeof orientation.yaw === "number" ? orientation.yaw : undefined;
-		const tilt = typeof orientation.tilt === "number"
-			? orientation.tilt
-			: typeof orientation.pitch === "number" ? orientation.pitch : undefined;
-		if (azimuth !== undefined && tilt !== undefined) return report({ azimuth, tilt, roll: typeof orientation.roll === "number" ? orientation.roll : 0 });
-
-		if (typeof orientation.x === "number" && typeof orientation.y === "number" && typeof orientation.z === "number") {
-			const length = Math.sqrt(orientation.x * orientation.x + orientation.y * orientation.y + orientation.z * orientation.z);
-			if (length > 0) {
-				return report({
-					azimuth: Math.atan2(orientation.x, orientation.y) * 180 / Math.PI,
-					tilt: Math.acos(Math.max(-1, Math.min(1, orientation.z / length))) * 180 / Math.PI,
-					roll: 0
-				});
-			}
-		}
+	const direction = (entity as Entity & { direction?: unknown }).direction;
+	if (typeof direction === "number" && isFinite(direction)) {
+		return { azimuth: (1 - direction) * 90, tilt: 0, roll: 0 };
 	}
-
-	if (typeof extended.direction === "number" && isFinite(extended.direction)) {
-		return report({ azimuth: (1 - extended.direction) * 90, tilt: 0, roll: 0 });
-	}
-	if (typeof extended.direction === "string") {
-		const directionAngles: { [key: string]: number } = {
-			north: 90,
-			east: 0,
-			south: -90,
-			west: 180
-		};
-		const azimuth = directionAngles[extended.direction.toLowerCase()];
-		if (azimuth !== undefined) return report({ azimuth, tilt: 0, roll: 0 });
-	}
-
-	return report(undefined);
+	return undefined;
 }
 
 /**

@@ -61,7 +61,11 @@ export class RomanCandleEffect extends EmitterEffect {
 		this.timeLeft--;
 
 		if (this.shotsFired < this.shotCount) {
+			// The first shot fires on the first tick, every following one `interval` ticks after the previous
+			this.ticksUntilNextShot--;
 			if (this.ticksUntilNextShot <= 0) {
+				// The colours are taken from the sequence once, when the candle is lit
+				if (this.shotsFired === 0) this.LoadColoursFromSequence();
 				const colour = this.getShotColour();
 				const angularSize = 6;
 				const spreadRad = DegreeToRad(angularSize / 2);
@@ -89,9 +93,6 @@ export class RomanCandleEffect extends EmitterEffect {
 
 				this.shotsFired++;
 				this.ticksUntilNextShot = this.interval;
-			}
-			else {
-				this.ticksUntilNextShot--;
 			}
 		}
 

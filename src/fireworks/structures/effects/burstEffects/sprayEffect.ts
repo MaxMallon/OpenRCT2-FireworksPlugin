@@ -75,7 +75,8 @@ export class SprayEffectFromAir extends SprayEffect {
 	}
 
 	override getDuration(): number {
-		return this.lifeTime;
+		// Particles live up to 30 ticks beyond the configured life time
+		return this.lifeTime + 30;
 	}
 
 

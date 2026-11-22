@@ -99,7 +99,7 @@ export class BatteryEffect extends SequenceProducingEffect {
 	private get shotDuration(): number {
 		const flight = this.projectile === BatteryProjectile.Rocket
 			? this.burnTime + this.coastTime
-			: this.timeTillStall + this.extraLongevity * 1.5 + 20;
+			: this.extraLongevity + this.timeTillStall * 1.5 + 20;
 		return flight + (this.crackle ? BatteryEffect.CRACKLE_DURATION : 0);
 	}
 

@@ -6,6 +6,7 @@ import { GetColouredEffectSprite, sprite } from "../../../../img/images";
 import { counterGravity1sec, DegreeToRad, TICKS_PER_SECOND, UNITS_PER_WORLD_UNIT } from "../../../helpers";
 import { cloneEffect } from "../../../cloneHelpers";
 import { AddFireworkToEmit } from "../../../fireworksEffectsPlayer";
+import type { ValidationContext, ValidationIssue } from "../../../usageChecker";
 
 export const ROCKET_PAYLOAD_TYPES: EffectType[] = [
 	EffectType.Sphere, EffectType.Star, EffectType.Ring, EffectType.Diabolo,
@@ -54,15 +55,16 @@ export class RocketEffect extends EmitterEffect
 	}
 
 	override cloneNestedState(clone: Effect, _cloneLoad: EffectCloneLoad, _cloneShellLoad: EffectCloneShellLoad): void {
-		const payload = this.payload;
-		if (!payload) return;
-		const copy = Object.create(Object.getPrototypeOf(payload)) as Effect;
-		for (const key in payload) {
-			if (Object.prototype.hasOwnProperty.call(payload, key)) {
-				(copy as unknown as { [key: string]: unknown })[key] = (payload as unknown as { [key: string]: unknown })[key];
-			}
+		// The payload gets its own colours and nested state, so overrides applied to the clone stay off the stored definition
+		if (this.payload) (clone as RocketEffect).payload = cloneEffect(this.payload);
+	}
+
+	override isValid(ctx: ValidationContext, issues: ValidationIssue[], path: string): boolean {
+		let valid = super.isValid(ctx, issues, path);
+		if (this.payload && !this.payload.isValid(ctx, issues, `${path} > Payload`)) {
+			valid = false;
 		}
-		(clone as RocketEffect).payload = copy;
+		return valid;
 	}
 
 	override applyColourOverride(resolve: ColourOverrideResolver): void {

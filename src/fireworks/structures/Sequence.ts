@@ -115,8 +115,15 @@ export class Sequence extends PersistentDataObject {
         entry.cumulativeTimeTillLight = absoluteTime;
     }
 
-    containsSequenceWithName(name: string, lookup: (sequenceName: string) => Sequence | undefined): boolean
+    /** `visited` holds the sequences already searched, so a sequence that (indirectly) contains itself is only walked once. */
+    containsSequenceWithName(name: string, lookup: (sequenceName: string) => Sequence | undefined, visited: Set<string> = new Set<string>()): boolean
     {
+        if (visited.has(this.name))
+        {
+            return false;
+        }
+        visited.add(this.name);
+
         for (let index = 0; index < this.items.length; index++)
         {
             const entry = this.items[index];
@@ -129,7 +136,7 @@ export class Sequence extends PersistentDataObject {
                 return true;
             }
             const nested = lookup(entry.itemName);
-            if (nested && nested.containsSequenceWithName(name, lookup))
+            if (nested && nested.containsSequenceWithName(name, lookup, visited))
             {
                 return true;
             }
@@ -137,8 +144,15 @@ export class Sequence extends PersistentDataObject {
         return false;
     }
 
-    getEndCumulativeTime(lookup?: (sequenceName: string) => Sequence | undefined): number
+    /** `visiting` holds the sequences currently being measured; one that (indirectly) contains itself counts as empty there. */
+    getEndCumulativeTime(lookup?: (sequenceName: string) => Sequence | undefined, visiting: Set<string> = new Set<string>()): number
     {
+        if (visiting.has(this.name))
+        {
+            return 0;
+        }
+        visiting.add(this.name);
+
         let endTime = 0;
 
         for (let index = 0; index < this.items.length; index++)
@@ -149,7 +163,7 @@ export class Sequence extends PersistentDataObject {
                 const nested = lookup(entry.itemName);
                 if (nested)
                 {
-                    const nestedEnd = entry.cumulativeTimeTillLight + nested.getEndCumulativeTime(lookup);
+                    const nestedEnd = entry.cumulativeTimeTillLight + nested.getEndCumulativeTime(lookup, visiting);
                     if (nestedEnd > endTime) endTime = nestedEnd;
                     continue;
                 }
@@ -160,6 +174,7 @@ export class Sequence extends PersistentDataObject {
             }
         }
 
+        visiting.delete(this.name);
         return endTime;
     }
 
@@ -270,7 +285,10 @@ export class Sequence extends PersistentDataObject {
 
     isValid(ctx: ValidationContext, issues: ValidationIssue[], path: string): boolean {
         if (!ctx._visitedSequences) { ctx._visitedSequences = new Set<string>(); }
-        if (ctx._visitedSequences.has(this.name)) { return true; }
+        if (ctx._visitedSequences.has(this.name)) {
+            issues.push({ path, problem: `Sequence "${this.name}" contains itself` });
+            return false;
+        }
         ctx._visitedSequences.add(this.name);
         let valid = true;
         for (let i = 0; i < this.items.length; i++) {

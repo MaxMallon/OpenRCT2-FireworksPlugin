@@ -16,7 +16,22 @@ export class CrackleEffect extends EmitterEffect
 
 	static fromParkData(effect: any): CrackleEffect
 	{
-		return new CrackleEffect(effect?.size ?? 0, effect?.physicalSize ?? 0, effect?.delay ?? 0, effect?.fullDelay ?? 0, effect?.colour ?? Colour.Invisible, effect?.extraLongevity ?? 0, effect?.duration, effect?.timeLeft, effect?.posOri ?? { x: 0, y: 0, z: 0 });
+		const crackle = new CrackleEffect(effect?.size ?? 0, effect?.physicalSize ?? 0, effect?.delay ?? 0, effect?.fullDelay ?? 0, effect?.colour ?? Colour.Invisible, effect?.extraLongevity ?? 0, effect?.duration, effect?.timeLeft, effect?.posOri ?? { x: 0, y: 0, z: 0 });
+		// The position is where the crackle is anchored; posOri only follows it once the start delay has passed
+		const position = effect?.position;
+		if (typeof position === "string") {
+			crackle.position = position;
+		}
+		else if (position && typeof position.x === "number" && typeof position.y === "number" && typeof position.z === "number") {
+			crackle.position = { x: position.x, y: position.y, z: position.z };
+		}
+		return crackle;
+	}
+
+	override getDuration(): number
+	{
+		// Start delay, the crackling itself, and the life of the last particles
+		return this.delay + this.duration + 5;
 	}
 
 	override Make(posOri: CoordsXYZ, _velocity: CoordsXYZ): EmitterEffect | undefined

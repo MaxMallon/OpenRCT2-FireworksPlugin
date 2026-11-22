@@ -17,7 +17,8 @@ export class StarEffect extends BurstEffect {
 	}
 
 	override getDuration(): number {
-		return this.extraLongevity + this.physicalSize * 35;
+		// Longest-lived particle: the innermost of each spike
+		return this.extraLongevity + this.physicalSize * 18 + 15 + 5 * Math.max(0, this.spikeLength);
 	}
 
 	override Make(posOri: CoordsXYZ, _velocity: CoordsXYZ): BurstEffect | undefined {
@@ -106,11 +107,12 @@ export class StarEffect extends BurstEffect {
 							c2 = this.colours.getColour("colour2C");
 						}
 						break;
-					case "random": //any even number of colours, 2, 4, 6, 8 etc
-						let ran = Math.floor(Math.random() * this.colours.colourList.length / 2);
-						c1 = this.colours.getColourList()[ran * 2];
-						c2 = this.colours.getColourList()[ran * 2 + 1]
+					case "random": { //colours are used in pairs, an odd one out is paired with itself
+						const pair = this.colours.getRandomColourPair();
+						c1 = pair?.first;
+						c2 = pair?.second;
 						break;
+					}
 
 				}
 				for (let k = 0; k < this.spikeLength; k++) {
