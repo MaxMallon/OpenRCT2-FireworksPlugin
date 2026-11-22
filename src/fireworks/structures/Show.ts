@@ -1,5 +1,6 @@
 import { ValidationContext, ValidationIssue } from "../usageChecker";
 import { PersistentDataObject } from "./PersistentDataObject";
+import { Reference, refersTo } from "./Reference";
 
 export class Show extends PersistentDataObject {
 	readonly className: string = "Show";
@@ -41,6 +42,33 @@ export class Show extends PersistentDataObject {
 			launchTerrain,
 			show?.enabled ?? false
 		);
+	}
+
+	/** Uses a sequence to play, and a launch site to locate its news message. */
+	uses(ref: Reference): boolean {
+		if (ref.kind === "sequence") return refersTo(this.sequence, ref);
+		if (ref.kind === "launchSite") return refersTo(this.launchTerrain, ref);
+		return false;
+	}
+
+	mentions(ref: Reference): boolean {
+		return this.uses(ref);
+	}
+
+	describeUse(ref: Reference): string | undefined {
+		return ref.kind === "launchSite" && this.uses(ref) ? "news message location" : undefined;
+	}
+
+	/** Clears the reference; a show without its sequence is switched off. */
+	removeReference(ref: Reference): boolean {
+		if (ref.kind === "sequence" && refersTo(this.sequence, ref)) {
+			this.sequence = "";
+			this.enabled = false;
+		}
+		if (ref.kind === "launchSite" && refersTo(this.launchTerrain, ref)) {
+			this.launchTerrain = undefined;
+		}
+		return false;
 	}
 
 	isValid(ctx: ValidationContext, issues: ValidationIssue[], path: string): boolean {

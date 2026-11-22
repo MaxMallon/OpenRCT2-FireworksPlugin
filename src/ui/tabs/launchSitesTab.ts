@@ -3,12 +3,14 @@ import { groupbox } from "openrct2-flexui";
 import { numberInputSpinner } from "../numberInputSpinner";
 import { launchSites, launchSitesRevision, setLaunchSites } from "../../fireworks/persistent";
 import { customImageFor } from "../../img/images";
-import { findLaunchSiteUsages, removeLaunchSiteUsages } from "../../fireworks/usageChecker";
+import { findUsages, removeUsages } from "../../fireworks/usageChecker";
+import { referenceTo } from "../../fireworks/structures/Reference";
 import { openUsageWarningWindow } from "../usageWarningWindow";
 import { LaunchSite } from "../../fireworks/structures/LaunchSite";
 import { colouredButton } from "../ColouredButton";
 import { SerializedLaunchSiteEditorState } from "../../fireworks/parkStorage";
 import { confirmDiscardChanges } from "../discardChangesWindow";
+import { findIndexByName } from "../../fireworks/naming";
 
 const DEFAULT_LAUNCH_SITE_EDITOR = {
 	name: "",
@@ -16,7 +18,7 @@ const DEFAULT_LAUNCH_SITE_EDITOR = {
 	y: 0,
 	z: 0,
 	entityId: undefined as number | undefined,
-	selectedIndex: undefined as number | undefined
+	selectedName: undefined as string | undefined
 };
 
 const launchSiteX = store(DEFAULT_LAUNCH_SITE_EDITOR.x);
@@ -24,7 +26,8 @@ const launchSiteY = store(DEFAULT_LAUNCH_SITE_EDITOR.y);
 const launchSiteZ = store(DEFAULT_LAUNCH_SITE_EDITOR.z);
 const launchSiteName = store(DEFAULT_LAUNCH_SITE_EDITOR.name);
 const launchSiteEntityId = store<number | undefined>(DEFAULT_LAUNCH_SITE_EDITOR.entityId);
-const selectedLaunchSiteIndex = store<number | undefined>(DEFAULT_LAUNCH_SITE_EDITOR.selectedIndex);
+// Name of the defined launch site the editor was loaded from or last saved as.
+const selectedSiteName = store<string | undefined>(DEFAULT_LAUNCH_SITE_EDITOR.selectedName);
 const tickCounter = store(0);
 const launchSiteDisplayPosition = compute(
 	launchSiteX,
@@ -44,6 +47,44 @@ const launchSiteDisplayPosition = compute(
 );
 export const pickerToolId = "Fireworks_Site_Selection";
 const pickerToolActive = store(false);
+
+let editorWindowOpen = false;
+let entityTickSubscription: IDisposable | undefined;
+
+// The preview follows an entity-attached site by recomputing every tick, but only while the editor window is open.
+function updateEntityTickSubscription(): void {
+	const needed = editorWindowOpen && launchSiteEntityId.get() !== undefined;
+	if (needed && !entityTickSubscription) {
+		entityTickSubscription = context.subscribe("interval.tick", () => {
+			// Increment tick counter to trigger recomputation of launchSiteDisplayPosition
+			tickCounter.set(tickCounter.get() + 1);
+		});
+	}
+	else if (!needed && entityTickSubscription) {
+		entityTickSubscription.dispose();
+		entityTickSubscription = undefined;
+	}
+}
+
+launchSiteEntityId.subscribe(() => updateEntityTickSubscription());
+
+/** Called when the fireworks editor window opens. */
+export function onLaunchSitesEditorOpened(): void {
+	editorWindowOpen = true;
+	updateEntityTickSubscription();
+}
+
+/** Called when the fireworks editor window closes: stops following entities and cancels a pending pick-on-map. */
+export function onLaunchSitesEditorClosed(): void {
+	editorWindowOpen = false;
+	updateEntityTickSubscription();
+
+	const activeTool = (ui as any).tool;
+	if (activeTool && activeTool.id === pickerToolId) {
+		deactivatePickerTool();
+	}
+	pickerToolActive.set(false);
+}
 
 function deactivatePickerTool() {
 	if (typeof ui === "undefined") {
@@ -197,24 +238,28 @@ function addLaunchSite() {
 		// Add new site
 		setLaunchSites([...launchSites, new LaunchSite(finalName, { x: storeX, y: storeY, z: storeZ }, entityId)]);
 	}
+
+	launchSiteName.set(finalName);
+	selectedSiteName.set(finalName);
 }
 
 function deleteSelectedLaunchSite() {
-	const selectedIndex = selectedLaunchSiteIndex.get();
-	if (typeof selectedIndex !== "number") {
-		return;
-	}
-	if (selectedIndex < 0 || selectedIndex >= launchSites.length) {
-		selectedLaunchSiteIndex.set(undefined);
+	const siteName = selectedSiteName.get();
+	if (siteName === undefined) {
 		return;
 	}
 
-	const site = launchSites[selectedIndex];
-	const usages = findLaunchSiteUsages(site.name);
+	const site = launchSites[findIndexByName(launchSites, siteName)];
+	if (!site) {
+		selectedSiteName.set(undefined);
+		return;
+	}
+
+	const usages = findUsages(referenceTo("launchSite", site.name));
 
 	const doDelete = () => {
-		setLaunchSites(launchSites.filter((_, index) => index !== selectedIndex));
-		selectedLaunchSiteIndex.set(undefined);
+		setLaunchSites(launchSites.filter(entry => entry.name !== siteName));
+		resetLaunchSiteEditor();
 	};
 
 	if (usages.length > 0) {
@@ -223,7 +268,7 @@ function deleteSelectedLaunchSite() {
 			usages,
 			doDelete,
 			() => {
-				removeLaunchSiteUsages(site.name);
+				removeUsages(referenceTo("launchSite", site.name));
 				doDelete();
 			}
 		);
@@ -254,7 +299,7 @@ export function restoreLaunchSiteEditorState(state?: SerializedLaunchSiteEditorS
 	launchSiteY.set(site.position.y);
 	launchSiteZ.set(site.position.z);
 	launchSiteEntityId.set(site.entityId);
-	selectedLaunchSiteIndex.set(DEFAULT_LAUNCH_SITE_EDITOR.selectedIndex);
+	selectedSiteName.set(DEFAULT_LAUNCH_SITE_EDITOR.selectedName);
 }
 
 export function resetLaunchSiteEditor(): void {
@@ -263,7 +308,7 @@ export function resetLaunchSiteEditor(): void {
 	launchSiteY.set(DEFAULT_LAUNCH_SITE_EDITOR.y);
 	launchSiteZ.set(DEFAULT_LAUNCH_SITE_EDITOR.z);
 	launchSiteEntityId.set(DEFAULT_LAUNCH_SITE_EDITOR.entityId);
-	selectedLaunchSiteIndex.set(DEFAULT_LAUNCH_SITE_EDITOR.selectedIndex);
+	selectedSiteName.set(DEFAULT_LAUNCH_SITE_EDITOR.selectedName);
 }
 
 export function isLaunchSiteEditorDirty(): boolean {
@@ -302,7 +347,7 @@ function loadLaunchSite(index: number) {
 	launchSiteY.set(site.position.y);
 	launchSiteZ.set(site.position.z);
 	launchSiteEntityId.set(site.entityId);
-	selectedLaunchSiteIndex.set(index);
+	selectedSiteName.set(site.name);
 }
 
 function unfollowEntity() {
@@ -356,27 +401,6 @@ function clearCurrentSite() {
 }
 
 export function createLaunchSitesTab() {
-	let tickUnsubscribe: any;
-
-	// Setup/teardown for interval.tick subscription based on entityId
-	const setupTickSubscription = () => {
-		if (tickUnsubscribe) {
-			tickUnsubscribe.dispose();
-			tickUnsubscribe = undefined;
-		}
-
-		if (launchSiteEntityId.get() !== undefined && typeof context !== "undefined") {
-			tickUnsubscribe = context.subscribe("interval.tick", () => {
-				// Increment tick counter to trigger recomputation of launchSiteDisplayPosition
-				tickCounter.set(tickCounter.get() + 1);
-			});
-		}
-	};
-
-	// Subscribe to entityId changes
-	launchSiteEntityId.subscribe(() => setupTickSubscription());
-	setupTickSubscription();
-
 	return flexible({
 		content: [
 			groupbox({
@@ -509,7 +533,7 @@ export function createLaunchSitesTab() {
 													image: "locate",
 													width: 25,
 													height: 25,
-													onClick: () => { ui.mainViewport.scrollTo({ x: launchSiteX.get(), y: launchSiteY.get(), z: launchSiteZ.get() }) }
+													onClick: () => { ui.mainViewport.scrollTo(launchSiteDisplayPosition.get()) }
 												}),
 												button({
 													x: 20, y: 28,
@@ -583,7 +607,10 @@ export function createLaunchSitesTab() {
 											width: 260,
 											height: "1w",
 											canSelect: true,
-											selectedCell: compute(selectedLaunchSiteIndex, idx => idx === undefined ? null : { row: idx, column: 0 }),
+											selectedCell: compute(selectedSiteName, launchSitesRevision, name => {
+												const row = findIndexByName(launchSites, name);
+												return row >= 0 ? { row, column: 0 } : null;
+											}),
 											onClick: row => confirmDiscardChanges(isLaunchSiteEditorDirty, () => loadLaunchSite(row))
 										})
 									]

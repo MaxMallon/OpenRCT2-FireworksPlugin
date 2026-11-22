@@ -7,6 +7,7 @@ import { counterGravity1sec, DegreeToRad, TICKS_PER_SECOND, UNITS_PER_WORLD_UNIT
 import { cloneEffect } from "../../../cloneHelpers";
 import { AddFireworkToEmit } from "../../../fireworksEffectsPlayer";
 import type { ValidationContext, ValidationIssue } from "../../../usageChecker";
+import type { Reference } from "../../Reference";
 
 export const ROCKET_PAYLOAD_TYPES: EffectType[] = [
 	EffectType.Sphere, EffectType.Star, EffectType.Ring, EffectType.Diabolo,
@@ -57,6 +58,24 @@ export class RocketEffect extends EmitterEffect
 	override cloneNestedState(clone: Effect, _cloneLoad: EffectCloneLoad, _cloneShellLoad: EffectCloneShellLoad): void {
 		// The payload gets its own colours and nested state, so overrides applied to the clone stay off the stored definition
 		if (this.payload) (clone as RocketEffect).payload = cloneEffect(this.payload);
+	}
+
+	override uses(ref: Reference): boolean {
+		return super.uses(ref) || (this.payload?.uses(ref) ?? false);
+	}
+
+	override mentions(ref: Reference): boolean {
+		return super.mentions(ref) || (this.payload?.mentions(ref) ?? false);
+	}
+
+	override describeUse(ref: Reference): string | undefined {
+		return super.describeUse(ref) ?? this.payload?.describeUse(ref);
+	}
+
+	/** The payload keeps its place with the reference cleared, even when it would be lost on its own. */
+	override removeReference(ref: Reference): boolean {
+		this.payload?.removeReference(ref);
+		return super.removeReference(ref);
 	}
 
 	override isValid(ctx: ValidationContext, issues: ValidationIssue[], path: string): boolean {

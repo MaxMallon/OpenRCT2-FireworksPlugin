@@ -3,7 +3,8 @@ import { DegreeToRad, counterGravity1sec } from "../helpers";
 import { ValidationContext, ValidationIssue } from "../usageChecker";
 import { Effect } from "./Effect";
 import { ShellLoad } from "./ShellLoad";
-import { Load } from "./Load";
+import { Load, usedByEffectsDescription } from "./Load";
+import { Reference, refersTo } from "./Reference";
 import { PersistentDataObject } from "./PersistentDataObject";
 import { customImageFor, sprite } from "../../img/images";
 import { loadMap } from "../persistent";
@@ -54,6 +55,33 @@ export class GroundEffect extends Firework {
     override readonly className: string = "GroundEffect";
 
     constructor(public effects: Effect[] = [], name: string = "", public position: string = "", public positionCoords?: CoordsXYZ, public positionOffset?: CoordsXYZ) { super(name); }
+
+    /** Uses a launch site as its position, or anything its effects use. */
+    uses(ref: Reference): boolean {
+        return (ref.kind === "launchSite" && refersTo(this.position, ref)) || this.effects.some(effect => effect.uses(ref));
+    }
+
+    mentions(ref: Reference): boolean {
+        return (ref.kind === "launchSite" && refersTo(this.position, ref)) || this.effects.some(effect => effect.mentions(ref));
+    }
+
+    describeUse(ref: Reference): string | undefined {
+        if (ref.kind === "launchSite" && refersTo(this.position, ref)) return undefined;
+        return usedByEffectsDescription(this.effects, ref);
+    }
+
+    /**
+     * Clears the reference from the position and the effects, dropping effects that are lost without it.
+     * A support effect is lost without the launch site it is positioned on.
+     */
+    removeReference(ref: Reference): boolean {
+        this.effects = this.effects.filter(effect => !effect.removeReference(ref));
+        if (ref.kind === "launchSite" && refersTo(this.position, ref)) {
+            this.position = "";
+            return true;
+        }
+        return false;
+    }
 
     isValid(ctx: ValidationContext, issues: ValidationIssue[], path: string): boolean {
         let valid = true;
@@ -223,6 +251,36 @@ export class Shell extends Firework {
         trailLength: number = 40
     ): Shell {
         return new Shell(name, load, ascendEffects, headType, trail, trailDensity, trailWidth, position, shellColours, 0, velocity, delay, 0, 0, 0, ShellFactorySource.Burst, loadAzimuth, loadTilt, loadRandomAngle, trailLength);
+    }
+
+    /** Uses a load as its main or an ascend load, and a launch site as its position. */
+    uses(ref: Reference): boolean {
+        if (ref.kind === "load") return refersTo(this.load.loadName, ref) || this.ascendEffects.some(ascend => refersTo(ascend.loadName, ref));
+        if (ref.kind === "launchSite") return typeof this.position === "string" && refersTo(this.position, ref);
+        return false;
+    }
+
+    mentions(ref: Reference): boolean {
+        return this.uses(ref);
+    }
+
+    describeUse(ref: Reference): string | undefined {
+        if (ref.kind !== "load") return undefined;
+        if (refersTo(this.load.loadName, ref)) return "main load";
+        return this.uses(ref) ? "ascend load" : undefined;
+    }
+
+    /** Clears the reference. A shell is lost without its loads or the launch site it is positioned on. */
+    removeReference(ref: Reference): boolean {
+        if (!this.uses(ref)) return false;
+        if (ref.kind === "load") {
+            if (refersTo(this.load.loadName, ref)) this.load = new ShellLoad("", this.load.timeTillExplode);
+            this.ascendEffects = this.ascendEffects.filter(ascend => !refersTo(ascend.loadName, ref));
+        }
+        else if (ref.kind === "launchSite") {
+            this.position = "";
+        }
+        return true;
     }
 
     isValid(ctx: ValidationContext, issues: ValidationIssue[], path: string): boolean {

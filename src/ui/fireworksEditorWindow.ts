@@ -1,11 +1,11 @@
 ﻿import { Colour, tab, tabwindow } from "openrct2-flexui";
 import { toggleSpecialColourSchemes } from "../startup";
 import { setMainWindowHandle, setMainWindowColours, setMainWindowSize } from "./windowState";
-import { createLaunchSitesTab, getLaunchSiteEditorState, resetLaunchSiteEditor, restoreLaunchSiteEditorState } from "./tabs/launchSitesTab";
+import { createLaunchSitesTab, getLaunchSiteEditorState, onLaunchSitesEditorClosed, onLaunchSitesEditorOpened, resetLaunchSiteEditor, restoreLaunchSiteEditorState } from "./tabs/launchSitesTab";
 import { createConfigTab, getColourSequenceEditorState, resetColourSequenceEditor, restoreColourSequenceEditorState } from "./tabs/configTab";
 import { createAboutTabForEditor } from "./tabs/aboutTab";
 import { createLoadsTab, getLoadEditorState, resetLoadEditor, restoreLoadEditorState } from "./tabs/loadsTab";
-import { createSequenceTab, getSequenceEditorState, resetSequenceEditor, restoreSequenceEditorState } from "./tabs/sequenceTab";
+import { createSequenceTab, getSequenceEditorState, onSequenceEditorClosed, resetSequenceEditor, restoreSequenceEditorState } from "./tabs/sequenceTab";
 import { createShowTab, getShowEditorState, refreshShowTabRides, resetShowEditor, restoreShowEditorState } from "./tabs/showTab";
 import { collapseAscendEffectsPanel, createShellsTab, getShellEditorState, resetShellEditor, restoreShellEditorState } from "./tabs/shellTab";
 import { createGroundEffectsTab, getGroundEffectEditorState, resetGroundEffectEditor, restoreGroundEffectEditorState } from "./tabs/groundEffectsTab";
@@ -69,8 +69,8 @@ function getFireworksWindow()
 		position: "center",
 		padding: 8,
 		startingTab: 0,
-		onClose: () => { toggleSpecialColourSchemes(false); notifyEditorClosed(); },
-		onOpen: () => { toggleSpecialColourSchemes(true); notifyEditorOpened(); },
+		onClose: () => { toggleSpecialColourSchemes(false); notifyEditorClosed(); onLaunchSitesEditorClosed(); onSequenceEditorClosed(); },
+		onOpen: () => { toggleSpecialColourSchemes(true); notifyEditorOpened(); onLaunchSitesEditorOpened(); },
 		tabs: [
 			tab({
 				onOpen: () => setMainWindowColours([Colour.DarkBlue, Colour.OliveDark]),

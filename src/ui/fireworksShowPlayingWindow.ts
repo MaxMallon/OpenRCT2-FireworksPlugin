@@ -10,7 +10,6 @@ import {
 import { customImageFor } from "../img/images";
 import { setMainWindowColours } from "./windowState";
 import { createAboutTabForPlayer } from "./tabs/aboutTab";
-import { toggleSpecialColourSchemes } from "../startup";
 import { getHasSeenTutorial, setHasSeenTutorial } from "../fireworks/persistent";
 import { openTutorialWindow } from "./tutorialWindow";
 import { colouredButton } from "./ColouredButton";
@@ -64,7 +63,6 @@ function getPlayingWindowDef(): { open(model: void): unknown } {
         onClose: () => {
             stopTicker();
             playingHandle = undefined;
-            toggleSpecialColourSchemes(false)
         },
         startingTab: 0,
         tabs: [

@@ -3,7 +3,8 @@ import type { OpenWindow } from "openrct2-flexui";
 import { numberInputSpinner } from "../numberInputSpinner";
 import { ColourSequence, maxColourSequenceLength } from "../../fireworks/structures/ColourStructures";
 import { colourSequences, setColourSequences, resetPersistentStateToDefaults } from "../../fireworks/persistent";
-import { findColourSequenceUsages, removeColourSequenceUsages } from "../../fireworks/usageChecker";
+import { findUsages, removeUsages } from "../../fireworks/usageChecker";
+import { referenceTo } from "../../fireworks/structures/Reference";
 import { openUsageWarningWindow } from "../usageWarningWindow";
 import { getMainWindowPosition } from "../windowState";
 import { openPopupWindow } from "../popupWindows";
@@ -12,15 +13,17 @@ import { openTutorialWindow } from "../tutorialWindow";
 import { colouredButton } from "../ColouredButton";
 import { SerializedColourSequenceEditorState } from "../../fireworks/parkStorage";
 import { confirmDiscardChanges } from "../discardChangesWindow";
+import { findIndexByName, nextFreeName } from "../../fireworks/naming";
 
 const DEFAULT_COLOUR_SEQUENCE_EDITOR = {
 	name: "",
 	length: 1,
 	colour: Colour.Invisible,
-	selectedIndex: undefined as number | undefined
+	selectedName: undefined as string | undefined
 };
 
-const selectedColourSequenceIndex = store<number | undefined>(DEFAULT_COLOUR_SEQUENCE_EDITOR.selectedIndex);
+// Name of the colour sequence the editor was loaded from or last saved as.
+const selectedColourSequenceName = store<string | undefined>(DEFAULT_COLOUR_SEQUENCE_EDITOR.selectedName);
 const colourSequenceName = store(DEFAULT_COLOUR_SEQUENCE_EDITOR.name);
 const colourSequenceLength = store(DEFAULT_COLOUR_SEQUENCE_EDITOR.length);
 const colourSequenceColourStores = [
@@ -38,7 +41,7 @@ const colourSequenceColourStores = [
 
 function getFallbackColourSequenceName(): string
 {
-	return `Sequence ${colourSequences.get().length + 1}`;
+	return nextFreeName("Sequence", colourSequences.get().map(sequence => sequence.name));
 }
 
 export function getColourSequenceEditorState(): SerializedColourSequenceEditorState {
@@ -56,7 +59,7 @@ export function restoreColourSequenceEditorState(state?: SerializedColourSequenc
 		return;
 	}
 	const sequence = ColourSequence.fromParkData(state.colourSequence);
-	selectedColourSequenceIndex.set(DEFAULT_COLOUR_SEQUENCE_EDITOR.selectedIndex);
+	selectedColourSequenceName.set(DEFAULT_COLOUR_SEQUENCE_EDITOR.selectedName);
 	colourSequenceName.set(sequence.name);
 	const len = Math.max(1, Math.min(maxColourSequenceLength, sequence.colours.length > 0 ? sequence.colours.length : DEFAULT_COLOUR_SEQUENCE_EDITOR.length));
 	colourSequenceLength.set(len);
@@ -67,7 +70,7 @@ export function restoreColourSequenceEditorState(state?: SerializedColourSequenc
 
 export function resetColourSequenceEditor()
 {
-	selectedColourSequenceIndex.set(DEFAULT_COLOUR_SEQUENCE_EDITOR.selectedIndex);
+	selectedColourSequenceName.set(DEFAULT_COLOUR_SEQUENCE_EDITOR.selectedName);
 	colourSequenceName.set(DEFAULT_COLOUR_SEQUENCE_EDITOR.name);
 	colourSequenceLength.set(DEFAULT_COLOUR_SEQUENCE_EDITOR.length);
 	for (const colourStore of colourSequenceColourStores)
@@ -118,7 +121,7 @@ function loadColourSequence(index: number)
 	{
 		colourSequenceColourStores[i].set(sequence.colours[i] ?? Colour.Invisible);
 	}
-	selectedColourSequenceIndex.set(index);
+	selectedColourSequenceName.set(sequence.name);
 }
 
 function getEditedColourSequence()
@@ -151,54 +154,53 @@ function addOrUpdateColourSequence()
 	{
 		updated[existingIndex] = sequence;
 		setColourSequences(updated);
-		selectedColourSequenceIndex.set(existingIndex);
 		loadColourSequence(existingIndex);
 		return;
 	}
 
 	updated.push(sequence);
 	setColourSequences(updated);
-	selectedColourSequenceIndex.set(updated.length - 1);
 	loadColourSequence(updated.length - 1);
 }
 
 function deleteSelectedColourSequence()
 {
-	const selectedIndex = selectedColourSequenceIndex.get();
-	if (typeof selectedIndex !== "number")
+	const sequenceName = selectedColourSequenceName.get();
+	if (sequenceName === undefined)
 	{
 		return;
 	}
 
-	const sequence = colourSequences.get()[selectedIndex];
-	if (!sequence) return;
+	const sequence = colourSequences.get()[findIndexByName(colourSequences.get(), sequenceName)];
+	if (!sequence)
+	{
+		selectedColourSequenceName.set(undefined);
+		return;
+	}
 
-	const usages = findColourSequenceUsages(sequence.name);
+	const doDelete = () => {
+		setColourSequences(colourSequences.get().filter(entry => entry.name !== sequenceName));
+		resetColourSequenceEditor();
+	};
+
+	const usages = findUsages(referenceTo("colourSequence", sequence.name));
 	if (usages.length > 0)
 	{
 		openUsageWarningWindow(
 			`Colour sequence "${sequence.name}"`,
 			usages,
 			// Delete only – remove the sequence, leave references as-is
-			() => {
-				setColourSequences(colourSequences.get().filter((_, index) => index !== selectedIndex));
-				selectedColourSequenceIndex.set(undefined);
-				resetColourSequenceEditor();
-			},
+			doDelete,
 			// Remove from all – clear references in loads, support effects, and sequences, then delete
 			() => {
-				removeColourSequenceUsages(sequence.name);
-				setColourSequences(colourSequences.get().filter((_, index) => index !== selectedIndex));
-				selectedColourSequenceIndex.set(undefined);
-				resetColourSequenceEditor();
+				removeUsages(referenceTo("colourSequence", sequence.name));
+				doDelete();
 			}
 		);
 		return;
 	}
 
-	setColourSequences(colourSequences.get().filter((_, index) => index !== selectedIndex));
-	selectedColourSequenceIndex.set(undefined);
-	resetColourSequenceEditor();
+	doDelete();
 }
 
 function createColourPickerRow()
@@ -298,7 +300,10 @@ export function createConfigTab()
 									width: 260,
 									height: 120,
 									canSelect: true,
-									selectedCell: compute(selectedColourSequenceIndex, index => index === undefined ? null : { row: index, column: 0 }),
+									selectedCell: compute(selectedColourSequenceName, colourSequences, (name, sequences) => {
+										const row = findIndexByName(sequences, name);
+										return row >= 0 ? { row, column: 0 } : null;
+									}),
 									onClick: row => confirmDiscardChanges(isColourSequenceEditorDirty, () => loadColourSequence(row))
 								}),
 								flexible({

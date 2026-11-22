@@ -1,35 +1,38 @@
 ﻿import { box, Colour, compute, dropdown, flexible, groupbox, label, LayoutDirection, listview, store, textbox } from "openrct2-flexui";
 import { cloneEffect, cloneGroundEffect } from "../../fireworks/cloneHelpers";
 import { openEffectEditorWindowForEffect, openEffectEditorWindowForType } from "../EffectDefineWindows/registry";
-import { Play, Stop, explodeLoad } from "../../fireworks/fireworksEffectsPlayer";
+import { Play, Stop, explodeLoad, getLaunchSiteOrientation } from "../../fireworks/fireworksEffectsPlayer";
 import { ResetCounts } from "../../fireworks/particleSpawner";
 import { getGroundEffectList, getGroundEffectMap, getGroundEffectToEdit, setGroundEffectList, setGroundEffectToEdit, launchSites, launchSitesRevision, definedGroundEffects } from "../../fireworks/persistent";
 import { resolveLaunchSitePosition } from "../../fireworks/persistent";
 import { openDebuggerWindow } from "../debuggerWindow";
-import { buildValidationContext, findGroundEffectUsages, formatValidationIssues, removeItemFromSequences, ValidationIssue } from "../../fireworks/usageChecker";
+import { findUsages, removeUsages, buildValidationContext, formatValidationIssues, onUnsavedEditorStateChanged, ValidationIssue } from "../../fireworks/usageChecker";
+import { referenceTo } from "../../fireworks/structures/Reference";
 import { openUsageWarningWindow } from "../usageWarningWindow";
 import { Effect, EffectType, EmitterEffect, SequenceProducingEffect } from "../../fireworks/structures/Effect";
 import { GroundEffect } from "../../fireworks/structures/Firework";
 import { Load } from "../../fireworks/structures/Load";
-import { SequenceItemType } from "../../fireworks/structures/Sequence";
 import { GetColouredEffectSprite, sprite } from "../../img/images";
 import { colouredButton } from "../ColouredButton";
 import { beginPaletteTest } from "../../fireworks/testPaletteMode";
 import { SerializedGroundEffectEditorState } from "../../fireworks/parkStorage";
 import { confirmDiscardChanges } from "../discardChangesWindow";
 import { deepEqual } from "../../fireworks/helpers";
+import { findIndexByName, nextFreeName } from "../../fireworks/naming";
+import { launchSiteDropdownIndex, launchSiteDropdownItems, launchSiteDropdownSelection } from "../dropdownRows";
 
 const DEFAULT_GROUND_EFFECT_EDITOR = {
 	name: "",
 	effects: [] as Effect[],
 	launchSiteName: "",
-	selectedIndex: undefined as number | undefined,
+	selectedName: undefined as string | undefined,
 	selectedEffectIndex: undefined as number | undefined,
 	addEffectTypeIndex: 0,
 	isEffectDeleteMode: false
 };
 
-const selectedGroundEffectIndex = store<number | undefined>(DEFAULT_GROUND_EFFECT_EDITOR.selectedIndex);
+// Name of the defined support effect the editor was loaded from or last saved as.
+const selectedGroundEffectName = store<string | undefined>(DEFAULT_GROUND_EFFECT_EDITOR.selectedName);
 const selectedEffectIndex = store<number | undefined>(DEFAULT_GROUND_EFFECT_EDITOR.selectedEffectIndex);
 const editedName = store(DEFAULT_GROUND_EFFECT_EDITOR.name);
 const editedEffects = store<Effect[]>(DEFAULT_GROUND_EFFECT_EDITOR.effects);
@@ -169,7 +172,7 @@ function onTestGroundEffectButtonClick(): void {
 		return cloned;
 	});
 	const testLoad = new Load(effectsForTest);
-	explodeLoad(testLoad, testPos, { x: 0, y: 0, z: 0 });
+	explodeLoad(testLoad, testPos, { x: 0, y: 0, z: 0 }, 0, 0, getLaunchSiteOrientation(launchSiteName));
 	beginPaletteTest(testLoad.getDuration());
 }
 
@@ -178,7 +181,7 @@ function onStopClick(): void {
 }
 
 function getFallbackName(): string {
-	return `S.E. ${definedGroundEffects.get().length + 1}`;
+	return nextFreeName("S.E.", definedGroundEffects.get().map(groundEffect => groundEffect.name));
 }
 
 function syncEditorToEdit(): void {
@@ -217,7 +220,7 @@ export function restoreGroundEffectEditorState(state: SerializedGroundEffectEdit
 	editedName.set(groundEffect.name);
 	editedEffects.set(groundEffect.effects);
 	selectedLaunchSiteName.set(groundEffect.position);
-	selectedGroundEffectIndex.set(DEFAULT_GROUND_EFFECT_EDITOR.selectedIndex);
+	selectedGroundEffectName.set(DEFAULT_GROUND_EFFECT_EDITOR.selectedName);
 	selectedEffectIndex.set(DEFAULT_GROUND_EFFECT_EDITOR.selectedEffectIndex);
 	addEffectTypeIndex.set(DEFAULT_GROUND_EFFECT_EDITOR.addEffectTypeIndex);
 	isEffectDeleteMode.set(typeof state.isEffectDeleteMode === "boolean" ? state.isEffectDeleteMode : DEFAULT_GROUND_EFFECT_EDITOR.isEffectDeleteMode);
@@ -232,7 +235,7 @@ export function resetGroundEffectEditor(): void {
 	editedName.set(DEFAULT_GROUND_EFFECT_EDITOR.name);
 	editedEffects.set([]);
 	selectedLaunchSiteName.set(DEFAULT_GROUND_EFFECT_EDITOR.launchSiteName);
-	selectedGroundEffectIndex.set(DEFAULT_GROUND_EFFECT_EDITOR.selectedIndex);
+	selectedGroundEffectName.set(DEFAULT_GROUND_EFFECT_EDITOR.selectedName);
 	selectedEffectIndex.set(DEFAULT_GROUND_EFFECT_EDITOR.selectedEffectIndex);
 	addEffectTypeIndex.set(DEFAULT_GROUND_EFFECT_EDITOR.addEffectTypeIndex);
 	isEffectDeleteMode.set(DEFAULT_GROUND_EFFECT_EDITOR.isEffectDeleteMode);
@@ -272,7 +275,7 @@ function loadSelectedGroundEffect(index: number): void {
 		return;
 	}
 
-	selectedGroundEffectIndex.set(index);
+	selectedGroundEffectName.set(entry.name);
 	selectedEffectIndex.set(undefined);
 	editedName.set(entry.name);
 	editedEffects.set(entry.effects.map(cloneEffect));
@@ -308,14 +311,13 @@ function addOrUpdateGroundEffect(): void {
 
 	if (existingIndex >= 0) {
 		updated[existingIndex] = nextEntry;
-		selectedGroundEffectIndex.set(existingIndex);
 	}
 	else {
 		updated.push(nextEntry);
-		selectedGroundEffectIndex.set(updated.length - 1);
 	}
 
 	setGroundEffectList(updated.map(cloneGroundEffect));
+	selectedGroundEffectName.set(nextName);
 	setGroundEffectToEdit(cloneGroundEffect(nextEntry));
 	editedName.set(nextName);
 }
@@ -325,15 +327,7 @@ function updateEditedEffects(nextEffects: Effect[]): void {
 	syncEditorToEdit();
 }
 
-function upsertEditedEffect(effect: Effect): void {
-	const selectedIndex = selectedEffectIndex.get();
-	if (typeof selectedIndex === "number") {
-		const nextEffects = [...editedEffects.get()];
-		nextEffects[selectedIndex] = effect;
-		updateEditedEffects(nextEffects);
-		return;
-	}
-
+function appendEditedEffect(effect: Effect): void {
 	const nextEffects = [...editedEffects.get(), effect];
 	updateEditedEffects(nextEffects);
 	selectedEffectIndex.set(nextEffects.length - 1);
@@ -342,11 +336,40 @@ function upsertEditedEffect(effect: Effect): void {
 function openEffectEditorForSelection(effect: Effect, index: number): void {
 	selectedEffectIndex.set(index);
 	openEffectEditorWindowForEffect(effect, updatedEffect => {
+		// Rows can be deleted while the window is open, so the edited effect is looked up again when it is saved.
 		const nextEffects = [...editedEffects.get()];
-		nextEffects[index] = updatedEffect;
+		const currentIndex = nextEffects.indexOf(effect);
+		if (currentIndex < 0) {
+			appendEditedEffect(updatedEffect);
+			return;
+		}
+
+		nextEffects[currentIndex] = updatedEffect;
 		updateEditedEffects(nextEffects);
+		selectedEffectIndex.set(currentIndex);
 	});
 }
+
+// A cascading delete clears references in the edited support effect; show the result in the editor.
+onUnsavedEditorStateChanged(() => {
+	const edited = getGroundEffectToEdit();
+	if (!edited) {
+		return;
+	}
+
+	if (selectedLaunchSiteName.get().trim() !== edited.position.trim()) {
+		selectedLaunchSiteName.set(edited.position);
+	}
+
+	const currentData = editedEffects.get().map(effect => effect.getDirtyCheckData());
+	const nextData = edited.effects.map(effect => effect.getDirtyCheckData());
+	if (deepEqual(currentData, nextData)) {
+		return;
+	}
+
+	editedEffects.set(edited.effects.map(cloneEffect));
+	selectedEffectIndex.set(undefined);
+});
 
 function onAddEffectTypeChange(index: number): void {
 	if (index === 0) {
@@ -362,24 +385,27 @@ function onAddEffectTypeChange(index: number): void {
 
 	selectedEffectIndex.set(undefined);
 	openEffectEditorWindowForType(effectType, newEffect => {
-		upsertEditedEffect(newEffect);
+		appendEditedEffect(newEffect);
 	});
 	addEffectTypeIndex.set(0);
 }
 
 function deleteSelectedGroundEffect(): void {
-	const selectedIndex = selectedGroundEffectIndex.get();
-	if (typeof selectedIndex !== "number") {
+	const groundEffectName = selectedGroundEffectName.get();
+	if (groundEffectName === undefined) {
 		return;
 	}
 
-	const ge = definedGroundEffects.get()[selectedIndex];
-	if (!ge) return;
+	const ge = definedGroundEffects.get()[findIndexByName(definedGroundEffects.get(), groundEffectName)];
+	if (!ge) {
+		selectedGroundEffectName.set(undefined);
+		return;
+	}
 
-	const usages = findGroundEffectUsages(ge.name);
+	const usages = findUsages(referenceTo("groundEffect", ge.name));
 
 	const doDelete = () => {
-		const updated = definedGroundEffects.get().filter((_, index) => index !== selectedIndex);
+		const updated = definedGroundEffects.get().filter(entry => entry.name !== groundEffectName);
 		setGroundEffectList(updated.map(cloneGroundEffect));
 		resetEditor();
 	};
@@ -390,7 +416,7 @@ function deleteSelectedGroundEffect(): void {
 			usages,
 			doDelete,
 			() => {
-				removeItemFromSequences(ge.name, SequenceItemType.GroundEffect);
+				removeUsages(referenceTo("groundEffect", ge.name));
 				doDelete();
 			}
 		);
@@ -447,24 +473,12 @@ export function createGroundEffectsTab() {
 											}),
 											label({ text: "Launch Site" }),
 											dropdown({
-												items: compute(launchSitesRevision, () => {
-													const names = launchSites.map(site => site.name);
-													return ["[None]", ...names];
-												}),
-												selectedIndex: compute(launchSitesRevision, selectedLaunchSiteName, () => {
-													const names = launchSites.map(site => site.name);
-													const index = names.indexOf(selectedLaunchSiteName.get());
-													return index >= 0 ? index + 1 : 0;
-												}),
+												items: compute(launchSitesRevision, selectedLaunchSiteName, () =>
+													launchSiteDropdownItems(launchSites.map(site => site.name), selectedLaunchSiteName.get())),
+												selectedIndex: compute(launchSitesRevision, selectedLaunchSiteName, () =>
+													launchSiteDropdownIndex(launchSites.map(site => site.name), selectedLaunchSiteName.get())),
 												onChange: index => {
-													if (index <= 0) {
-														selectedLaunchSiteName.set("");
-													}
-													else {
-														const site = launchSites[index - 1];
-														selectedLaunchSiteName.set(site ? site.name : "");
-													}
-
+													selectedLaunchSiteName.set(launchSiteDropdownSelection(launchSites.map(site => site.name), selectedLaunchSiteName.get(), index));
 													syncEditorToEdit();
 												},
 												autoDisable: "never"
@@ -586,12 +600,8 @@ export function createGroundEffectsTab() {
 												width: "1w",
 												height: "1w",
 												canSelect: true,
-												selectedCell: compute(selectedGroundEffectIndex, filteredGroundEffects, () => {
-													const idx = selectedGroundEffectIndex.get();
-													if (idx === undefined) return null;
-													const name = definedGroundEffects.get()[idx]?.name;
-													if (!name) return null;
-													const row = filteredGroundEffects.get().findIndex(e => e.name === name);
+												selectedCell: compute(selectedGroundEffectName, filteredGroundEffects, (name, effects) => {
+													const row = findIndexByName(effects, name);
 													return row >= 0 ? { row, column: 0 } : null;
 												}),
 												onClick: row => {

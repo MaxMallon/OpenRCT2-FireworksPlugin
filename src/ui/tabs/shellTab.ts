@@ -2,7 +2,7 @@ import {    box,    checkbox,    compute,    dropdown,    flexible,    groupbox,
 import { numberInputSpinner } from "../numberInputSpinner";
 import { ColourOverridable, ShellColours } from "../../fireworks/structures/ColourStructures";
 import { cloneLoad, cloneShellBlueprint } from "../../fireworks/cloneHelpers";
-import { getLoadList, getShellList, getShellMap, getShellToEdit, launchSites, launchSitesRevision, setShellList, setShellToEdit, definedShells } from "../../fireworks/persistent";
+import { getLoadList, getShellList, getShellMap, getShellToEdit, launchSites, launchSitesRevision, setShellList, setShellToEdit, definedLoads, definedShells } from "../../fireworks/persistent";
 import * as persistent from "../../fireworks/persistent";
 import { LoadFireworks, Play } from "../../fireworks/fireworksEffectsPlayer";
 import { ResetCounts } from "../../fireworks/particleSpawner";
@@ -10,18 +10,20 @@ import { resizeFireworksWindow } from "../fireworksEditorWindow";
 import { getMainWindowPosition } from "../windowState";
 import { openPopupWindow } from "../popupWindows";
 import { openDebuggerWindow } from "../debuggerWindow";
-import { buildValidationContext, findShellUsages, formatValidationIssues, removeItemFromSequences, ValidationIssue } from "../../fireworks/usageChecker";
+import { findUsages, removeUsages, buildValidationContext, formatValidationIssues, onUnsavedEditorStateChanged, ValidationIssue } from "../../fireworks/usageChecker";
+import { referenceTo } from "../../fireworks/structures/Reference";
 import { openUsageWarningWindow } from "../usageWarningWindow";
 import { Shell, ShotHeadType } from "../../fireworks/structures/Firework";
 import { ShellLoad } from "../../fireworks/structures/ShellLoad";
 import { Load } from "../../fireworks/structures/Load";
-import { SequenceItemType } from "../../fireworks/structures/Sequence";
 import { colouredButton } from "../ColouredButton";
 import { beginPaletteTest } from "../../fireworks/testPaletteMode";
 import { decodeEffect, SerializedShellEditorState } from "../../fireworks/parkStorage";
 import { confirmDiscardChanges } from "../discardChangesWindow";
 import { applySortOrder, createSortOrderStore, sortToggleButton } from "../sortToggleButton";
 import { createColourPickerRow } from "../EffectDefineWindows/effectWindowTemplate";
+import { findIndexByName, nextFreeName } from "../../fireworks/naming";
+import { launchSiteDropdownIndex, launchSiteDropdownItems, launchSiteDropdownSelection } from "../dropdownRows";
 
 const DEFAULT_SHELL_EDITOR = {
     name: "",
@@ -47,10 +49,11 @@ const DEFAULT_SHELL_EDITOR = {
     ascendEffects: [] as ShellLoad[],
     selectedAscendEffectIndex: undefined as number | undefined,
     showAscendEffectsPanel: false,
-    selectedIndex: undefined as number | undefined
+    selectedName: undefined as string | undefined
 };
 
-const selectedShellIndex = store<number | undefined>(DEFAULT_SHELL_EDITOR.selectedIndex);
+// Name of the defined shell the editor was loaded from or last saved as.
+const selectedShellName = store<string | undefined>(DEFAULT_SHELL_EDITOR.selectedName);
 const editedShellName = store(DEFAULT_SHELL_EDITOR.name);
 const selectedLoadName = store(DEFAULT_SHELL_EDITOR.loadName);
 const selectedLaunchSiteName = store(DEFAULT_SHELL_EDITOR.launchSiteName);
@@ -132,7 +135,7 @@ function setDelayValue(value: number): void {
 }
 
 function getFallbackShellName(): string {
-    return `Shell ${definedShells.get().length + 1}`;
+    return nextFreeName("Shell", definedShells.get().map(shell => shell.name));
 }
 
 function shellColoursEqual(left: ColourOverridable, right: ColourOverridable): boolean {
@@ -201,7 +204,7 @@ export function restoreShellEditorState(state?: SerializedShellEditorState): voi
         return;
     }
     applyShellToEditor(Shell.fromParkData(state.shell, decodeEffect));
-    selectedShellIndex.set(DEFAULT_SHELL_EDITOR.selectedIndex);
+    selectedShellName.set(DEFAULT_SHELL_EDITOR.selectedName);
     showAscendEffectsPanel.set(DEFAULT_SHELL_EDITOR.showAscendEffectsPanel);
     syncHeightAndDelay.set(typeof state.syncHeightAndDelay === "boolean" ? state.syncHeightAndDelay : DEFAULT_SHELL_EDITOR.syncHeightAndDelay);
 }
@@ -231,7 +234,7 @@ export function resetShellEditor(): void {
     ascendEffectsRevision.set(0);
     selectedAscendEffectIndex.set(DEFAULT_SHELL_EDITOR.selectedAscendEffectIndex);
     showAscendEffectsPanel.set(DEFAULT_SHELL_EDITOR.showAscendEffectsPanel);
-    selectedShellIndex.set(DEFAULT_SHELL_EDITOR.selectedIndex);
+    selectedShellName.set(DEFAULT_SHELL_EDITOR.selectedName);
     setShellToEdit(createEmptyShell());
 }
 
@@ -358,9 +361,25 @@ function loadSelectedShell(index: number): void {
         return;
     }
 
-    selectedShellIndex.set(index);
+    selectedShellName.set(shell.name);
     applyShellToEditor(shell);
 }
+
+// A cascading delete clears references in the edited shell; show the result in the editor.
+onUnsavedEditorStateChanged(() => {
+    const shell = getShellToEdit();
+    if (!shell) {
+        return;
+    }
+
+    selectedLoadName.set(shell.load.loadName);
+    selectedLaunchSiteName.set(typeof shell.position === "string" ? shell.position : "");
+    if (shell.ascendEffects.length !== ascendEffectsStore.get().length) {
+        ascendEffectsStore.set(shell.ascendEffects.map(e => new ShellLoad(e.loadName, e.timeTillExplode)));
+        ascendEffectsRevision.set(ascendEffectsRevision.get() + 1);
+        selectedAscendEffectIndex.set(undefined);
+    }
+});
 
 function validateShellEditor(): boolean {
     if (!selectedLoadName.get().trim()) {
@@ -429,31 +448,33 @@ function addOrUpdateShell(): void {
 
     if (existingIndex >= 0) {
         updated[existingIndex] = nextShell;
-        selectedShellIndex.set(existingIndex);
     }
     else {
         updated.push(nextShell);
-        selectedShellIndex.set(updated.length - 1);
     }
 
     setShellList(updated.map(cloneShellBlueprint));
+    selectedShellName.set(nextName);
     editedShellName.set(nextName);
     setShellToEdit(cloneShellBlueprint(nextShell));
 }
 
 function deleteSelectedShell(): void {
-    const selectedIndex = selectedShellIndex.get();
-    if (typeof selectedIndex !== "number") {
+    const shellName = selectedShellName.get();
+    if (shellName === undefined) {
         return;
     }
 
-    const shell = definedShells.get()[selectedIndex];
-    if (!shell) return;
+    const shell = definedShells.get()[findIndexByName(definedShells.get(), shellName)];
+    if (!shell) {
+        selectedShellName.set(undefined);
+        return;
+    }
 
-    const usages = findShellUsages(shell.name);
+    const usages = findUsages(referenceTo("shell", shell.name));
 
     const doDelete = () => {
-        const updated = getShellList().filter((_, index) => index !== selectedIndex).map(cloneShellBlueprint);
+        const updated = getShellList().filter(entry => entry.name !== shellName).map(cloneShellBlueprint);
         setShellList(updated.map(cloneShellBlueprint));
         resetShellEditor();
     };
@@ -464,7 +485,7 @@ function deleteSelectedShell(): void {
             usages,
             doDelete,
             () => {
-                removeItemFromSequences(shell.name, SequenceItemType.Shell);
+                removeUsages(referenceTo("shell", shell.name));
                 doDelete();
             }
         );
@@ -742,7 +763,7 @@ export function createShellsTab() {
                                     flexible({
                                         direction: LayoutDirection.Horizontal,
                                         content: [
-                                            label({ text: compute(selectedLoadName, name => `Main Load: ${name.trim() + "   " + (persistent.GetLoadByName(name)?.GetSpriteString() || "[Empty]")}`), width: "1w" }),
+                                            label({ text: compute(selectedLoadName, definedLoads, name => `Main Load: ${name.trim() + "   " + (persistent.GetLoadByName(name)?.GetSpriteString() || (name.trim() ? "[missing]" : "[Empty]"))}`), width: "1w" }),
                                             colouredButton({
                                                 text: "Select Main Load",
                                                 width: 120,
@@ -829,25 +850,12 @@ export function createShellsTab() {
                                     }),
                                     label({ text: "Launch Site" }),
                                     dropdown({
-                                        items: compute(launchSitesRevision, () => {
-                                            const names = launchSites.map(site => site.name);
-                                            return ["[None]", ...names];
-                                        }),
-                                        selectedIndex: compute(launchSitesRevision, selectedLaunchSiteName, () => {
-                                            const names = launchSites.map(site => site.name);
-                                            const selectedName = selectedLaunchSiteName.get();
-                                            const index = names.indexOf(selectedName);
-                                            return index >= 0 ? index + 1 : 0;
-                                        }),
+                                        items: compute(launchSitesRevision, selectedLaunchSiteName, () =>
+                                            launchSiteDropdownItems(launchSites.map(site => site.name), selectedLaunchSiteName.get())),
+                                        selectedIndex: compute(launchSitesRevision, selectedLaunchSiteName, () =>
+                                            launchSiteDropdownIndex(launchSites.map(site => site.name), selectedLaunchSiteName.get())),
                                         onChange: index => {
-                                            if (index <= 0) {
-                                                selectedLaunchSiteName.set("");
-                                            }
-                                            else {
-                                                const site = launchSites[index - 1];
-                                                selectedLaunchSiteName.set(site ? site.name : "");
-                                            }
-
+                                            selectedLaunchSiteName.set(launchSiteDropdownSelection(launchSites.map(site => site.name), selectedLaunchSiteName.get(), index));
                                             syncShellToEditFromEditor();
                                         },
                                         autoDisable: "never"
@@ -1160,12 +1168,8 @@ export function createShellsTab() {
                                         width: 170,
                                         height: "1w",
                                         canSelect: true,
-                                        selectedCell: compute(selectedShellIndex, filteredShells, () => {
-                                            const idx = selectedShellIndex.get();
-                                            if (idx === undefined) return null;
-                                            const name = definedShells.get()[idx]?.name;
-                                            if (!name) return null;
-                                            const row = filteredShells.get().findIndex(s => s.name === name);
+                                        selectedCell: compute(selectedShellName, filteredShells, (name, shells) => {
+                                            const row = findIndexByName(shells, name);
                                             return row >= 0 ? { row, column: 0 } : null;
                                         }),
                                         onClick: row => {

@@ -7,6 +7,7 @@ import { Load } from "./Load";
 import { ShellLoad } from "./ShellLoad";
 import type { Firework } from "./Firework";
 import type { Sequence } from "./Sequence";
+import { Reference, refersTo } from "./Reference";
 
 export enum EffectType {
     Star = "Star",
@@ -76,6 +77,40 @@ export class Effect extends PersistentDataObject {
         if (sequenceColours) {
             this.colours.setColourList(sequenceColours);
         }
+    }
+
+    /** Names of the loads this effect bursts by name, such as Shell of Shells sub-loads. */
+    referencedLoadNames(): string[] {
+        return [];
+    }
+
+    /** Whether this effect uses the referenced definition: its colour sequence, or a load it bursts. */
+    uses(ref: Reference): boolean {
+        if (ref.kind === "colourSequence") return refersTo(this.colours?.sequenceName, ref);
+        if (ref.kind === "load") return this.referencedLoadNames().indexOf(ref.name) >= 0;
+        return false;
+    }
+
+    /** Whether this effect names the reference anywhere, also where it is not in use. */
+    mentions(ref: Reference): boolean {
+        return this.uses(ref);
+    }
+
+    /** How this effect uses the reference, for the delete prompt. */
+    describeUse(_ref: Reference): string | undefined {
+        return undefined;
+    }
+
+    /**
+     * Clears the reference from this effect. Returns whether the effect is lost without it, so the
+     * load or support effect holding it drops it: an effect coloured by a deleted colour sequence.
+     */
+    removeReference(ref: Reference): boolean {
+        if (ref.kind === "colourSequence" && refersTo(this.colours?.sequenceName, ref)) {
+            this.colours.sequenceName = "";
+            return true;
+        }
+        return false;
     }
 
     isValid(ctx: ValidationContext, issues: ValidationIssue[], path: string): boolean {

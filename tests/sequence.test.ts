@@ -116,3 +116,38 @@ describe("Sequence", () => {
 		});
 	});
 });
+
+describe("sequence self-containment", () => {
+	const nested = (name: string) => new SequenceEntry(name, SequenceItemType.Sequence, 0);
+	const shot = (name: string) => new SequenceEntry(name, SequenceItemType.Shell, 0);
+	const sequences = new Map([
+		["Finale", new Sequence("Finale", [shot("Big shell")])],
+		["Main", new Sequence("Main", [nested("Intro"), nested("Finale")])],
+		["Intro", new Sequence("Intro", [shot("Small shell")])],
+		["Loop", new Sequence("Loop", [nested("Loop")])]
+	]);
+	const lookup = (name: string) => sequences.get(name);
+
+	it("follows nested sequences", () => {
+		expect(Sequence.reaches("Main", "Finale", lookup)).toBe(true);
+		expect(Sequence.reaches("Finale", "Finale", lookup)).toBe(true);
+		expect(Sequence.reaches("Intro", "Finale", lookup)).toBe(false);
+		expect(Sequence.reaches("Missing", "Finale", lookup)).toBe(false);
+	});
+
+	it("ignores non-sequence entries that share a name", () => {
+		expect(Sequence.reaches("Finale", "Big shell", lookup)).toBe(false);
+	});
+
+	it("terminates on a sequence that already contains itself", () => {
+		expect(Sequence.reaches("Loop", "Finale", lookup)).toBe(false);
+	});
+
+	it("names the entry that would close a cycle", () => {
+		expect(new Sequence("New", [nested("Intro"), nested("Main")]).findSelfContainingEntry(["Finale"], lookup)).toBe("Main");
+		expect(new Sequence("New", [nested("Finale")]).findSelfContainingEntry(["Finale"], lookup)).toBe("Finale");
+		expect(new Sequence("New", [nested("Main")]).findSelfContainingEntry(["New", "Finale"], lookup)).toBe("Main");
+		expect(new Sequence("New", [nested("Intro"), shot("Main")]).findSelfContainingEntry(["Finale"], lookup)).toBeUndefined();
+		expect(new Sequence("New", [nested("Main")]).findSelfContainingEntry([""], lookup)).toBeUndefined();
+	});
+});

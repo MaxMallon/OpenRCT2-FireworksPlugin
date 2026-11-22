@@ -5,7 +5,8 @@ import { Play, explodeLoad } from "../../fireworks/fireworksEffectsPlayer";
 import { ResetCounts } from "../../fireworks/particleSpawner";
 import { getEditLoad, getLoadList, getLoadMap, setEditLoad, setLoadList, definedLoads } from "../../fireworks/persistent";
 import { openDebuggerWindow } from "../debuggerWindow";
-import { buildValidationContext, collectShellOfShellsReferencedLoadNames, findLoadUsages, formatValidationIssues, removeLoadUsages, ValidationIssue } from "../../fireworks/usageChecker";
+import { findUsages, removeUsages, buildValidationContext, collectShellOfShellsReferencedLoadNames, formatValidationIssues, onUnsavedEditorStateChanged, ValidationIssue } from "../../fireworks/usageChecker";
+import { referenceTo } from "../../fireworks/structures/Reference";
 import { openUsageWarningWindow } from "../usageWarningWindow";
 import { Effect, EffectType } from "../../fireworks/structures/Effect";
 import { Load } from "../../fireworks/structures/Load";
@@ -17,17 +18,19 @@ import { beginPaletteTest } from "../../fireworks/testPaletteMode";
 import { SerializedLoadEditorState } from "../../fireworks/parkStorage";
 import { confirmDiscardChanges } from "../discardChangesWindow";
 import { deepEqual } from "../../fireworks/helpers";
+import { findIndexByName, nextFreeName } from "../../fireworks/naming";
 
 const DEFAULT_LOAD_EDITOR = {
 	name: "",
 	effects: [] as Effect[],
-	selectedIndex: undefined as number | undefined,
+	selectedName: undefined as string | undefined,
 	selectedEffectIndex: undefined as number | undefined,
 	addEffectTypeIndex: 0,
 	isEffectDeleteMode: false
 };
 
-const selectedLoadIndex = store<number | undefined>(DEFAULT_LOAD_EDITOR.selectedIndex);
+// Name of the defined load the editor was loaded from or last saved as.
+const selectedLoadName = store<string | undefined>(DEFAULT_LOAD_EDITOR.selectedName);
 const selectedEffectIndex = store<number | undefined>(DEFAULT_LOAD_EDITOR.selectedEffectIndex);
 const editedLoadName = store(DEFAULT_LOAD_EDITOR.name);
 const editedLoadEffects = store<Effect[]>(DEFAULT_LOAD_EDITOR.effects);
@@ -107,7 +110,7 @@ function onTestLoadsButtonClick() {
 }
 
 function getFallbackLoadName(): string {
-	return `Load ${definedLoads.get().length + 1}`;
+	return nextFreeName("Load", definedLoads.get().map(load => load.name));
 }
 
 function syncEditLoadFromEditor(): void {
@@ -138,7 +141,7 @@ export function restoreLoadEditorState(state: SerializedLoadEditorState | undefi
 	const load = Load.fromParkData(state.load, decodeEffectFn);
 	editedLoadName.set(load.name);
 	editedLoadEffects.set(load.effects);
-	selectedLoadIndex.set(DEFAULT_LOAD_EDITOR.selectedIndex);
+	selectedLoadName.set(DEFAULT_LOAD_EDITOR.selectedName);
 	selectedEffectIndex.set(DEFAULT_LOAD_EDITOR.selectedEffectIndex);
 	addEffectTypeIndex.set(DEFAULT_LOAD_EDITOR.addEffectTypeIndex);
 	isEffectDeleteMode.set(typeof state.isEffectDeleteMode === "boolean" ? state.isEffectDeleteMode : DEFAULT_LOAD_EDITOR.isEffectDeleteMode);
@@ -152,7 +155,7 @@ export function restoreLoadEditorState(state: SerializedLoadEditorState | undefi
 export function resetLoadEditor(): void {
 	editedLoadName.set(DEFAULT_LOAD_EDITOR.name);
 	editedLoadEffects.set([]);
-	selectedLoadIndex.set(DEFAULT_LOAD_EDITOR.selectedIndex);
+	selectedLoadName.set(DEFAULT_LOAD_EDITOR.selectedName);
 	selectedEffectIndex.set(DEFAULT_LOAD_EDITOR.selectedEffectIndex);
 	addEffectTypeIndex.set(DEFAULT_LOAD_EDITOR.addEffectTypeIndex);
 	isEffectDeleteMode.set(DEFAULT_LOAD_EDITOR.isEffectDeleteMode);
@@ -183,7 +186,7 @@ function loadSelectedLoad(index: number): void {
 		return;
 	}
 
-	selectedLoadIndex.set(index);
+	selectedLoadName.set(entry.name);
 	selectedEffectIndex.set(undefined);
 	editedLoadName.set(entry.name);
 	editedLoadEffects.set(cloneLoad(entry).effects);
@@ -207,14 +210,13 @@ function addOrUpdateLoad(): void {
 
 	if (existingIndex >= 0) {
 		updated[existingIndex] = nextEntry;
-		selectedLoadIndex.set(existingIndex);
 	}
 	else {
 		updated.push(nextEntry);
-		selectedLoadIndex.set(updated.length - 1);
 	}
 
 	setLoadList(updated.map(cloneLoad));
+	selectedLoadName.set(nextName);
 	setEditLoad(cloneLoad(nextEntry));
 	editedLoadName.set(nextName);
 }
@@ -224,15 +226,7 @@ function updateEditedEffects(nextEffects: Effect[]): void {
 	syncEditLoadFromEditor();
 }
 
-function upsertEditedEffect(effect: Effect): void {
-	const selectedIndex = selectedEffectIndex.get();
-	if (typeof selectedIndex === "number") {
-		const nextEffects = [...editedLoadEffects.get()];
-		nextEffects[selectedIndex] = effect;
-		updateEditedEffects(nextEffects);
-		return;
-	}
-
+function appendEditedEffect(effect: Effect): void {
 	const nextEffects = [...editedLoadEffects.get(), effect];
 	updateEditedEffects(nextEffects);
 	selectedEffectIndex.set(nextEffects.length - 1);
@@ -241,11 +235,36 @@ function upsertEditedEffect(effect: Effect): void {
 function openEffectEditorForSelection(effect: Effect, index: number): void {
 	selectedEffectIndex.set(index);
 	openEffectEditorWindowForEffect(effect, updatedEffect => {
+		// Rows can be deleted while the window is open, so the edited effect is looked up again when it is saved.
 		const nextEffects = [...editedLoadEffects.get()];
-		nextEffects[index] = updatedEffect;
+		const currentIndex = nextEffects.indexOf(effect);
+		if (currentIndex < 0) {
+			appendEditedEffect(updatedEffect);
+			return;
+		}
+
+		nextEffects[currentIndex] = updatedEffect;
 		updateEditedEffects(nextEffects);
+		selectedEffectIndex.set(currentIndex);
 	});
 }
+
+// A cascading delete clears references in the edited load; show the result in the editor.
+onUnsavedEditorStateChanged(() => {
+	const editLoad = getEditLoad();
+	if (!editLoad) {
+		return;
+	}
+
+	const currentData = editedLoadEffects.get().map(effect => effect.getDirtyCheckData());
+	const nextData = editLoad.effects.map(effect => effect.getDirtyCheckData());
+	if (deepEqual(currentData, nextData)) {
+		return;
+	}
+
+	editedLoadEffects.set(editLoad.effects.map(cloneEffect));
+	selectedEffectIndex.set(undefined);
+});
 
 function onAddEffectTypeChange(index: number): void {
 	if (index === 0) {
@@ -260,8 +279,7 @@ function onAddEffectTypeChange(index: number): void {
 	}
 
 	if (effectType === EffectType.ShellOfShells) {
-		const selectedLoad = selectedLoadIndex.get() === undefined ? undefined : definedLoads.get()[selectedLoadIndex.get()!];
-		const currentLoadName = editedLoadName.get().trim() || selectedLoad?.name.trim() || "";
+		const currentLoadName = editedLoadName.get().trim() || selectedLoadName.get()?.trim() || "";
 		const referencedNames = collectShellOfShellsReferencedLoadNames(getLoadList());
 		if (currentLoadName && referencedNames.indexOf(currentLoadName) >= 0) {
 			if (typeof ui !== "undefined" && typeof ui.showError === "function") {
@@ -274,24 +292,27 @@ function onAddEffectTypeChange(index: number): void {
 
 	selectedEffectIndex.set(undefined);
 	openEffectEditorWindowForType(effectType, newEffect => {
-		upsertEditedEffect(newEffect);
+		appendEditedEffect(newEffect);
 	});
 	addEffectTypeIndex.set(0);
 }
 
 function deleteSelectedLoad(): void {
-	const selectedIndex = selectedLoadIndex.get();
-	if (typeof selectedIndex !== "number") {
+	const loadName = selectedLoadName.get();
+	if (loadName === undefined) {
 		return;
 	}
 
-	const load = definedLoads.get()[selectedIndex];
-	if (!load) return;
+	const load = definedLoads.get()[findIndexByName(definedLoads.get(), loadName)];
+	if (!load) {
+		selectedLoadName.set(undefined);
+		return;
+	}
 
-	const usages = findLoadUsages(load.name);
+	const usages = findUsages(referenceTo("load", load.name));
 
 	const doDelete = () => {
-		const updated = definedLoads.get().filter((_, index) => index !== selectedIndex);
+		const updated = definedLoads.get().filter(entry => entry.name !== loadName);
 		setLoadList(updated.map(cloneLoad));
 		resetLoadEditor();
 	};
@@ -302,7 +323,7 @@ function deleteSelectedLoad(): void {
 			usages,
 			doDelete,
 			() => {
-				removeLoadUsages(load.name);
+				removeUsages(referenceTo("load", load.name));
 				doDelete();
 			}
 		);
@@ -472,12 +493,8 @@ export function createLoadsTab() {
 												width: 160,
 												height: "1w",
 												canSelect: true,
-												selectedCell: compute(selectedLoadIndex, filteredLoads, () => {
-													const idx = selectedLoadIndex.get();
-													if (idx === undefined) return null;
-													const name = definedLoads.get()[idx]?.name;
-													if (!name) return null;
-													const row = filteredLoads.get().findIndex(l => l.name === name);
+												selectedCell: compute(selectedLoadName, filteredLoads, (name, loads) => {
+													const row = findIndexByName(loads, name);
 													return row >= 0 ? { row, column: 0 } : null;
 												}),
 												onClick: row => {

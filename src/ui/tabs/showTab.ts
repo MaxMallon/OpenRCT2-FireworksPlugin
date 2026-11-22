@@ -9,6 +9,7 @@ import {
     getShotShow,
     getShotShowMap,
     setShotShow,
+    getEditShow,
     setEditShow,
     launchSites,
     launchSitesRevision,
@@ -18,7 +19,7 @@ import { getMainWindowPosition, closeMainWindow } from "../windowState";
 import { openPopupWindow } from "../popupWindows";
 import { StartAllEnabledShowProgrammes, StopShowProgramme, StartShowSequence } from "../../fireworks/showPlayer";
 import { showFireworksShowPlayingWindow } from "../fireworksShowPlayingWindow";
-import { buildValidationContext, formatValidationIssues, ValidationIssue } from "../../fireworks/usageChecker";
+import { buildValidationContext, formatValidationIssues, onUnsavedEditorStateChanged, ValidationIssue } from "../../fireworks/usageChecker";
 import { InGameDate, InGameRecurringPeriod, Show, ShowTrigger, ShowTriggerKind, showTriggerToParkData } from "../../fireworks/structures/Show";
 import { cloneShow } from "../../fireworks/cloneHelpers";
 import { beginPaletteTestUntilIdle } from "../../fireworks/testPaletteMode";
@@ -26,6 +27,8 @@ import { openDebuggerWindow } from "../debuggerWindow";
 import { SerializedShowEditorState } from "../../fireworks/parkStorage";
 import { confirmDiscardChanges } from "../discardChangesWindow";
 import { deepEqual } from "../../fireworks/helpers";
+import { findIndexByName, nextFreeName } from "../../fireworks/naming";
+import { rideDropdownIndex, rideDropdownItems, rideDropdownSelection } from "../dropdownRows";
 
 // ---- Schedule constants & helpers ----
 
@@ -141,10 +144,11 @@ const DEFAULT_SHOW_EDITOR = {
     trigger: undefined as ShowTrigger | undefined,
     anouncement1: "",
     anouncement2: "",
-    selectedIndex: undefined as number | undefined
+    selectedName: undefined as string | undefined
 };
 
-const selectedShowIndex = store<number | undefined>(DEFAULT_SHOW_EDITOR.selectedIndex);
+// Name of the defined show the editor was loaded from or last saved as.
+const selectedShowName = store<string | undefined>(DEFAULT_SHOW_EDITOR.selectedName);
 const editedShowName = store(DEFAULT_SHOW_EDITOR.name);
 const selectedSequenceName = store(DEFAULT_SHOW_EDITOR.sequenceName);
 const selectedLaunchSiteName = store(DEFAULT_SHOW_EDITOR.launchSiteName);
@@ -180,8 +184,40 @@ export function refreshShowTabRides(): void
 
 function getFallbackShowName(): string
 {
-    return `Show ${definedShows.get().length + 1}`;
+    return nextFreeName("Show", definedShows.get().map(show => show.name));
 }
+
+// Keeps the unsaved show that usage checks look at in step with the references picked in the editor.
+function syncEditShowFromEditor(): void
+{
+    setEditShow(new Show(
+        editedShowName.get(),
+        selectedSequenceName.get().trim(),
+        interruptStore.get(),
+        anouncement1Store.get(),
+        anouncement2Store.get(),
+        currentTrigger.get(),
+        musicEnabled.get(),
+        musicRideId.get(),
+        selectedLaunchSiteName.get().trim() || undefined,
+        enabledStore.get()
+    ));
+}
+
+selectedSequenceName.subscribe(() => syncEditShowFromEditor());
+selectedLaunchSiteName.subscribe(() => syncEditShowFromEditor());
+
+// A cascading delete clears references in the edited show; show the result in the editor.
+onUnsavedEditorStateChanged(() => {
+    const edited = getEditShow();
+    if (!edited)
+    {
+        return;
+    }
+
+    selectedSequenceName.set(edited.sequence);
+    selectedLaunchSiteName.set(edited.launchTerrain ?? DEFAULT_SHOW_EDITOR.launchSiteName);
+});
 
 export function getShowEditorState(): SerializedShowEditorState {
     const show = new Show(
@@ -205,7 +241,7 @@ export function restoreShowEditorState(state?: SerializedShowEditorState): void 
         return;
     }
     const show = Show.fromParkData(state.show);
-    selectedShowIndex.set(DEFAULT_SHOW_EDITOR.selectedIndex);
+    selectedShowName.set(DEFAULT_SHOW_EDITOR.selectedName);
     editedShowName.set(show.name);
     selectedSequenceName.set(show.sequence);
     selectedLaunchSiteName.set(show.launchTerrain ?? DEFAULT_SHOW_EDITOR.launchSiteName);
@@ -234,7 +270,7 @@ export function resetShowEditor(): void
     musicRideId.set(DEFAULT_SHOW_EDITOR.musicRideId);
     interruptStore.set(DEFAULT_SHOW_EDITOR.interrupt);
     enabledStore.set(DEFAULT_SHOW_EDITOR.enabled);
-    selectedShowIndex.set(DEFAULT_SHOW_EDITOR.selectedIndex);
+    selectedShowName.set(DEFAULT_SHOW_EDITOR.selectedName);
     currentTrigger.set(DEFAULT_SHOW_EDITOR.trigger);
     triggersRevision.set(triggersRevision.get() + 1);
     anouncement1Store.set(DEFAULT_SHOW_EDITOR.anouncement1);
@@ -281,8 +317,8 @@ export function isShowEditorDirty(): boolean {
         saved.music !== currentMusicEnabled ||
         saved.musicRideID !== currentMusicRideId ||
         saved.interruptWhenTooManyParticles !== currentInterrupt ||
-        saved.anouncement1 !== currentAnouncement1 ||
-        saved.anouncement2 !== currentAnouncement2 ||
+        saved.anouncement1.trim() !== currentAnouncement1 ||
+        saved.anouncement2.trim() !== currentAnouncement2 ||
         !deepEqual(savedTriggerData, currentTriggerData)
     );
 }
@@ -292,7 +328,7 @@ function loadSelectedShow(index: number): void
     const show = definedShows.get()[index];
     if (!show) return;
 
-    selectedShowIndex.set(index);
+    selectedShowName.set(show.name);
     editedShowName.set(show.name);
     selectedSequenceName.set(show.sequence);
     selectedLaunchSiteName.set(show.launchTerrain ?? "");
@@ -304,7 +340,7 @@ function loadSelectedShow(index: number): void
     triggersRevision.set(triggersRevision.get() + 1);
     anouncement1Store.set(show.anouncement1);
     anouncement2Store.set(show.anouncement2);
-    setEditShow(show);
+    syncEditShowFromEditor();
 }
 
 function addOrUpdateShow(): void
@@ -341,24 +377,29 @@ function addOrUpdateShow(): void
     if (existingIndex >= 0)
     {
         updated[existingIndex] = nextShow;
-        selectedShowIndex.set(existingIndex);
     }
     else
     {
         updated.push(nextShow);
-        selectedShowIndex.set(updated.length - 1);
     }
 
     setShotShow(updated.map(cloneShow));
+    selectedShowName.set(nextName);
     editedShowName.set(nextName);
 }
 
 function deleteSelectedShow(): void
 {
-    const selectedIndex = selectedShowIndex.get();
-    if (typeof selectedIndex !== "number") return;
+    const showName = selectedShowName.get();
+    if (showName === undefined) return;
 
-    const updated = getShotShow().filter((_, i) => i !== selectedIndex).map(cloneShow);
+    if (findIndexByName(getShotShow(), showName) < 0)
+    {
+        selectedShowName.set(undefined);
+        return;
+    }
+
+    const updated = getShotShow().filter(show => show.name !== showName).map(cloneShow);
     setShotShow(updated.map(cloneShow));
     resetShowEditor();
 }
@@ -883,19 +924,11 @@ export function createShowTab()
                                                 onChange: value => musicEnabled.set(value)
                                             }),
                                             dropdown({
-                                                items: compute(ridesRevision, () => {
-                                                    const rides = getSortedRides();
-                                                    return rides.length > 0 ? rides.map(r => r.name) : ["[No rides]"];
-                                                }),
-                                                selectedIndex: compute(ridesRevision, musicRideId, () => {
-                                                    const rides = getSortedRides();
-                                                    const idx = rides.findIndex(r => r.id === musicRideId.get());
-                                                    return Math.max(0, idx);
-                                                }),
+                                                items: compute(ridesRevision, musicRideId, () => rideDropdownItems(getSortedRides(), musicRideId.get())),
+                                                selectedIndex: compute(ridesRevision, musicRideId, () => rideDropdownIndex(getSortedRides(), musicRideId.get())),
                                                 onChange: idx => {
-                                                    const rides = getSortedRides();
-                                                    const ride = rides[idx];
-                                                    if (ride) musicRideId.set(ride.id);
+                                                    const rideId = rideDropdownSelection(getSortedRides(), musicRideId.get(), idx);
+                                                    if (rideId !== undefined) musicRideId.set(rideId);
                                                 },
                                                 disabled: compute(musicEnabled, enabled => !enabled),
                                                 width: "1w",
@@ -1010,7 +1043,7 @@ export function createShowTab()
                                         direction: LayoutDirection.Horizontal,
                                         content: [
                                             colouredButton({
-                                                text: compute(selectedShowIndex, idx => idx !== undefined ? "{WHITE}Update Show" : "{WHITE}Add Show"),
+                                                text: compute(editedShowName, definedShows, (name, shows) => findIndexByName(shows, name.trim()) >= 0 ? "{WHITE}Update Show" : "{WHITE}Add Show"),
                                                 width: 100,
                                                 height: 22,
                                                 colour: Colour.SaturatedGreen, colourDark: Colour.GrassGreenDark, colourLight: Colour.BrightGreen,
@@ -1053,27 +1086,32 @@ export function createShowTab()
                                     width: 170,
                                     height: "1w",
                                     canSelect: true,
-                                    selectedCell: compute(selectedShowIndex, index => index === undefined ? null : { row: index, column: 0 }),
+                                    selectedCell: compute(selectedShowName, definedShows, (name, shows) => {
+                                        const row = findIndexByName(shows, name);
+                                        return row >= 0 ? { row, column: 0 } : null;
+                                    }),
                                     onClick: row => confirmDiscardChanges(isShowEditorDirty, () => loadSelectedShow(row))
                                 })
                             }),
                             colouredButton({
-                                text: compute(selectedShowIndex, definedShows, (idx, shows) => {
-                                    if (idx === undefined) return "Selected show {GREY}N/A";
-                                    const show = shows[idx];
+                                text: compute(selectedShowName, definedShows, (name, shows) => {
+                                    const show = shows[findIndexByName(shows, name)];
                                     if (!show) return "Selected show {GREY}N/A";
                                     return show.enabled ? "Selected show {GREEN}ENABLED" : "Selected show {RED}DISABLED";
                                 }),
                                 width: 206,
                                 height: 22,
                                 colour: Colour.Black, colourDark: Colour.Black, colourLight: Colour.Grey,
-                                disabled: compute(selectedShowIndex, idx => idx === undefined),
+                                disabled: compute(selectedShowName, definedShows, (name, shows) => findIndexByName(shows, name) < 0),
                                 onClick: () => {
-                                    const idx = selectedShowIndex.get();
-                                    if (typeof idx !== "number") return;
                                     const shows = getShotShow().map(cloneShow);
+                                    const idx = findIndexByName(shows, selectedShowName.get());
                                     const show = shows[idx];
-                                    if (!show) return;
+                                    if (!show)
+                                    {
+                                        selectedShowName.set(undefined);
+                                        return;
+                                    }
                                     const newEnabled = !show.enabled && show.trigger !== undefined;
                                     shows[idx] = new Show(
                                         show.name,

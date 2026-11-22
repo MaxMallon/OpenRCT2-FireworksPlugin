@@ -3,12 +3,14 @@ import { getEditSequence, launchSites, launchSitesRevision, colourSequences } fr
 import { SequenceEntry, SequenceItemType } from "../../fireworks/structures/Sequence";
 import { ColourOverrideSlot } from "../../fireworks/structures/ColourStructures";
 import { getMainWindowPosition } from "../windowState";
-import { makePopupGroupSwitchable, openPopupWindow } from "../popupWindows";
+import { focusPopup, makePopupGroupSwitchable, openPopupWindow } from "../popupWindows";
 import { colouredButton } from "../ColouredButton";
 import { numberInputSpinner } from "../numberInputSpinner";
 
 const SEQUENCE_PICKER_GROUP = "sequence-picker";
 makePopupGroupSwitchable(SEQUENCE_PICKER_GROUP);
+/** The overrides popup is not part of the picker group, so it stays open while pickers open and close. */
+const OVERRIDES_POPUP_KEY = "sequence-entry-overrides";
 
 export interface SequenceEntryOverridesOptions {
     selectedEntryIndex: ReturnType<typeof store<number | undefined>>;
@@ -19,6 +21,8 @@ export interface SequenceEntryOverridesOptions {
 }
 
 export function openSequenceEntryOverridesPopup(options: SequenceEntryOverridesOptions): void {
+    if (focusPopup(OVERRIDES_POPUP_KEY)) return;
+
     const colourMode = store<"manual" | "colour sequence">("manual");
     const colourSequenceName = store("");
     const colourValues = Array.from({ length: 10 }, (_, index) => store(new ColourOverrideSlot(Colour.Invisible, false, false, index + 1)));
@@ -31,13 +35,22 @@ export function openSequenceEntryOverridesPopup(options: SequenceEntryOverridesO
         const entry = selectedEntry();
         return entry?.itemType === SequenceItemType.Sequence ? undefined : entry;
     };
+    let loadedEntry: SequenceEntry | undefined;
     const loadColours = (): void => {
         const entry = selectedEntry();
+        loadedEntry = entry;
         colourMode.set(entry?.colourOverrideMode ?? "manual");
         colourSequenceName.set(entry?.colourOverrideSequenceName ?? "");
         colourValues.forEach((value, index) => value.set(ColourOverrideSlot.fromParkData(entry?.colourOverrides[index], index + 1)));
     };
-    options.selectedEntryIndex.subscribe(loadColours);
+    // The selected entry can change while its index stays the same, e.g. when entries are added or removed above it.
+    const reloadIfEntryChanged = (): void => {
+        if (selectedEntry() !== loadedEntry) loadColours();
+    };
+    const unsubscribers = [
+        options.selectedEntryIndex.subscribe(reloadIfEntryChanged),
+        options.editedItems.subscribe(reloadIfEntryChanged)
+    ];
     loadColours();
 
     const disabled = compute(options.selectedEntryIndex, options.editedItems, options.isPlaying, () => options.isPlaying.get() || !selectedEntry());
@@ -124,8 +137,9 @@ export function openSequenceEntryOverridesPopup(options: SequenceEntryOverridesO
     };
 
     const mainPos = getMainWindowPosition();
-    openPopupWindow("sequence-entry-overrides", {
+    openPopupWindow(OVERRIDES_POPUP_KEY, {
         title: "Sequence Entry Overrides", width: 250, height: 460, padding: 8,
+        onClose: () => unsubscribers.forEach(unsubscribe => unsubscribe()),
         position: mainPos ? { x: mainPos.x + 20, y: mainPos.y + 20 } : "center",
         colours: [Colour.DarkPurple, Colour.DarkPurple], direction: LayoutDirection.Vertical,
         content: [
@@ -147,5 +161,5 @@ export function openSequenceEntryOverridesPopup(options: SequenceEntryOverridesO
                 colouredButton({ text: "Clear Colours", width: 100, height: 18, colour: Colour.DarkPurple, colourDark: Colour.Black, colourLight: Colour.LightPurple, disabled, onClick: clearColours })
             ] })
         ]
-    }, SEQUENCE_PICKER_GROUP);
+    });
 }

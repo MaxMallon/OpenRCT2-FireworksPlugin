@@ -3,12 +3,29 @@ import { ValidationContext, ValidationIssue } from "../usageChecker";
 import { Firework, Shell } from "./Firework";
 import { PersistentDataObject } from "./PersistentDataObject";
 import { ColourOverrideSlot } from "./ColourStructures";
+import { Reference, refersTo } from "./Reference";
 
 export type SequenceEntryItem = Firework | Sequence;
 export enum SequenceItemType {
 	Shell = "shell",
 	GroundEffect = "groundEffect",
 	Sequence = "sequence"
+}
+
+/** The entry item type a reference names, or undefined when entries do not hold that kind of definition. */
+function entryItemTypeOf(ref: Reference): SequenceItemType | undefined {
+	if (ref.kind === "shell") return SequenceItemType.Shell;
+	if (ref.kind === "groundEffect") return SequenceItemType.GroundEffect;
+	if (ref.kind === "sequence") return SequenceItemType.Sequence;
+	return undefined;
+}
+
+function entryUses(entry: SequenceEntry, ref: Reference): boolean {
+	const itemType = entryItemTypeOf(ref);
+	if (itemType !== undefined) return entry.itemType === itemType && refersTo(entry.itemName, ref);
+	if (ref.kind === "launchSite") return refersTo(entry.positionOverride, ref);
+	if (ref.kind === "colourSequence") return entry.colourOverrideMode === "colour sequence" && refersTo(entry.colourOverrideSequenceName, ref);
+	return false;
 }
 
 
@@ -131,7 +148,7 @@ export class Sequence extends PersistentDataObject {
             {
                 continue;
             }
-            if (entry.itemName === name)
+            if (entry.itemName.trim() === name.trim())
             {
                 return true;
             }
@@ -142,6 +159,125 @@ export class Sequence extends PersistentDataObject {
             }
         }
         return false;
+    }
+
+    /** Whether the sequence called `startName` is, or (indirectly) contains, the sequence called `targetName`. */
+    static reaches(startName: string, targetName: string, lookup: (sequenceName: string) => Sequence | undefined): boolean
+    {
+        const start = startName.trim();
+        const target = targetName.trim();
+        if (!start || !target)
+        {
+            return false;
+        }
+        if (start === target)
+        {
+            return true;
+        }
+        const sequence = lookup(start);
+        return sequence !== undefined && sequence.containsSequenceWithName(target, lookup);
+    }
+
+    /**
+     * Name of the first sub-sequence entry that would make this sequence, saved under any of `ownNames`,
+     * contain itself, or undefined when there is none.
+     */
+    findSelfContainingEntry(ownNames: string[], lookup: (sequenceName: string) => Sequence | undefined): string | undefined
+    {
+        for (const entry of this.items)
+        {
+            if (entry.itemType === SequenceItemType.Sequence && ownNames.some(ownName => Sequence.reaches(entry.itemName, ownName, lookup)))
+            {
+                return entry.itemName.trim();
+            }
+        }
+        return undefined;
+    }
+
+    /** Uses shells, support effects and sequences as entries, and launch sites and colour sequences as entry overrides. */
+    uses(ref: Reference): boolean
+    {
+        return this.items.some(entry => entryUses(entry, ref));
+    }
+
+    mentions(ref: Reference): boolean
+    {
+        return this.uses(ref);
+    }
+
+    describeUse(ref: Reference): string | undefined
+    {
+        if (!this.uses(ref)) return undefined;
+        if (ref.kind === "launchSite") return "launch site override";
+        if (ref.kind === "colourSequence") return "colour sequence override";
+        return undefined;
+    }
+
+    /**
+     * Clears the reference. Entries of a deleted shell, support effect or sequence are removed while the
+     * other entries keep their absolute times, leaving a gap; overrides of a deleted launch site or colour
+     * sequence are cleared. A sequence is never lost.
+     */
+    removeReference(ref: Reference, lookup?: (sequenceName: string) => Sequence | undefined): boolean
+    {
+        const itemType = entryItemTypeOf(ref);
+        if (itemType !== undefined)
+        {
+            const indices: number[] = [];
+            this.items.forEach((entry, index) => {
+                if (entry.itemType === itemType && refersTo(entry.itemName, ref)) indices.push(index);
+            });
+            if (indices.length > 0)
+            {
+                this.recalculateCumulativeTimes(0, lookup);
+                this.removeEntriesKeepingTimes(indices, lookup);
+            }
+        }
+        else if (ref.kind === "launchSite")
+        {
+            this.items.forEach(entry => { if (refersTo(entry.positionOverride, ref)) entry.positionOverride = ""; });
+        }
+        else if (ref.kind === "colourSequence")
+        {
+            this.items.forEach(entry => {
+                if (refersTo(entry.colourOverrideSequenceName, ref))
+                {
+                    entry.colourOverrideMode = "manual";
+                    entry.colourOverrideSequenceName = "";
+                }
+            });
+        }
+        return false;
+    }
+
+    /** Removes the entries at `indices` while every other entry keeps its absolute time. */
+    removeEntriesKeepingTimes(indices: number[], lookup?: (sequenceName: string) => Sequence | undefined): void
+    {
+        // Highest index first, so the lower indices stay valid.
+        const sorted = [...indices].sort((a, b) => b - a);
+        for (const row of sorted)
+        {
+            if (row < 0 || row >= this.items.length) continue;
+            if (row + 1 >= this.items.length)
+            {
+                this.removeItemAt(row, lookup);
+                continue;
+            }
+            const savedCumulativeBelow = this.items[row + 1].cumulativeTimeTillLight;
+            this.removeItemAt(row, lookup);
+            let effectiveBase = row === 0 ? 0 : this.items[row - 1].cumulativeTimeTillLight;
+            if (row > 0)
+            {
+                const previousEntry = this.items[row - 1];
+                if (previousEntry.itemType === SequenceItemType.Sequence && previousEntry.nextItemAfterEnd)
+                {
+                    const previousSequence = lookup?.(previousEntry.itemName);
+                    if (previousSequence) effectiveBase += previousSequence.getEndCumulativeTime(lookup);
+                }
+            }
+            this.items[row].timeTillLight = Math.max(0, savedCumulativeBelow - effectiveBase);
+            this.recalculateCumulativeTimesFromIndex(row, 0, lookup);
+        }
     }
 
     /** `visiting` holds the sequences currently being measured; one that (indirectly) contains itself counts as empty there. */

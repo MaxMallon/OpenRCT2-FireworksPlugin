@@ -11,6 +11,7 @@ import { SprayEffectFromAir } from "./sprayEffect";
 import { GetColouredEffectSprite, sprite } from "../../../../img/images";
 import { GetLoadByName } from "../../../persistent";
 import { ValidationContext, ValidationIssue } from "../../../usageChecker";
+import { Reference, refersTo } from "../../Reference";
 
 export type PrecisionBurstItemType = "Spray" | "Comet" | "Load";
 
@@ -170,6 +171,25 @@ export class PrecisionBurstEffect extends Effect {
 			}
 			return Math.max(duration, item.lifetime + (item.burst || item.crackle ? 40 : 0));
 		}, 0);
+	}
+
+	override referencedLoadNames(): string[] {
+		return this.items
+			.filter(item => item.type === "Load")
+			.map(item => item.loadName.trim())
+			.filter(name => name.length > 0);
+	}
+
+	override describeUse(ref: Reference): string | undefined {
+		return ref.kind === "load" && this.uses(ref) ? "Precision Burst load" : super.describeUse(ref);
+	}
+
+	/** A load item of a deleted load keeps its slot, with no load selected. */
+	override removeReference(ref: Reference): boolean {
+		if (ref.kind === "load") {
+			this.items = this.items.map(item => item.type === "Load" && refersTo(item.loadName, ref) ? { ...item, loadName: "" } : item);
+		}
+		return super.removeReference(ref);
 	}
 
 	override isValid(ctx: ValidationContext, issues: ValidationIssue[], path: string): boolean {

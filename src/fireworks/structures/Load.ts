@@ -1,6 +1,13 @@
 import { ValidationContext, ValidationIssue } from "../usageChecker";
 import { Effect } from "./Effect";
 import { PersistentDataObject } from "./PersistentDataObject";
+import type { Reference } from "./Reference";
+
+/** How the first of `effects` that uses the reference uses it. */
+export function usedByEffectsDescription(effects: Effect[], ref: Reference): string | undefined {
+	const user = effects.filter(effect => effect.uses(ref))[0];
+	return user ? user.describeUse(ref) : undefined;
+}
 
 export class Load extends PersistentDataObject {
 	readonly className: string = "Load";
@@ -18,6 +25,35 @@ export class Load extends PersistentDataObject {
 			}
 		}
 		return valid;
+	}
+
+	/** Names of the loads this load's effects burst by name, such as Shell of Shells sub-loads. */
+	referencedLoadNames(): string[] {
+		const names: string[] = [];
+		for (const effect of this.effects) {
+			for (const name of effect.referencedLoadNames()) {
+				if (names.indexOf(name) < 0) names.push(name);
+			}
+		}
+		return names;
+	}
+
+	uses(ref: Reference): boolean {
+		return this.effects.some(effect => effect.uses(ref));
+	}
+
+	mentions(ref: Reference): boolean {
+		return this.effects.some(effect => effect.mentions(ref));
+	}
+
+	describeUse(ref: Reference): string | undefined {
+		return usedByEffectsDescription(this.effects, ref);
+	}
+
+	/** Effects that are lost without the reference are dropped; the load itself is kept. */
+	removeReference(ref: Reference): boolean {
+		this.effects = this.effects.filter(effect => !effect.removeReference(ref));
+		return false;
 	}
 
 	/** Estimated number of ticks until every effect in this load has finished. */
