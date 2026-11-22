@@ -1,4 +1,5 @@
-import { checkbox, dropdown, flexible, label, LayoutDirection, store } from "openrct2-flexui";
+import { button, checkbox, compute, dropdown, flexible, label, LayoutDirection, store } from "openrct2-flexui";
+import { customImageFor, ImageStringNames } from "../../img/images";
 import { BatteryEffect, BatteryFireOrder, BatteryProjectile } from "../../fireworks/structures/effects/sequenceEffects/batteryEffect";
 import { openEffectWindow, applyLoadColoursEditor, createLoadColoursEditor, createNamedColourPickerRows, createNumberRow, createPatternDropdownRow, createSequenceDropdownRowWithReverse, ExplanationParagraph, normalizePatternSelection } from "./effectWindowTemplate";
 import { Effect } from "../../fireworks/structures/Effect";
@@ -34,6 +35,22 @@ const explanation: ExplanationParagraph[] = [
 ];
 
 const fireOrderOptions: string[] = Object.keys(BatteryFireOrder).map(k => (BatteryFireOrder as any)[k] as string);
+/** The fire order picture buttons, in two rows: the straight orders and random, then the spirals. */
+const fireOrderButtonRows: [BatteryFireOrder, ImageStringNames][][] = [
+	[
+		[BatteryFireOrder.RowByRow, "batteryRowByRow"],
+		[BatteryFireOrder.RowByRowAlternating, "batteryRowByRowAlternating"],
+		[BatteryFireOrder.ColumnByColumn, "batteryColumnByColumn"],
+		[BatteryFireOrder.ColumnByColumnAlternating, "batteryColumnByColumnAlternating"],
+		[BatteryFireOrder.Random, "batteryRandom"]
+	],
+	[
+		[BatteryFireOrder.SpiralInLeft, "batterySpiralInLeft"],
+		[BatteryFireOrder.SpiralInRight, "batterySpiralInRight"],
+		[BatteryFireOrder.SpiralOutLeft, "batterySpiralOutLeft"],
+		[BatteryFireOrder.SpiralOutRight, "batterySpiralOutRight"]
+	]
+];
 const projectileOptions = ["Comets", "Rockets"];
 
 export function openBatteryEffectWindow(effect: BatteryEffect | undefined, onSave: (effect: Effect) => void, isEditing: boolean = effect !== undefined, onClose?: () => void): void
@@ -112,7 +129,7 @@ export function openBatteryEffectWindow(effect: BatteryEffect | undefined, onSav
 	handle = openEffectWindow({
 		title: "Battery Effect",
 		width: 340,
-		height: 520,
+		height: 620,
 		saveText: isEditing ? "Update Effect" : "Add Effect",
 		explanation,
 		onClose: () => {
@@ -127,14 +144,20 @@ export function openBatteryEffectWindow(effect: BatteryEffect | undefined, onSav
 			createNumberRow("Columns", columns, 1, 100),
 			createNumberRow("Spacing", spacing, 0, 32, 1),
 			createNumberRow("Interval", interval, 1, 20),
-			flexible({
+			label({ text: "Fire Order", height: 14 }),
+			...fireOrderButtonRows.map(row => flexible({
 				direction: LayoutDirection.Horizontal,
-				height: 14,
-				content: [
-					label({ text: "Fire Order", width: 140, height: 14 }),
-					dropdown({ items: fireOrderOptions, selectedIndex: fireOrderIndex, onChange: index => fireOrderIndex.set(index), width: 160, height: 14 })
-				]
-			}),
+				height: 50,
+				content: row.map(([order, image]) => {
+					const index = fireOrderOptions.indexOf(order);
+					return button({
+						image: customImageFor(image),
+						border: true, width: 50, height: 50, tooltip: order,
+						isPressed: compute(fireOrderIndex, selected => selected === index),
+						onClick: () => fireOrderIndex.set(index)
+					});
+				})
+			})),
 			createNumberRow("Spreading Angle", spreadAngle, 0, 20, 1),
 			createNumberRow("Base Tilt", tilt, 0, 90, 1),
 			createNumberRow("Base Azimuth", azimuth, -360, 360, 5),
@@ -165,7 +188,7 @@ export function openBatteryEffectWindow(effect: BatteryEffect | undefined, onSav
 			...colourRows
 		],
 		onSave: () => {
-			applyLoadColoursEditor(colours);
+			applyLoadColoursEditor(colours, usesSequence);
 			onSave(build());
 		}
 	});

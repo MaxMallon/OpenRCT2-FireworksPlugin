@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <title>Battery fire order, spiral in, left</title>
+  <!-- The cake seen from the top. -->
+  <rect x="2.5" y="2.5" width="43" height="43" rx="2" fill="#8a5a2b" stroke="#1e1206" stroke-width="1"/>
+  <!-- Tube openings. -->
+  <g fill="#3a2614" stroke="#1e1206" stroke-width="0.8">
+    <circle cx="9" cy="39" r="4.2"/>
+    <circle cx="19" cy="39" r="4.2"/>
+    <circle cx="29" cy="39" r="4.2"/>
+    <circle cx="39" cy="39" r="4.2"/>
+    <circle cx="39" cy="29" r="4.2"/>
+    <circle cx="39" cy="19" r="4.2"/>
+    <circle cx="39" cy="9" r="4.2"/>
+    <circle cx="29" cy="9" r="4.2"/>
+    <circle cx="19" cy="9" r="4.2"/>
+    <circle cx="9" cy="9" r="4.2"/>
+    <circle cx="9" cy="19" r="4.2"/>
+    <circle cx="9" cy="29" r="4.2"/>
+    <circle cx="19" cy="29" r="4.2"/>
+    <circle cx="29" cy="29" r="4.2"/>
+    <circle cx="29" cy="19" r="4.2"/>
+    <circle cx="19" cy="19" r="4.2"/>
+  </g>
+  <!-- Fire order line through the tubes. -->
+  <path d="M9 39 L19 39 L29 39 L39 39 L39 29 L39 19 L39 9 L29 9 L19 9 L9 9 L9 19 L9 29 L19 29 L29 29 L29 19 L19 19" stroke="#2b1a05" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M9 39 L19 39 L29 39 L39 39 L39 29 L39 19 L39 9 L29 9 L19 9 L9 9 L9 19 L9 29 L19 29 L29 29 L29 19 L19 19" stroke="#fff2c4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <!-- Tubes: last fired yellow, then orange, dark orange, red, dark red; not yet fired grey. -->
+  <g stroke="#2b1a05" stroke-width="1">
+    <circle cx="9" cy="39" r="2.8" fill="#8c8c8c"/>
+    <circle cx="19" cy="39" r="2.8" fill="#8c8c8c"/>
+    <circle cx="29" cy="39" r="2.8" fill="#8c8c8c"/>
+    <circle cx="39" cy="39" r="2.8" fill="#8c8c8c"/>
+    <circle cx="39" cy="29" r="2.8" fill="#8c8c8c"/>
+    <circle cx="39" cy="19" r="2.8" fill="#8c8c8c"/>
+    <circle cx="39" cy="9" r="2.8" fill="#8c8c8c"/>
+    <circle cx="29" cy="9" r="2.8" fill="#8c8c8c"/>
+    <circle cx="19" cy="9" r="2.8" fill="#8c8c8c"/>
+    <circle cx="9" cy="9" r="2.8" fill="#8c8c8c"/>
+    <circle cx="9" cy="19" r="2.8" fill="#8c8c8c"/>
+    <circle cx="9" cy="29" r="2.8" fill="#7a0f0f"/>
+    <circle cx="19" cy="29" r="2.8" fill="#cc2020"/>
+    <circle cx="29" cy="29" r="2.8" fill="#d9640f"/>
+    <circle cx="29" cy="19" r="2.8" fill="#ff9c1a"/>
+    <circle cx="19" cy="19" r="2.8" fill="#ffe23a"/>
+  </g>
+</svg>

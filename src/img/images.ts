@@ -48,10 +48,19 @@ enum ImageMoniker {
     "fanMultiSiteConcave",
     "fanMultiSiteConvex",
     "fanMultiSiteDiagonalLeft",
-    "fanMultiSiteDiagonalRight"
+    "fanMultiSiteDiagonalRight",
+    "batteryRowByRow",
+    "batteryColumnByColumn",
+    "batteryRowByRowAlternating",
+    "batteryColumnByColumnAlternating",
+    "batterySpiralOutLeft",
+    "batterySpiralOutRight",
+    "batterySpiralInLeft",
+    "batterySpiralInRight",
+    "batteryRandom"
 }
 
-type ImageStringNames = keyof typeof ImageMoniker;
+export type ImageStringNames = keyof typeof ImageMoniker;
 
 const pngToBase64 = imageData as Record<ImageStringNames, string>;
 
