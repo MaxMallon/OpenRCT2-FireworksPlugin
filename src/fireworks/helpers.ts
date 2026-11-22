@@ -28,7 +28,14 @@ export function deepEqual(left: unknown, right: unknown): boolean
 	return true;
 }
 
+const editingPaletteIdentifier = "rct2.water.wtrcyan";
+
+// The park's own water object while the plugin has the editing palette loaded in its place.
 let storedWaterIdentifier: string | undefined = undefined;
+// Whether the editing palette is meant to be showing instead of the park's own.
+let editingPaletteWanted = false;
+// Whether the loaded editing palette was put there by the plugin, rather than being the park's own water.
+let editingPaletteLoadedByPlugin = false;
 
 function getLoadedWaterIdentifier(): string | undefined
 {
@@ -36,37 +43,82 @@ function getLoadedWaterIdentifier(): string | undefined
 	return currentWater ? currentWater.identifier : undefined;
 }
 
-export function loadDefaultPalette(): void
+/**
+ * Loads a water object in place of the current one and returns whether it is now loaded.
+ * When the object is not available on this computer, the one that was loaded is put back.
+ */
+function swapWaterObject(identifier: string): boolean
 {
-	// Only capture the original water once, so repeated calls don't overwrite it with the palette's own identifier.
-	if (storedWaterIdentifier === undefined)
-	{
-		storedWaterIdentifier = getLoadedWaterIdentifier();
-	}
-
-	if (getLoadedWaterIdentifier() === "rct2.water.wtrcyan")
-	{
-		return;
-	}
+	const previous = getLoadedWaterIdentifier();
+	if (previous === identifier) return true;
 
 	objectManager.unload("water", 0);
-	objectManager.load("rct2.water.wtrcyan");
+	objectManager.load(identifier);
+	if (getLoadedWaterIdentifier() === identifier) return true;
+
+	if (previous && getLoadedWaterIdentifier() === undefined)
+	{
+		objectManager.load(previous);
+	}
+	return false;
+}
+
+function showEditingPalette(): void
+{
+	// Whatever is loaded is the park's own water, unless the plugin loaded the editing palette itself.
+	// The park's water may have changed since the editing palette was last shown.
+	if (!editingPaletteLoadedByPlugin)
+	{
+		const loaded = getLoadedWaterIdentifier();
+		storedWaterIdentifier = loaded === editingPaletteIdentifier ? undefined : loaded;
+	}
+
+	if (storedWaterIdentifier !== undefined && swapWaterObject(editingPaletteIdentifier))
+	{
+		editingPaletteLoadedByPlugin = true;
+	}
+}
+
+/** Puts the park's own water object back; returns whether it is the one loaded afterwards. */
+function showParkPalette(): boolean
+{
+	if (!editingPaletteLoadedByPlugin || !storedWaterIdentifier) return false;
+	if (!swapWaterObject(storedWaterIdentifier)) return false;
+	editingPaletteLoadedByPlugin = false;
+	return true;
+}
+
+export function loadDefaultPalette(): void
+{
+	editingPaletteWanted = true;
+	showEditingPalette();
 }
 
 export function restorePalette(): void
 {
-	if (!storedWaterIdentifier || getLoadedWaterIdentifier() === storedWaterIdentifier)
-	{
-		return;
-	}
-
-	objectManager.unload("water", 0);
-	objectManager.load(storedWaterIdentifier);
+	editingPaletteWanted = false;
+	showParkPalette();
 }
 
 export function canRestorePalette(): boolean
 {
-	return storedWaterIdentifier !== undefined && getLoadedWaterIdentifier() !== storedWaterIdentifier;
+	return editingPaletteLoadedByPlugin && storedWaterIdentifier !== undefined;
+}
+
+/**
+ * Puts the park's own palette back for the duration of a save, so the park is never stored with the editing palette.
+ * Returns whether resumeEditingPaletteAfterSave() has to be called once the save is done.
+ */
+export function suspendEditingPaletteForSave(): boolean
+{
+	if (!editingPaletteWanted || !canRestorePalette()) return false;
+	return showParkPalette();
+}
+
+/** Shows the editing palette again after a save, if it is still wanted. */
+export function resumeEditingPaletteAfterSave(): void
+{
+	if (editingPaletteWanted) showEditingPalette();
 }
 
 export function AddNewsMessage(message: string, target: number): void
