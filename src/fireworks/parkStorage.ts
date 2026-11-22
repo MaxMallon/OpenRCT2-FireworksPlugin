@@ -30,6 +30,7 @@ import { Sequence } from "./structures/Sequence";
 import { Load } from "./structures/Load";
 import { Show } from "./structures/Show";
 import { pluginVersion } from "../pluginInfo";
+import type { EntityOrientation } from "./helpers";
 
 interface SerializedPlayerState {
 	fireworksToBeShot: any[];
@@ -40,6 +41,9 @@ interface SerializedExplosion {
 	loadName: string;
 	timeTillExplode: number;
 	particleId: number;
+	loadAzimuth?: number;
+	loadTilt?: number;
+	siteOrientation?: EntityOrientation;
 }
 
 interface SerializedShowPlayerState {
@@ -130,6 +134,38 @@ interface ParkState {
 	colourSequences: any[];
 	playback: PlaybackState;
 	editors?: SerializedEditorStates;
+}
+
+function hasDefinedFireworksData(state: ParkState): boolean
+{
+	if (
+		(state.launchSites?.length ?? 0) > 0 ||
+		(state.loadList?.length ?? 0) > 0 ||
+		(state.shellList?.length ?? 0) > 0 ||
+		(state.groundEffectList?.length ?? 0) > 0 ||
+		(state.sequenceList?.length ?? 0) > 0 ||
+		(state.shotShow?.length ?? 0) > 0
+	)
+	{
+		return true;
+	}
+
+	const savedColourSequences = state.colourSequences;
+	if (!Array.isArray(savedColourSequences) || savedColourSequences.length === 0)
+	{
+		return false;
+	}
+
+	const savedPalette = savedColourSequences.map(sequence => ({
+		name: sequence?.name,
+		colours: sequence?.colours
+	}));
+	const defaultPalette = defaultColourSequences().map(sequence => ({
+		name: sequence.name,
+		colours: sequence.colours
+	}));
+
+	return JSON.stringify(savedPalette) !== JSON.stringify(defaultPalette);
 }
 
 export function defaultColourSequences(): ColourSequence[] {
@@ -246,7 +282,7 @@ export function deserializeParkState(rawState: string, applyState: {
 	resetTransientState: () => void;
 	restorePlaybackState?: (playback: PlaybackState) => void;
 	restoreEditorState?: (editors?: SerializedEditorStates, decodeEffect?: (effect: any) => Effect) => void;
-	onPluginVersionLoaded?: (version: string) => void;
+	onPluginVersionLoaded?: (version: string, hasDefinedData: boolean) => void;
 }): boolean {
 	let parsed: ParkState;
 	try {
@@ -260,7 +296,7 @@ export function deserializeParkState(rawState: string, applyState: {
 	if (!parsed || typeof parsed.version !== "string") {
 		return false;
 	}
-	applyState.onPluginVersionLoaded?.(parsed.version);
+	applyState.onPluginVersionLoaded?.(parsed.version, hasDefinedFireworksData(parsed));
 
 	applyState.resetTransientState();
 	applyState.setLaunchSites((parsed.launchSites ?? []).map(item => LaunchSite.fromParkData(item)));

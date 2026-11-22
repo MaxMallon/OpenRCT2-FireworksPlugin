@@ -42,6 +42,10 @@ export class RomanCandleEffect extends EmitterEffect {
 		);
 	}
 
+	protected override getDirtyCheckExcludedFields(): readonly string[] {
+		return ["shotsFired", "ticksUntilNextShot", "timeLeft", "position"];
+	}
+
 	private getShotColour(): Colour {
 		const sequenceColours = this.colours.getColourList();
 		if (this.colours.pattern === "colour-sequence" && sequenceColours.length > 0 && this.shotCount > 0) {

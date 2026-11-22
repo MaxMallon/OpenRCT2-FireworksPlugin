@@ -44,6 +44,24 @@ export class TourbillionRisingWispEffect extends EmitterEffect
 		return { ...super.toParkData(), particle: undefined, particleId: this.particle?.id ?? -1 };
 	}
 
+	protected override getDirtyCheckExcludedFields(): readonly string[] {
+		return [
+			"particle",
+			"particleId",
+			"position",
+			"timeLeft",
+			"posX",
+			"posY",
+			"posZ",
+			"velX",
+			"velY",
+			"velZ",
+			"randomSpeed",
+			"driftAngle",
+			"driftStrength"
+		];
+	}
+
 	static fromParkData(effect: any): TourbillionRisingWispEffect
 	{
 		const wisp = new TourbillionRisingWispEffect(

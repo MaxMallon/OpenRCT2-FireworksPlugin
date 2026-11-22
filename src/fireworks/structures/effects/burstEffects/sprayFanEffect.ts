@@ -1,63 +1,63 @@
 import { Colour } from "openrct2-flexui";
-import { SprayEffectFromGround as SprayEffectFromGround } from "./sprayEffect";
+import { SprayEffectFromGround } from "./sprayEffect";
 import { LoadColours } from "../../ColourStructures";
-import { BurstEffect, EffectType } from "../../Effect";
+import { Effect, EffectType } from "../../Effect";
+import { Firework } from "../../Firework";
+import { FanEffect, FanSettings, parseFanSettings } from "../sequenceEffects/fanEffect";
 import { GetColouredEffectSprite, sprite } from "../../../../img/images";
 
-export class SprayFanEffect extends BurstEffect
+export class SprayFanEffect extends FanEffect
 {
 	override readonly className: string = "SprayFanEffect";
 
-	constructor(public amount: number, public numberSprays: number, public fanAngle: number, extraLongevity: number, public timeTillStall: number, colours: LoadColours, public fanOrientation: number = 0)
+	constructor(public amount: number, extraLongevity: number, timeTillStall: number, colours: LoadColours, settings?: FanSettings)
 	{
-		super(EffectType.SprayFan, 0, 0, extraLongevity, colours);
+		super(EffectType.SprayFan, colours, extraLongevity, timeTillStall, settings ?? parseFanSettings(undefined));
 	}
 
 	static fromParkData(effect: any): SprayFanEffect
 	{
-		return new SprayFanEffect(effect?.amount ?? 0, effect?.numberSprays ?? 0, effect?.fanAngle ?? 0, effect?.extraLongevity ?? 0, effect?.timeTillStall ?? 0, LoadColours.fromParkData(effect?.colours), effect?.fanOrientation ?? 0);
+		const fan = new SprayFanEffect(effect?.amount ?? 0, effect?.extraLongevity ?? 0, effect?.timeTillStall ?? 0, LoadColours.fromParkData(effect?.colours), parseFanSettings(effect, effect?.numberSprays));
+		fan.launchSite = effect?.launchSite;
+		return fan;
 	}
 
-	override getDuration(): number
+	protected override get shotDuration(): number
 	{
 		return this.extraLongevity + this.timeTillStall + 30;
 	}
 
-	override Make(posOri: CoordsXYZ, velocity: CoordsXYZ): BurstEffect | undefined
+	protected override createShot(index: number, shotCount: number, position: string | CoordsXYZ, offset: CoordsXYZ | undefined, azimuth: number, tilt: number, timeTillStall: number): Firework | undefined
 	{
-		this.LoadColoursFromSequence();
-		for (let i = 0; i < this.numberSprays; i++){
-		const angleIncrement = this.fanAngle / (this.numberSprays - 1) * i - (this.fanAngle / 2);
-		const azimuthDeg = this.fanOrientation;
-		const tiltDeg = angleIncrement;
-		if (this.colours.pattern == "colour-sequence-layered"){
-			for (let j = 0; j < this.colours.colourList.length; j++){
-				const spray = new SprayEffectFromGround(Math.ceil(this.amount / this.colours.colourList.length), azimuthDeg, tiltDeg, this.timeTillStall + 4 * j - (4 * this.colours.colourList.length), 0.9, this.extraLongevity, this.colours.getColourList()[this.colours.colourList.length - 1 - j]);
-				spray.Make(posOri, velocity);
+		const effects: Effect[] = [];
+		if (this.colours.pattern == "colour-sequence-layered") {
+			const list = this.colours.getColourList();
+			for (let j = 0; j < list.length; j++) {
+				effects.push(new SprayEffectFromGround(Math.ceil(this.amount / list.length), azimuth, tilt, timeTillStall + 4 * j - (4 * list.length), 0.9, this.extraLongevity, list[list.length - 1 - j]));
 			}
 		}
-		else{
-			let colour: Colour = Colour.Invisible;
-			switch (this.colours.pattern){
-				case "solid":				
-					colour = this.colours.getColour("colour1");
-					break;
-				case "2-col-alternating":
-					if (i%2 == 0)
-						colour = this.colours.getColour("colour1");
-					else
-						colour = this.colours.getColour("colour2");
-					break;
-				case "colour-sequence":				
-					colour = this.colours.getColourList()[Math.min(Math.round(this.colours.colourList.length / this.numberSprays * i), this.colours.colourList.length - 1)];
-					break;
+		else {
+			effects.push(new SprayEffectFromGround(this.amount, azimuth, tilt, timeTillStall, 0.8, this.extraLongevity, this.colourForShot(index, shotCount)));
+		}
+		return FanEffect.groundEffectAt(effects, position, offset);
+	}
+
+	private colourForShot(i: number, count: number): Colour
+	{
+		switch (this.colours.pattern) {
+			case "2-col-alternating":
+				return this.colours.getColour(i % 2 == 0 ? "colour1" : "colour2");
+			case "colour-sequence": {
+				const list = this.colours.getColourList();
+				return list[Math.min(Math.round(list.length / count * i), list.length - 1)];
 			}
-			const spray = new SprayEffectFromGround(this.amount, azimuthDeg, tiltDeg, this.timeTillStall, 0.8, this.extraLongevity, colour);
-			spray.Make(posOri, velocity);
+			case "solid":
+				return this.colours.getColour("colour1");
+			default:
+				return Colour.Invisible;
 		}
 	}
-		return undefined;
-	}
+
 	override GetSpriteString(): string {
 		if (this.colours.pattern == "solid" || this.colours.pattern == "2-col-alternating")
 			return sprite(GetColouredEffectSprite("effectSprayFan", this.colours.getColour("colour1")));
@@ -65,4 +65,3 @@ export class SprayFanEffect extends BurstEffect
 			return sprite(GetColouredEffectSprite("effectSprayFan", this.colours.getColourList()[0]));
 	}
 }
-

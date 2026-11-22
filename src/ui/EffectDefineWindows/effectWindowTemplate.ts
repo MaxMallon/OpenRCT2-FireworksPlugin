@@ -392,7 +392,7 @@ export function createTextRow(labelText: string, valueStore: ReturnType<typeof s
 	});
 }
 
-export function createNumberRow(labelText: string, valueStore: ReturnType<typeof store<number>>, minimum: number, maximum: number, step: number = 1, width: number = 90, inputPrecision?: number)
+export function createNumberRow(labelText: string, valueStore: ReturnType<typeof store<number>>, minimum: number, maximum: number, step: number = 1, width: number = 90, inputPrecision?: number, onChange?: (value: number) => void)
 {
 	return numberInputSpinner({
 		labelText,
@@ -401,7 +401,8 @@ export function createNumberRow(labelText: string, valueStore: ReturnType<typeof
 		maximum,
 		step,
 		inputPrecision,
-		width
+		width,
+		onChange
 	});
 }
 

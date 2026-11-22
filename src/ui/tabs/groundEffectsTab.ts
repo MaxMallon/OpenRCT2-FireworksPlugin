@@ -257,25 +257,8 @@ export function isGroundEffectEditorDirty(): boolean {
 		return true;
 	}
 
-	const comparableData = (effect: Effect): any => {
-		const data = effect.toParkData();
-		if (data.className === "TourbillionRisingWispEffect") {
-			delete data.posX;
-			delete data.posY;
-			delete data.posZ;
-			delete data.velX;
-			delete data.velY;
-			delete data.velZ;
-			delete data.randomSpeed;
-			delete data.driftAngle;
-			delete data.driftStrength;
-			delete data.particle;
-			delete data.particleId;
-		}
-		return data;
-	};
-	const currentData = currentEffects.map(comparableData);
-	const savedData = saved.effects.map(comparableData);
+	const currentData = currentEffects.map(effect => effect.getDirtyCheckData());
+	const savedData = saved.effects.map(effect => effect.getDirtyCheckData());
 	return !deepEqual(currentData, savedData);
 }
 

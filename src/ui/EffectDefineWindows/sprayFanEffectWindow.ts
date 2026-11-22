@@ -2,13 +2,12 @@ import { store } from "openrct2-flexui";
 import { SprayFanEffect } from "../../fireworks/structures/effects/burstEffects/sprayFanEffect";
 import { applyLoadColoursEditor, createEffectSizePresetRow, createLoadColoursEditor, createNamedColourPickerRows, createNumberRow, createPatternDropdownRow, createSequenceDropdownRowWithReverse, EffectSizePreset, ExplanationParagraph, normalizePatternSelection , openEffectWindow } from "./effectWindowTemplate";
 import { Effect } from "../../fireworks/structures/Effect";
+import { createFanModel, createFanRows, fanExplanation } from "./fanEffectWindowParts";
 
 const explanation: ExplanationParagraph[] = [
-	{ text: "Multiple Spray Mines combine to form a fan.", height: 40 },
+	{ text: "Multiple Spray Mines combine to form a fan,\nlaunched as a sequence.", height: 28 },
 	{ term: "Amount", description: "Exact number of particles per spray", height: 14 },
-	{ term: "Number Sprays", description: "Number of sprays to form the fan", height: 14 },
-	{ term: "Fan Angle", description: "The angle of the fan in a sense of how wide it is", height: 14 },
-	{ term: "Fan Orientation", description: "The angle of the fan on the ground, which\nway it faces", height: 28 },
+	...fanExplanation,
 	{ term: "Extra Longevity", description: "Additional persistence in ticks", height: 14 },
 	{ term: "Time Till Stall", description: "The number of ticks before the particles reach\ntheir max height. Affects life time of particles.", height: 28 },
 	{ term: "Colour pattern", description: "Determines the sequence and arrangement\nof colours", height: 28 },
@@ -21,9 +20,7 @@ const explanation: ExplanationParagraph[] = [
 export function openSprayFanEffectWindow(effect: SprayFanEffect | undefined, onSave: (effect: Effect) => void, isEditing: boolean = effect !== undefined, onClose?: () => void): void
 {
 	const amount = store(effect?.amount ?? 15);
-	const numberSprays = store(effect?.numberSprays ?? 5);
-	const fanAngle = store(effect?.fanAngle ?? 45);
-	const fanOrientation = store(effect?.fanOrientation ?? 0);
+	const fan = createFanModel(effect);
 	const extraLongevity = store(effect?.extraLongevity ?? 0);
 	const timeTillStall = store(effect?.timeTillStall ?? 38);
 	const colours = createLoadColoursEditor(effect?.colours, ["colour1", "colour2"]);
@@ -45,17 +42,19 @@ export function openSprayFanEffectWindow(effect: SprayFanEffect | undefined, onS
 		{ label: "XL", size: 40, physicalSize: 10, extraLongevity: 50, spikeLength: 60 }
 	];
 
+	const build = (): SprayFanEffect => new SprayFanEffect(amount.get(), extraLongevity.get(), timeTillStall.get(), colours.colours, fan.toSettings());
+
 	const reopenForPatternChange = (): void => {
 		applyLoadColoursEditor(colours);
 		isReopening = true;
 		handle?.close();
-		openSprayFanEffectWindow(new SprayFanEffect(amount.get(), numberSprays.get(), fanAngle.get(), extraLongevity.get(), timeTillStall.get(), colours.colours, fanOrientation.get()), onSave, isEditing, onClose);
+		openSprayFanEffectWindow(build(), onSave, isEditing, onClose);
 	};
 
 	handle = openEffectWindow({
 		title: "Spray Fan Effect",
 		width: 340,
-		height: 370,
+		height: 600,
 		saveText: isEditing ? "Update Effect" : "Add Effect",
 		explanation,
 		onClose: () => {
@@ -69,15 +68,13 @@ export function openSprayFanEffectWindow(effect: SprayFanEffect | undefined, onS
 		content: [
 			createEffectSizePresetRow(sizePresets, preset => {
 				amount.set(preset.size);
-				numberSprays.set(preset.physicalSize);
+				fan.numberShots.set(preset.physicalSize);
 				timeTillStall.set(preset.extraLongevity);
-				fanAngle.set(preset.spikeLength ?? 45);
+				fan.fanAngle.set(preset.spikeLength ?? 45);
 				extraLongevity.set(0);
 			}),
 			createNumberRow("Amount", amount, 10, 50),
-			createNumberRow("Number Sprays", numberSprays, 2, 20),
-			createNumberRow("Fan Angle", fanAngle, 10, 150),
-			createNumberRow("Fan Orientation", fanOrientation, 0, 90, 2),
+			...createFanRows(fan, { shotsLabel: "Number Sprays", shotsMin: 1, shotsMax: 40, onLayoutChange: reopenForPatternChange }),
 			createNumberRow("Extra Longevity", extraLongevity, 0, 50),
 			createNumberRow("Time Till Stall", timeTillStall, 20, 50),
 			createPatternDropdownRow(colours.pattern, patternOptions, reopenForPatternChange),
@@ -86,7 +83,7 @@ export function openSprayFanEffectWindow(effect: SprayFanEffect | undefined, onS
 		],
 		onSave: () => {
 			applyLoadColoursEditor(colours);
-			onSave(new SprayFanEffect(amount.get(), numberSprays.get(), fanAngle.get(), extraLongevity.get(), timeTillStall.get(), colours.colours, fanOrientation.get()));
+			onSave(build());
 		}
 	});
 }

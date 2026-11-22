@@ -49,6 +49,16 @@ export let showTick: number = 0;
 export let externalShowTriggerActive: boolean = false;
 
 let isRestoringParkState = false;
+// Runtime only: true once the park has saved plugin data or the user has defined something.
+let pluginUsed = false;
+
+function markPluginUsed(): void
+{
+	if (!isRestoringParkState)
+	{
+		pluginUsed = true;
+	}
+}
 
 function isNewerPluginVersion(savedVersion: string, currentVersion: string): boolean
 {
@@ -289,6 +299,7 @@ export function resetPersistentStateToDefaults(): void
 	colourSequences.set(defaultColourSequences());
 	launchSitesRevision.set(0);
 	clearTransientState();
+	pluginUsed = false;
 }
 
 export function saveParkState(): void
@@ -301,6 +312,13 @@ export function saveParkState(): void
 	const storage = getParkStorage();
 	if (!storage)
 	{
+		return;
+	}
+
+	// Overwrite any previously saved data so older parks get cleaned.
+	if (!pluginUsed)
+	{
+		storage.set(parkStorageKey, "");
 		return;
 	}
 
@@ -332,6 +350,7 @@ export function loadParkState(): void
 {
 	const storage = getParkStorage();
 	resetPersistentStateToDefaults();
+	pluginUsed = false;
 
 	if (!storage)
 	{
@@ -356,7 +375,13 @@ export function loadParkState(): void
 			setShotShowMap,
 			setColourSequences,
 			resetTransientState: clearTransientState,
-			onPluginVersionLoaded: warnIfParkUsesNewerPluginVersion,
+			onPluginVersionLoaded: (version: string, hasDefinedData: boolean) => {
+				pluginUsed = hasDefinedData;
+				if (hasDefinedData)
+				{
+					warnIfParkUsesNewerPluginVersion(version);
+				}
+			},
 			restorePlaybackState: (playback: PlaybackState) => {
 				effectTick = isFinite(playback.ticks) ? Math.max(0, Math.floor(playback.ticks)) : 0;
 				fireworkEffectsActive = !!playback.fireworkEffectsActive;
@@ -397,26 +422,31 @@ export function getShotShow(): Show[] { return [...showMap.values()]; }
 
 // Map setters
 export function setLoadMap(value: Map<string, Load>): void {
+	markPluginUsed();
 	loadMap.clear();
 	value.forEach((v, k) => loadMap.set(k, v));
 	definedLoads.set([...loadMap.values()]);
 }
 export function setShellMap(value: Map<string, Shell>): void {
+	markPluginUsed();
 	shellMap.clear();
 	value.forEach((v, k) => shellMap.set(k, v));
 	definedShells.set([...shellMap.values()]);
 }
 export function setGroundEffectMap(value: Map<string, GroundEffect>): void {
+	markPluginUsed();
 	groundEffectMap.clear();
 	value.forEach((v, k) => groundEffectMap.set(k, v));
 	definedGroundEffects.set([...groundEffectMap.values()]);
 }
 export function setSequenceMap(value: Map<string, Sequence>): void {
+	markPluginUsed();
 	sequenceMap.clear();
 	value.forEach((v, k) => sequenceMap.set(k, v));
 	definedSequences.set([...sequenceMap.values()]);
 }
 export function setShotShowMap(value: Map<string, Show>): void {
+	markPluginUsed();
 	showMap.clear();
 	value.forEach((v, k) => showMap.set(k, v));
 	definedShows.set([...showMap.values()]);
@@ -424,26 +454,31 @@ export function setShotShowMap(value: Map<string, Show>): void {
 
 // Array setters — rebuild map from array keyed by item name
 export function setLoadList(value: Load[]): void {
+	markPluginUsed();
 	loadMap.clear();
 	for (const item of value) { loadMap.set(item.name, item); }
 	definedLoads.set([...loadMap.values()]);
 }
 export function setShellList(value: Shell[]): void {
+	markPluginUsed();
 	shellMap.clear();
 	for (const item of value) { shellMap.set(item.name, item); }
 	definedShells.set([...shellMap.values()]);
 }
 export function setGroundEffectList(value: GroundEffect[]): void {
+	markPluginUsed();
 	groundEffectMap.clear();
 	for (const item of value) { groundEffectMap.set(item.name, item); }
 	definedGroundEffects.set([...groundEffectMap.values()]);
 }
 export function setSequenceList(value: Sequence[]): void {
+	markPluginUsed();
 	sequenceMap.clear();
 	for (const item of value) { sequenceMap.set(item.name, item); }
 	definedSequences.set([...sequenceMap.values()]);
 }
 export function setShotShow(value: Show[]): void {
+	markPluginUsed();
 	showMap.clear();
 	for (const item of value) { showMap.set(item.name, item); }
 	definedShows.set([...showMap.values()]);
@@ -489,11 +524,13 @@ export function setExternalShowTriggerActive(value: boolean): void { externalSho
 
 export function setColourSequences(value: ColourSequence[]): void
 {
+	markPluginUsed();
 	colourSequences.set(value);
 }
 
 export function setLaunchSites(value: LaunchSite[]): void
 {
+	markPluginUsed();
 	const normalizedSites = value
 		.map(site => {
 			const name = normalizeLaunchSiteName(site.name);
@@ -562,5 +599,3 @@ export function setHasSeenTutorial(value: boolean): void
 {
 	getSharedStorage()?.set(sharedStorageKey_HasSeenTutorial, value);
 }
-
-

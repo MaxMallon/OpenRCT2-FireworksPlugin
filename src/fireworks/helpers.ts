@@ -118,13 +118,98 @@ export function RadToDegree(angle: number): number {
 	return angle * 180 / Math.PI;
 }
 
+export interface EntityOrientation {
+	azimuth: number;
+	tilt: number;
+	roll: number;
+}
+
+// Vehicle orientation is not exposed by the scripting API yet. Replace these
+// neutral values (or hardcode test angles) when its conventions are known.
+export function GetAzimuthFromVehicle(_id: number): number { return 0; }
+export function GetTiltFromVehicle(_id: number): number { return 0; }
+export function GetRollFromVehicle(_id: number): number { return 0; }
+
+type OrientationValue = {
+	azimuth?: unknown;
+	tilt?: unknown;
+	yaw?: unknown;
+	pitch?: unknown;
+	roll?: unknown;
+	x?: unknown;
+	y?: unknown;
+	z?: unknown;
+};
+
+/** Reads the current entity direction or the vehicle orientation adapter. */
+export function getEntityOrientation(entity: Entity): EntityOrientation | undefined
+{
+	if (entity.type === "car" && entity.id !== null) {
+		const result = {
+			azimuth: GetAzimuthFromVehicle(entity.id),
+			tilt: GetTiltFromVehicle(entity.id),
+			roll: GetRollFromVehicle(entity.id)
+		};
+		console.log(`[Fireworks orientation] entity=${entity.id} type=car resolved=azimuth=${result.azimuth},tilt=${result.tilt},roll=${result.roll}`);
+		return result;
+	}
+	const extended = entity as Entity & { orientation?: unknown; direction?: unknown };
+	const report = (result: EntityOrientation | undefined): EntityOrientation | undefined => {
+		const orientation = extended.orientation;
+		const orientationText = orientation !== null && typeof orientation === "object"
+			? JSON.stringify(orientation)
+			: String(orientation);
+		console.log(`[Fireworks orientation] entity=${String(entity.id)} type=${String(entity.type)} direction=${String(extended.direction)} orientation=${orientationText} resolved=${result ? `azimuth=${result.azimuth},tilt=${result.tilt},roll=${result.roll}` : "none"}`);
+		return result;
+	};
+	const orientation = extended.orientation !== null && typeof extended.orientation === "object"
+		? extended.orientation as OrientationValue
+		: undefined;
+	if (orientation) {
+		const azimuth = typeof orientation.azimuth === "number"
+			? orientation.azimuth
+			: typeof orientation.yaw === "number" ? orientation.yaw : undefined;
+		const tilt = typeof orientation.tilt === "number"
+			? orientation.tilt
+			: typeof orientation.pitch === "number" ? orientation.pitch : undefined;
+		if (azimuth !== undefined && tilt !== undefined) return report({ azimuth, tilt, roll: typeof orientation.roll === "number" ? orientation.roll : 0 });
+
+		if (typeof orientation.x === "number" && typeof orientation.y === "number" && typeof orientation.z === "number") {
+			const length = Math.sqrt(orientation.x * orientation.x + orientation.y * orientation.y + orientation.z * orientation.z);
+			if (length > 0) {
+				return report({
+					azimuth: Math.atan2(orientation.x, orientation.y) * 180 / Math.PI,
+					tilt: Math.acos(Math.max(-1, Math.min(1, orientation.z / length))) * 180 / Math.PI,
+					roll: 0
+				});
+			}
+		}
+	}
+
+	if (typeof extended.direction === "number" && isFinite(extended.direction)) {
+		return report({ azimuth: (1 - extended.direction) * 90, tilt: 0, roll: 0 });
+	}
+	if (typeof extended.direction === "string") {
+		const directionAngles: { [key: string]: number } = {
+			north: 90,
+			east: 0,
+			south: -90,
+			west: 180
+		};
+		const azimuth = directionAngles[extended.direction.toLowerCase()];
+		if (azimuth !== undefined) return report({ azimuth, tilt: 0, roll: 0 });
+	}
+
+	return report(undefined);
+}
+
 /**
  * Rotates a direction given as (azimuth, tilt) - using the spherical convention of
  * tilt = angle from straight up, azimuth = angle around it -
- * by an additional azimuth/tilt, via a proper 3D rotation (tilt around X, then azimuth around Z).
+ * by a 3D rotation (roll around Y, tilt around X, then azimuth around Z).
  */
-export function RotatePolarAngles(azimuthDeg: number, tiltDeg: number, addAzimuthDeg: number, addTiltDeg: number): { azimuth: number; tilt: number } {
-	if (addAzimuthDeg === 0 && addTiltDeg === 0) {
+export function RotatePolarAngles(azimuthDeg: number, tiltDeg: number, addAzimuthDeg: number, addTiltDeg: number, addRollDeg: number = 0): { azimuth: number; tilt: number } {
+	if (addAzimuthDeg === 0 && addTiltDeg === 0 && addRollDeg === 0) {
 		return { azimuth: azimuthDeg, tilt: tiltDeg };
 	}
 
@@ -134,18 +219,27 @@ export function RotatePolarAngles(azimuthDeg: number, tiltDeg: number, addAzimut
 	const y = Math.cos(azimuthRad) * Math.sin(tiltRad);
 	const z = Math.cos(tiltRad);
 
-	const addTiltRad = DegreeToRad(addTiltDeg);
-	const addAzimuthRad = DegreeToRad(addAzimuthDeg);
-	const y2 = y * Math.cos(addTiltRad) - z * Math.sin(addTiltRad);
-	const z2 = y * Math.sin(addTiltRad) + z * Math.cos(addTiltRad);
-	const x2 = x;
-	const x3 = x2 * Math.cos(addAzimuthRad) - y2 * Math.sin(addAzimuthRad);
-	const y3 = x2 * Math.sin(addAzimuthRad) + y2 * Math.cos(addAzimuthRad);
-	const z3 = z2;
+	const rotated = RotateVectorByPolarAngles({ x, y, z }, addAzimuthDeg, addTiltDeg, addRollDeg);
 
 	return {
-		azimuth: RadToDegree(Math.atan2(x3, y3)),
-		tilt: RadToDegree(Math.acos(Math.max(-1, Math.min(1, z3))))
+		azimuth: RadToDegree(Math.atan2(rotated.x, rotated.y)),
+		tilt: RadToDegree(Math.acos(Math.max(-1, Math.min(1, rotated.z))))
+	};
+}
+
+/** Vehicle-local roll around Y, tilt around X, then azimuth around Z, all in degrees. */
+export function RotateVectorByPolarAngles(vector: CoordsXYZ, addAzimuthDeg: number, addTiltDeg: number, addRollDeg: number = 0): CoordsXYZ {
+	const tilt = DegreeToRad(addTiltDeg);
+	const azimuth = DegreeToRad(addAzimuthDeg);
+	const roll = DegreeToRad(addRollDeg);
+	const x1 = vector.x * Math.cos(roll) + vector.z * Math.sin(roll);
+	const z1 = -vector.x * Math.sin(roll) + vector.z * Math.cos(roll);
+	const y2 = vector.y * Math.cos(tilt) - z1 * Math.sin(tilt);
+	const z2 = vector.y * Math.sin(tilt) + z1 * Math.cos(tilt);
+	return {
+		x: x1 * Math.cos(azimuth) - y2 * Math.sin(azimuth),
+		y: x1 * Math.sin(azimuth) + y2 * Math.cos(azimuth),
+		z: z2
 	};
 }
 

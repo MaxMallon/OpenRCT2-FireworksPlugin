@@ -172,8 +172,8 @@ export function isLoadEditorDirty(): boolean {
 		return true;
 	}
 
-	const currentData = currentEffects.map(e => e.toParkData());
-	const savedData = saved.effects.map(e => e.toParkData());
+	const currentData = currentEffects.map(effect => effect.getDirtyCheckData());
+	const savedData = saved.effects.map(effect => effect.getDirtyCheckData());
 	return !deepEqual(currentData, savedData);
 }
 

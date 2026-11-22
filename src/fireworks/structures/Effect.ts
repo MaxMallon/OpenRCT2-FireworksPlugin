@@ -94,6 +94,18 @@ export class Effect extends PersistentDataObject {
         };
     }
 
+    protected getDirtyCheckExcludedFields(): readonly string[] {
+        return [];
+    }
+
+    getDirtyCheckData(): any {
+        const data = this.toParkData();
+        for (const field of this.getDirtyCheckExcludedFields()) {
+            delete data[field];
+        }
+        return data;
+    }
+
     /** Returns the coloured sprites to represent the effect */
     GetSpriteString(): string {    
          return sprite(GetColouredEffectSprite("effectSphere", 7))
@@ -131,6 +143,10 @@ export function setSequenceLauncher(fn: SequenceLauncherFn): void {
 export class SequenceProducingEffect extends Effect {
     /** Runtime only: launch site name the generated shots keep following (e.g. one attached to a moving entity). */
     launchSite?: string;
+
+    protected override getDirtyCheckExcludedFields(): readonly string[] {
+        return ["launchSite"];
+    }
 
     /** Builds the sequence to play, with times relative to the moment the effect is made. */
     produceSequence(_origin: CoordsXYZ): Sequence | undefined {

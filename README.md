@@ -70,6 +70,8 @@ Use **Pick On Map** to choose a location or attach the site to an entity such as
 
 When a site follows an entity, its coordinates can be relative to that entity, such as a position 20 units above it. Use the unfollow control to detach a site if you selected the wrong entity or no longer want it to move with one.
 
+Fireworks follow a peep's heading. Vehicle orientation is not yet available through the OpenRCT2 scripting API, so vehicles currently use a neutral orientation. For development testing, the three `Get*FromVehicle` functions in `src/fireworks/helpers.ts` can temporarily return hardcoded degree values. The plugin applies local roll about Y, tilt about X, then azimuth about Z; the eventual API values will need conversion to this convention.
+
 
 ![Ooh a crosshair preview!](readme_img/tab_launch.png "Launch sites")
 

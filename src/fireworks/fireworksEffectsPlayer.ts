@@ -1,5 +1,5 @@
 import { Colour } from "openrct2-flexui";
-import { counterGravity1sec, RotatePolarAngles } from "./helpers";
+import { counterGravity1sec, EntityOrientation, getEntityOrientation, RotatePolarAngles, RotateVectorByPolarAngles } from "./helpers";
 import { cloneEffect, cloneGroundEffect, cloneLoad, cloneShellBlueprint } from "./cloneHelpers";
 import { ColourOverridable, ColourOverrideSlot } from "./structures/ColourStructures";
 import { resolveLaunchSitePosition } from "./persistent";
@@ -8,7 +8,7 @@ import * as persistent from "./persistent";
 import { TrailEffect } from "./structures/effects/EmitterEffects/trailEffect";
 import type { PlaybackState, SerializedPlayerState, SerializedExplosion } from "./parkStorage";
 import { decodeEffect } from "./parkStorage";
-import { EmitterEffect, Effect, SequenceProducingEffect, setSequenceLauncher } from "./structures/Effect";
+import { EmitterEffect, Effect, EffectType, SequenceProducingEffect, setSequenceLauncher } from "./structures/Effect";
 import { Shell, GroundEffect, ShellFactorySource, ShotHeadType, setShellLauncher, setGroundEffectLauncher } from "./structures/Firework";
 import { SequenceEntry, Sequence, SequenceItemType } from "./structures/Sequence";
 import { ShellLoad } from "./structures/ShellLoad";
@@ -19,7 +19,18 @@ import { Load } from "./structures/Load";
 let FireworksToExplode: ShellLoad[] = []; //fireworks in air, counting down to explode
 let FireworksToEmit: EmitterEffect[] = []; //fireworks emitting constant effects
 let activePlayers: FireworksPlayer[] = []; //players playing stuff
+let orientedEffectOrigin: CoordsXYZ | undefined;
 
+type OrientedEmitter = EmitterEffect & {
+	orientationApplied?: boolean;
+	dynamicOrientation?: boolean;
+	orientationBasePhases?: { azimuth?: number; tilt?: number }[];
+	orientationBaseAngle?: { azimuth: number; tilt: number };
+	phases?: { azimuth?: number; tilt?: number }[];
+	azimuth?: number;
+	tilt?: number;
+	randomAngle?: boolean;
+};
 
 class FireworksPlayer {
 	readonly fireworksToBeShot: SequenceEntry[] = [];
@@ -214,6 +225,20 @@ export function AddFireworkToEmit(effect: EmitterEffect): void
 
 export function AddAnchoredEmitterToEmit(effect: EmitterEffect, posOri: CoordsXYZ, velocity: CoordsXYZ): void
 {
+	const runtimeEffect = effect as OrientedEmitter;
+	if (!runtimeEffect.orientationApplied) {
+		const orientation = getLaunchSiteOrientation(posOri);
+		if (orientation) {
+			const phases = (effect as EmitterEffect & { phases?: { azimuth?: number; tilt?: number }[] }).phases;
+			effect = applyLoadRotation(effect, orientation.azimuth, orientation.tilt, orientation.roll);
+			const rotatedRuntimeEffect = effect as OrientedEmitter;
+			rotatedRuntimeEffect.orientationApplied = true;
+			if (phases) {
+				rotatedRuntimeEffect.dynamicOrientation = true;
+				rotatedRuntimeEffect.orientationBasePhases = phases.map(phase => ({ ...phase }));
+			}
+		}
+	}
 	if (!(typeof effect.position === "string" && effect.position.trim()))
 	{
 		effect.position    = { x: posOri.x,   y: posOri.y,   z: posOri.z   };
@@ -320,7 +345,8 @@ export function getExplosionsSnapshot(): SerializedExplosion[] {
 	const result: SerializedExplosion[] = [];
 	for (const sl of FireworksToExplode) {
 		if (sl.particle == null) continue;
-		result.push({ loadName: sl.loadName, timeTillExplode: sl.timeTillExplode, particleId: sl.particle.id ?? -1 });
+		result.push({ loadName: sl.loadName, timeTillExplode: sl.timeTillExplode, particleId: sl.particle.id ?? -1,
+			loadAzimuth: sl.loadAzimuth, loadTilt: sl.loadTilt, siteOrientation: sl.siteOrientation });
 	}
 	return result;
 }
@@ -364,13 +390,19 @@ export function restorePlayersFromSnapshot(playback: PlaybackState): void {
 		for (const e of playback.pendingExplosions ?? []) {
 			const entity = map.getEntity(e.particleId);
 			if (!entity || e.particleId < 0) continue;
-			FireworksToExplode.push(new ShellLoad(e.loadName, e.timeTillExplode, entity as CrashedVehicleParticle));
+			FireworksToExplode.push(new ShellLoad(e.loadName, e.timeTillExplode, entity as CrashedVehicleParticle, undefined, e.loadAzimuth, e.loadTilt, e.siteOrientation));
 		}
 	}
 
 	for (const emitterData of playback.pendingEmitters ?? []) {
 		const effect = decodeEffect(emitterData);
 		if (effect instanceof EmitterEffect) {
+			const dynamic = effect as OrientedEmitter;
+			if (emitterData.dynamicOrientation) {
+				dynamic.dynamicOrientation = true;
+				dynamic.orientationBasePhases = emitterData.orientationBasePhases;
+				dynamic.orientationBaseAngle = emitterData.orientationBaseAngle;
+			}
 			// Re-link game-entity particles saved by ID (Tourbillion, SingularFish, etc.)
 			if (typeof map !== "undefined" && typeof emitterData.particleId === "number" && emitterData.particleId >= 0) {
 				const p = map.getEntity(emitterData.particleId);
@@ -386,41 +418,100 @@ export function restorePlayersFromSnapshot(playback: PlaybackState): void {
 }
 
 /** Rotates an effect's own azimuth/tilt (if it has them, directly or per-item, like Precision Burst) by the shell's load orientation, without mutating the shared blueprint. */
-function applyLoadRotation<T extends Effect>(effect: T, loadAzimuth: number, loadTilt: number): T {
-	if (loadAzimuth === 0 && loadTilt === 0) return effect;
+function applyLoadRotation<T extends Effect>(effect: T, loadAzimuth: number, loadTilt: number, loadRoll: number = 0, skipSiteSequence: boolean = false): T {
+	if (loadAzimuth === 0 && loadTilt === 0 && loadRoll === 0) return effect;
+	// Shots of sequence effects follow their launch site and are oriented when they fire; rotating the effect too would apply it twice
+	if (skipSiteSequence && effect instanceof SequenceProducingEffect && effect.launchSite) return effect;
 	const angled = effect as unknown as { azimuth?: number; tilt?: number };
 	const withItems = effect as unknown as { items?: { azimuth?: number; tilt?: number }[] };
-	const hasOwnAngle = typeof angled.azimuth === "number" || typeof angled.tilt === "number";
+	const withPhases = effect as unknown as { phases?: { azimuth?: number; tilt?: number }[] };
+	const based = effect as unknown as { azimuthBase?: number; tiltBase?: number };
+	const hasBaseAngle = typeof based.azimuthBase === "number" && typeof based.tiltBase === "number";
+	const hasOwnAngle = typeof angled.azimuth === "number" || typeof angled.tilt === "number" || hasBaseAngle;
 	const hasItemAngles = Array.isArray(withItems.items);
-	if (!hasOwnAngle && !hasItemAngles) return effect;
+	const hasPhaseAngles = Array.isArray(withPhases.phases);
+	if (!hasOwnAngle && !hasItemAngles && !hasPhaseAngles) return effect;
 
 	const rotated = cloneEffect(effect);
 	const rotatedAngled = rotated as unknown as { azimuth?: number; tilt?: number };
-	if (typeof rotatedAngled.azimuth === "number" && typeof rotatedAngled.tilt === "number") {
-		const angles = RotatePolarAngles(rotatedAngled.azimuth, rotatedAngled.tilt, loadAzimuth, loadTilt);
+	if (!(rotated as unknown as { randomAngle?: boolean }).randomAngle
+		&& typeof rotatedAngled.azimuth === "number" && typeof rotatedAngled.tilt === "number") {
+		const angles = RotatePolarAngles(rotatedAngled.azimuth, rotatedAngled.tilt, loadAzimuth, loadTilt, loadRoll);
 		rotatedAngled.azimuth = angles.azimuth;
 		rotatedAngled.tilt = angles.tilt;
 	}
 
-	const rotatedItems = rotated as unknown as { items?: { azimuth?: number; tilt?: number }[] };
+	if (hasBaseAngle) {
+		const rotatedBased = rotated as unknown as { azimuthBase: number; tiltBase: number };
+		const angles = RotatePolarAngles(rotatedBased.azimuthBase, rotatedBased.tiltBase, loadAzimuth, loadTilt, loadRoll);
+		rotatedBased.azimuthBase = angles.azimuth;
+		rotatedBased.tiltBase = angles.tilt;
+	}
+
+	const rotatedItems = rotated as unknown as {
+		items?: { azimuth?: number; tilt?: number; randomAngle?: boolean; loadAzimuth?: number; loadTilt?: number; loadRandomAngle?: boolean }[]
+	};
 	if (Array.isArray(rotatedItems.items)) {
 		rotatedItems.items = rotatedItems.items.map(item => {
-			const { azimuth, tilt } = RotatePolarAngles(item.azimuth ?? 0, item.tilt ?? 0, loadAzimuth, loadTilt);
-			return { ...item, azimuth, tilt };
+			const adjusted = { ...item };
+			if (!(adjusted as { randomAngle?: boolean }).randomAngle) {
+				const angles = RotatePolarAngles(item.azimuth ?? 0, item.tilt ?? 0, loadAzimuth, loadTilt, loadRoll);
+				adjusted.azimuth = angles.azimuth;
+				adjusted.tilt = angles.tilt;
+			}
+			if (!(adjusted as { loadRandomAngle?: boolean }).loadRandomAngle) {
+				const loadAngles = RotatePolarAngles(item.loadAzimuth ?? 0, item.loadTilt ?? 0, loadAzimuth, loadTilt, loadRoll);
+				adjusted.loadAzimuth = loadAngles.azimuth;
+				adjusted.loadTilt = loadAngles.tilt;
+			}
+			return adjusted;
 		});
 	}
 
+	const rotatedPhases = rotated as unknown as { phases?: { azimuth?: number; tilt?: number }[] };
+	if (Array.isArray(rotatedPhases.phases)) {
+		rotatedPhases.phases = rotatedPhases.phases.map(phase => {
+			const angles = RotatePolarAngles(phase.azimuth ?? 0, phase.tilt ?? 0, loadAzimuth, loadTilt, loadRoll);
+			return { ...phase, azimuth: angles.azimuth, tilt: angles.tilt };
+		});
+	}
+
+	(rotated as T & { orientationApplied?: boolean }).orientationApplied = true;
+	console.log(`[Fireworks orientation] rotated effect=${effect.className} azimuth=${loadAzimuth} tilt=${loadTilt} roll=${loadRoll} own=${hasOwnAngle} items=${hasItemAngles} phases=${hasPhaseAngles}`);
 	return rotated as unknown as T;
 }
 
-export function explodeLoad(load: Load, posOri: CoordsXYZ, velocity: CoordsXYZ, loadAzimuth: number = 0, loadTilt: number = 0): void {
+export function explodeLoad(load: Load, posOri: CoordsXYZ, velocity: CoordsXYZ, loadAzimuth: number = 0, loadTilt: number = 0, siteOrientation?: EntityOrientation): void {
 	load.effects.forEach(effect => {
-		const rotatedEffect = applyLoadRotation(effect, loadAzimuth, loadTilt);
+		const localEffect = applyLoadRotation(effect, loadAzimuth, loadTilt);
+		const rotatedEffect = siteOrientation
+			? applyLoadRotation(localEffect, siteOrientation.azimuth, siteOrientation.tilt, siteOrientation.roll, true)
+			: localEffect;
 		if (rotatedEffect instanceof EmitterEffect) {
-			AddAnchoredEmitterToEmit(cloneEffect(rotatedEffect) as EmitterEffect, posOri, velocity);
+			const emitter = cloneEffect(rotatedEffect) as EmitterEffect;
+			const local = localEffect as OrientedEmitter;
+			if (siteOrientation && typeof emitter.position === "string" && emitter.position.trim()) {
+				const dynamic = emitter as OrientedEmitter;
+				dynamic.orientationApplied = true;
+				if (local.phases && local.phases.length > 0) {
+					dynamic.dynamicOrientation = true;
+					dynamic.orientationBasePhases = local.phases.map(phase => ({ ...phase }));
+				}
+				if (localEffect.type === EffectType.RomanCandle && !local.randomAngle && typeof local.azimuth === "number" && typeof local.tilt === "number") {
+					dynamic.dynamicOrientation = true;
+					dynamic.orientationBaseAngle = { azimuth: local.azimuth, tilt: local.tilt };
+				}
+			}
+			AddAnchoredEmitterToEmit(emitter, posOri, velocity);
 			return;
 		}
-		rotatedEffect.Make(posOri, velocity);
+		const previousOrigin = orientedEffectOrigin;
+		if (siteOrientation) orientedEffectOrigin = posOri;
+		try {
+			rotatedEffect.Make(posOri, velocity);
+		} finally {
+			orientedEffectOrigin = previousOrigin;
+		}
 	});
 }
 
@@ -428,12 +519,21 @@ function explodeShellLoad(shellLoad: ShellLoad): void {
 	const particle = shellLoad.particle!;
 	const load = shellLoad.runtimeLoad ?? persistent.loadMap.get(shellLoad.loadName.trim());
 	if (!load) return;
-	explodeLoad(load, { x: particle.x, y: particle.y, z: particle.z }, { x: particle.acceleration.x, y: particle.acceleration.y, z: particle.acceleration.z }, shellLoad.loadAzimuth, shellLoad.loadTilt);
+	explodeLoad(load, { x: particle.x, y: particle.y, z: particle.z }, { x: particle.acceleration.x, y: particle.acceleration.y, z: particle.acceleration.z }, shellLoad.loadAzimuth, shellLoad.loadTilt, shellLoad.siteOrientation);
 }
 
 function lightShell(shell: Shell): boolean {
 	let particle;
-	let pos = withOffset(resolveLaunchSitePosition(shell.position), shell.positionOffset);
+	const alreadyOriented = orientedEffectOrigin && typeof shell.position !== "string"
+		&& shell.position.x === orientedEffectOrigin.x && shell.position.y === orientedEffectOrigin.y && shell.position.z === orientedEffectOrigin.z;
+	const siteOrientation = alreadyOriented ? undefined : getLaunchSiteOrientation(shell.position);
+	let pos = withOffset(resolveLaunchSitePosition(shell.position), rotateOffset(shell.positionOffset, siteOrientation));
+	if (shell.factorySource == ShellFactorySource.Ground)
+		if (siteOrientation) {
+			const trajectory = RotatePolarAngles(shell.azimuth, shell.tilt, siteOrientation.azimuth, siteOrientation.tilt, siteOrientation.roll);
+			shell.azimuth = trajectory.azimuth;
+			shell.tilt = trajectory.tilt;
+		}
 	if (shell.factorySource == ShellFactorySource.Ground)
 		shell.CalculateVelocityVector();
 	if (!pos)
@@ -453,6 +553,7 @@ function lightShell(shell: Shell): boolean {
 	// Roll a fresh load orientation for this launch; every load fired by this shell shares it.
 	const loadAzimuth = shell.loadRandomAngle ? Math.random() * 360 : shell.loadAzimuth;
 	const loadTilt = shell.loadRandomAngle ? Math.random() * 360 : shell.loadTilt;
+	const loadSiteOrientation = shell.loadRandomAngle ? undefined : siteOrientation;
 
 	for (let i = 0; i < shell.ascendEffects.length; i++) {
 		const ascend = shell.ascendEffects[i];
@@ -466,9 +567,9 @@ function lightShell(shell: Shell): boolean {
 			const factor = shell.lastHeightRandomnessFactor || 1;
 			ascendTime = Math.min(Math.max(0, Math.round(ascendTime * factor)), Math.max(0, particle.timeToLive - 1));
 		}
-		AddFireworkToExplode(new ShellLoad(ascend.loadName, ascendTime, particle, ascend.runtimeLoad, loadAzimuth, loadTilt));
+		AddFireworkToExplode(new ShellLoad(ascend.loadName, ascendTime, particle, ascend.runtimeLoad, loadAzimuth, loadTilt, loadSiteOrientation));
 	}
-	AddFireworkToExplode(new ShellLoad(shell.load.loadName, particle.timeToLive - 1, particle, shell.load.runtimeLoad, loadAzimuth, loadTilt));
+	AddFireworkToExplode(new ShellLoad(shell.load.loadName, particle.timeToLive - 1, particle, shell.load.runtimeLoad, loadAzimuth, loadTilt, loadSiteOrientation));
 	return true;
 }
 
@@ -489,6 +590,28 @@ export function MakeLaunchedFireworks(): void {
 export function MakeContinousFireworks(): void {
 	for (let i = 0; i < FireworksToEmit.length; i++) {
 		const firework = FireworksToEmit[i];
+		const dynamicEffect = firework as OrientedEmitter;
+		if (dynamicEffect.dynamicOrientation) {
+			const orientation = getLaunchSiteOrientation(firework.position);
+			const basePhases = dynamicEffect.orientationBasePhases;
+			if (basePhases && basePhases.length > 0) {
+				dynamicEffect.phases = (dynamicEffect.phases ?? basePhases).map((phase, index) => {
+					const base = basePhases[Math.min(index, basePhases.length - 1)];
+					const angles = orientation
+						? RotatePolarAngles(base.azimuth ?? 0, base.tilt ?? 0, orientation.azimuth, orientation.tilt, orientation.roll)
+						: { azimuth: base.azimuth ?? 0, tilt: base.tilt ?? 0 };
+					return { ...phase, azimuth: angles.azimuth, tilt: angles.tilt };
+				});
+			}
+			const baseAngle = dynamicEffect.orientationBaseAngle;
+			if (baseAngle) {
+				const angles = orientation
+					? RotatePolarAngles(baseAngle.azimuth, baseAngle.tilt, orientation.azimuth, orientation.tilt, orientation.roll)
+					: baseAngle;
+				dynamicEffect.azimuth = angles.azimuth;
+				dynamicEffect.tilt = angles.tilt;
+			}
+		}
 		const pos = resolveLaunchSitePosition(firework.position);
 		const vel = firework.baseVelocity ?? { x: 0, y: 0, z: counterGravity1sec };
 		firework.Make(pos ? pos : { x: 0, y: 0, z: 0 }, vel);
@@ -538,8 +661,14 @@ function withOffset(pos: CoordsXYZ | undefined, offset: CoordsXYZ | undefined): 
 	return { x: pos.x + offset.x, y: pos.y + offset.y, z: pos.z + offset.z };
 }
 
+function rotateOffset(offset: CoordsXYZ | undefined, orientation: EntityOrientation | undefined): CoordsXYZ | undefined {
+	if (!offset || !orientation) return offset;
+	return RotateVectorByPolarAngles(offset, orientation.azimuth, orientation.tilt, orientation.roll);
+}
+
 function lightGroundEffect(groundEffect: GroundEffect): boolean {
-	const pos = withOffset(groundEffect.positionCoords ?? resolveLaunchSitePosition(groundEffect.position), groundEffect.positionOffset);
+	const orientation = getLaunchSiteOrientation(groundEffect.position);
+	const pos = withOffset(groundEffect.positionCoords ?? resolveLaunchSitePosition(groundEffect.position), rotateOffset(groundEffect.positionOffset, orientation));
 	if (pos) {
 		// Sequence-producing effects follow the launch site (which may be attached to a moving entity) for every shot they generate
 		const site = groundEffect.position.trim();
@@ -549,8 +678,45 @@ function lightGroundEffect(groundEffect: GroundEffect): boolean {
 	}
 	if (!pos)
 		return false;
-	explodeLoad(new Load(groundEffect.effects), pos, { x: 0, y: 0, z: 0 });
+	explodeLoad(new Load(groundEffect.effects), pos, { x: 0, y: 0, z: 0 }, 0, 0, orientation);
 	return true;
+}
+
+function getLaunchSiteOrientation(position: string | CoordsXYZ): EntityOrientation | undefined {
+	if (typeof map === "undefined") {
+		console.log(`[Fireworks orientation] no entity lookup map=missing`);
+		return undefined;
+	}
+	let site = typeof position === "string" ? persistent.getLaunchSiteByName(position) : undefined;
+	if (!site && typeof position !== "string") {
+		for (const candidate of persistent.launchSites) {
+			if (candidate.entityId === undefined) continue;
+			const livePosition = persistent.resolveLaunchSitePosition(candidate.name);
+			if (livePosition
+				&& livePosition.x === position.x
+				&& livePosition.y === position.y
+				&& livePosition.z === position.z) {
+				site = candidate;
+				console.log(`[Fireworks orientation] matched coordinates to launch site=${candidate.name} entityId=${candidate.entityId}`);
+				break;
+			}
+		}
+	}
+	if (!site) {
+		console.log(`[Fireworks orientation] launch site not found position=${typeof position === "string" ? position : "coordinates"}`);
+		return undefined;
+	}
+	if (site.entityId === undefined) {
+		console.log(`[Fireworks orientation] launch site=${site.name} has no entityId`);
+		return undefined;
+	}
+	const entity = map.getEntity(site.entityId);
+	if (!entity) {
+		console.log(`[Fireworks orientation] launch site=${site.name} entityId=${site.entityId} entity not found`);
+		return undefined;
+	}
+	console.log(`[Fireworks orientation] launch site=${site.name} entityId=${site.entityId} entity type=${String(entity.type)}`);
+	return getEntityOrientation(entity);
 }
 
 setGroundEffectLauncher(lightGroundEffect);

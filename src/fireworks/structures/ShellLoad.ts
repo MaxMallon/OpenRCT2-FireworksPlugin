@@ -1,5 +1,6 @@
 import { Load } from "./Load";
 import { PersistentDataObject } from "./PersistentDataObject";
+import type { EntityOrientation } from "../helpers";
 
 export class ShellLoad extends PersistentDataObject {
     readonly className: string = "ShellLoad";
@@ -11,7 +12,8 @@ export class ShellLoad extends PersistentDataObject {
         public particle: CrashedVehicleParticle | undefined = undefined,
         public runtimeLoad?: Load, // Not persisted; used by the player for anonymous/inline loads
         public loadAzimuth: number = 0, // Not persisted; carries the firing shell's (already-rolled) load orientation until explosion
-        public loadTilt: number = 0 // Not persisted; carries the firing shell's (already-rolled) load orientation until explosion
+        public loadTilt: number = 0, // Not persisted; carries the firing shell's (already-rolled) load orientation until explosion
+        public siteOrientation?: EntityOrientation
     ) {
         super();
     }
@@ -22,7 +24,8 @@ export class ShellLoad extends PersistentDataObject {
             particle: undefined,
             runtimeLoad: undefined,
             loadAzimuth: undefined,
-            loadTilt: undefined
+            loadTilt: undefined,
+            siteOrientation: undefined
         };
     }
 

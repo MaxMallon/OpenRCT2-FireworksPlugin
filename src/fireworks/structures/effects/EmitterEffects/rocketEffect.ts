@@ -80,6 +80,31 @@ export class RocketEffect extends EmitterEffect
 		};
 	}
 
+	protected override getDirtyCheckExcludedFields(): readonly string[] {
+		return [
+			"particle",
+			"particleId",
+			"position",
+			"timeLeft",
+			"posX",
+			"posY",
+			"posZ",
+			"velX",
+			"velY",
+			"velZ",
+			"age",
+			"burnActual",
+			"devTilt",
+			"devAzimuth"
+		];
+	}
+
+	override getDirtyCheckData(): any {
+		const data = super.getDirtyCheckData();
+		data.payload = this.payload?.getDirtyCheckData();
+		return data;
+	}
+
 	static fromParkData(effect: any, decodeEffect: (effect: any) => Effect): RocketEffect
 	{
 		const rocket = new RocketEffect(
