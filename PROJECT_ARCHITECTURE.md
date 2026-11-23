@@ -498,7 +498,7 @@ Supporting UI modules include:
 
 ## Validation And Reference Integrity
 
-Definitions refer to each other by name. Each domain class has an `isValid()` that reports `ValidationIssue`s against a `ValidationContext`, and [`src/fireworks/usageChecker.ts`](src/fireworks/usageChecker.ts) builds that context from the persistent registries. Validation runs before tests and before a show programme starts, and covers the effects inside loads and support effects. The main reference chain is:
+Definitions refer to each other by name. Names are trimmed once, when an editor saves them and when stored data is read (`readName()` in [`naming.ts`](src/fireworks/naming.ts)); everywhere else they are compared and looked up as they are. Each domain class has an `isValid()` that reports `ValidationIssue`s against a `ValidationContext`, and [`src/fireworks/usageChecker.ts`](src/fireworks/usageChecker.ts) builds that context from the persistent registries. Validation runs before tests and before a show programme starts, and covers the effects inside loads and support effects. The main reference chain is:
 
 ```mermaid
 flowchart LR

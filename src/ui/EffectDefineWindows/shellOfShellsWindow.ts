@@ -93,7 +93,7 @@ export function openShellOfShellsEffectWindow(effect: ShellOfShellsEffect | unde
 			return;
 		}
 
-		const selectedLoadNames = subLoads.get().map(load => load.loadName.trim());
+		const selectedLoadNames = subLoads.get().map(load => load.loadName);
 		openShellOfShellsLoadSelectionWindow(getLoadList().map(load => cloneLoad(load)), selectedLoadNames, load => {
 			const nextLoads = [...subLoads.get(), new ShellLoad(load.name, ShellLoad.explodeAtEnd)];
 			subLoads.set(nextLoads);

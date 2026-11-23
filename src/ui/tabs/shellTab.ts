@@ -11,7 +11,7 @@ import { getMainWindowPosition } from "../windowState";
 import { openPopupWindow } from "../popupWindows";
 import { openDebuggerWindow } from "../debuggerWindow";
 import { findUsages, removeUsages, buildValidationContext, formatValidationIssues, onUnsavedEditorStateChanged, ValidationIssue } from "../../fireworks/usageChecker";
-import { referenceTo } from "../../fireworks/structures/Reference";
+import { ReferenceKind } from "../../fireworks/structures/Reference";
 import { openUsageWarningWindow } from "../usageWarningWindow";
 import { Shell, ShotHeadType } from "../../fireworks/structures/Firework";
 import { ShellLoad } from "../../fireworks/structures/ShellLoad";
@@ -84,7 +84,7 @@ const filteredShells = compute(shellsSearch, definedShells, () => {
     const q = shellsSearch.get().trim().toLowerCase();
     const all = definedShells.get();
     if (!q) return all;
-    return all.filter(s => s.name.trim().toLowerCase().indexOf(q) === 0);
+    return all.filter(s => s.name.toLowerCase().indexOf(q) === 0);
 });
 
 interface ShellSizePreset {
@@ -167,12 +167,12 @@ function createEmptyShell(name: string = ""): Shell {
 
 function syncShellToEditFromEditor(): void {
     const currentName = editedShellName.get().trim();
-    const currentLoadName = selectedLoadName.get().trim();
+    const currentLoadName = selectedLoadName.get();
 
     const shell = createEmptyShell(currentName);
     shell.load = new ShellLoad(currentLoadName, ShellLoad.explodeAtEnd);
     shell.ascendEffects = ascendEffectsStore.get().map(e => new ShellLoad(e.loadName, e.timeTillExplode));
-    shell.position = selectedLaunchSiteName.get().trim();
+    shell.position = selectedLaunchSiteName.get();
     shell.shellColours = new ShellColours(headColour.get(), trail1Colour.get(), trail2Colour.get());
     shell.headType = isBigHead.get() ? ShotHeadType.Big : ShotHeadType.Small;
     shell.trail = trail.get();
@@ -240,8 +240,8 @@ export function resetShellEditor(): void {
 
 export function isShellEditorDirty(): boolean {
     const currentName = editedShellName.get().trim();
-    const currentLoad = selectedLoadName.get().trim();
-    const currentSite = selectedLaunchSiteName.get().trim();
+    const currentLoad = selectedLoadName.get();
+    const currentSite = selectedLaunchSiteName.get();
     const currentHeadColour = headColour.get();
     const currentTrail1Colour = trail1Colour.get();
     const currentTrail2Colour = trail2Colour.get();
@@ -382,13 +382,13 @@ onUnsavedEditorStateChanged(() => {
 });
 
 function validateShellEditor(): boolean {
-    if (!selectedLoadName.get().trim()) {
+    if (!selectedLoadName.get()) {
         if (typeof ui !== "undefined" && typeof ui.showError === "function")
             ui.showError("Invalid shell", "A shell must have a selected load.");
         return false;
     }
 
-    if (!selectedLaunchSiteName.get().trim()) {
+    if (!selectedLaunchSiteName.get()) {
         if (typeof ui !== "undefined" && typeof ui.showError === "function")
             ui.showError("Invalid shell", "A shell must have a selected launch site.");
         return false;
@@ -410,7 +410,7 @@ function addOrUpdateShell(): void {
 
     const trimmedName = editedShellName.get().trim();
     const nextName = trimmedName || getFallbackShellName();
-    const loadName = selectedLoadName.get().trim();
+    const loadName = selectedLoadName.get();
 
     if (!persistent.resolveLoad(loadName)) {
         if (typeof ui !== "undefined" && typeof ui.showError === "function") {
@@ -422,7 +422,7 @@ function addOrUpdateShell(): void {
     const nextShell = createEmptyShell(nextName);
     nextShell.load = new ShellLoad(loadName, ShellLoad.explodeAtEnd);
     nextShell.ascendEffects = ascendEffectsStore.get().map(e => new ShellLoad(e.loadName, e.timeTillExplode));
-    nextShell.position = selectedLaunchSiteName.get().trim();
+    nextShell.position = selectedLaunchSiteName.get();
     nextShell.shellColours = new ShellColours(headColour.get(), trail1Colour.get(), trail2Colour.get());
     nextShell.headType = isBigHead.get() ? ShotHeadType.Big : ShotHeadType.Small;
     nextShell.trail = trail.get();
@@ -471,7 +471,7 @@ function deleteSelectedShell(): void {
         return;
     }
 
-    const usages = findUsages(referenceTo("shell", shell.name));
+    const usages = findUsages({ kind: ReferenceKind.Shell, name: shell.name });
 
     const doDelete = () => {
         const updated = getShellList().filter(entry => entry.name !== shellName).map(cloneShellBlueprint);
@@ -485,7 +485,7 @@ function deleteSelectedShell(): void {
             usages,
             doDelete,
             () => {
-                removeUsages(referenceTo("shell", shell.name));
+                removeUsages({ kind: ReferenceKind.Shell, name: shell.name });
                 doDelete();
             }
         );
@@ -548,7 +548,7 @@ function openAddAscendEffectWindow(): void {
     const filteredLoads = compute(search, newestFirst, (query, reversed) => {
         const norm = query.trim().toLowerCase();
         const filtered = getLoadList().filter(load => {
-            const n = load.name.trim();
+            const n = load.name;
             return n && (!norm || n.toLowerCase().indexOf(norm) === 0);
         });
         return applySortOrder(filtered, reversed);
@@ -648,7 +648,7 @@ function openShellLoadSelectionWindow(onSelect: (load: Load) => void): void {
     const filteredLoads = compute(search, newestFirst, (query, reversed) => {
         const normalizedQuery = query.trim().toLowerCase();
         const filtered = getLoadList().filter(load => {
-            const name = load.name.trim();
+            const name = load.name;
             if (!name) {
                 return false;
             }
@@ -763,7 +763,7 @@ export function createShellsTab() {
                                     flexible({
                                         direction: LayoutDirection.Horizontal,
                                         content: [
-                                            label({ text: compute(selectedLoadName, definedLoads, name => `Main Load: ${name.trim() + "   " + (persistent.GetLoadByName(name)?.GetSpriteString() || (name.trim() ? "[missing]" : "[Empty]"))}`), width: "1w" }),
+                                            label({ text: compute(selectedLoadName, definedLoads, name => `Main Load: ${name + "   " + (persistent.GetLoadByName(name)?.GetSpriteString() || (name.trim() ? "[missing]" : "[Empty]"))}`), width: "1w" }),
                                             colouredButton({
                                                 text: "Select Main Load",
                                                 width: 120,

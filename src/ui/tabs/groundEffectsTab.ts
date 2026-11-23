@@ -7,7 +7,7 @@ import { getGroundEffectList, getGroundEffectMap, getGroundEffectToEdit, setGrou
 import { resolveLaunchSitePosition } from "../../fireworks/persistent";
 import { openDebuggerWindow } from "../debuggerWindow";
 import { findUsages, removeUsages, buildValidationContext, formatValidationIssues, onUnsavedEditorStateChanged, ValidationIssue } from "../../fireworks/usageChecker";
-import { referenceTo } from "../../fireworks/structures/Reference";
+import { ReferenceKind } from "../../fireworks/structures/Reference";
 import { openUsageWarningWindow } from "../usageWarningWindow";
 import { Effect, EffectType, EmitterEffect, SequenceProducingEffect } from "../../fireworks/structures/Effect";
 import { GroundEffect } from "../../fireworks/structures/Firework";
@@ -45,7 +45,7 @@ const filteredGroundEffects = compute(groundEffectsSearch, definedGroundEffects,
 	const q = groundEffectsSearch.get().trim().toLowerCase();
 	const all = definedGroundEffects.get();
 	if (!q) return all;
-	return all.filter(e => e.name.trim().toLowerCase().indexOf(q) === 0);
+	return all.filter(e => e.name.toLowerCase().indexOf(q) === 0);
 });
 
 let addEffectTypeLabels: string[] | undefined;
@@ -112,7 +112,7 @@ function onTestGroundEffectButtonClick(): void {
 
 	let testPos: CoordsXYZ | undefined;
 
-	const launchSiteName = selectedLaunchSiteName.get().trim();
+	const launchSiteName = selectedLaunchSiteName.get();
 	if (launchSiteName) {
 		testPos = resolveLaunchSitePosition(launchSiteName);
 	}
@@ -185,7 +185,7 @@ function getFallbackName(): string {
 }
 
 function syncEditorToEdit(): void {
-	setGroundEffectToEdit(new GroundEffect(editedEffects.get().map(cloneEffect), editedName.get().trim(), selectedLaunchSiteName.get().trim()));
+	setGroundEffectToEdit(new GroundEffect(editedEffects.get().map(cloneEffect), editedName.get().trim(), selectedLaunchSiteName.get()));
 }
 
 function validateGroundEffectEditor(): boolean {
@@ -195,7 +195,7 @@ function validateGroundEffectEditor(): boolean {
 		return false;
 	}
 
-	if (!selectedLaunchSiteName.get().trim()) {
+	if (!selectedLaunchSiteName.get()) {
 		if (typeof ui !== "undefined" && typeof ui.showError === "function")
 			ui.showError("Invalid support effect", "A support effect must have a selected launch site.");
 		return false;
@@ -206,7 +206,7 @@ function validateGroundEffectEditor(): boolean {
 
 export function getGroundEffectEditorState(): SerializedGroundEffectEditorState {
 	return {
-		groundEffect: new GroundEffect(editedEffects.get(), editedName.get().trim(), selectedLaunchSiteName.get().trim()).toParkData(),
+		groundEffect: new GroundEffect(editedEffects.get(), editedName.get().trim(), selectedLaunchSiteName.get()).toParkData(),
 		isEffectDeleteMode: isEffectDeleteMode.get()
 	};
 }
@@ -225,7 +225,7 @@ export function restoreGroundEffectEditorState(state: SerializedGroundEffectEdit
 	addEffectTypeIndex.set(DEFAULT_GROUND_EFFECT_EDITOR.addEffectTypeIndex);
 	isEffectDeleteMode.set(typeof state.isEffectDeleteMode === "boolean" ? state.isEffectDeleteMode : DEFAULT_GROUND_EFFECT_EDITOR.isEffectDeleteMode);
 	if (groundEffect.name || groundEffect.effects.length > 0 || groundEffect.position) {
-		setGroundEffectToEdit(new GroundEffect(groundEffect.effects.map(cloneEffect), groundEffect.name.trim(), groundEffect.position.trim()));
+		setGroundEffectToEdit(new GroundEffect(groundEffect.effects.map(cloneEffect), groundEffect.name, groundEffect.position));
 	} else {
 		setGroundEffectToEdit(undefined);
 	}
@@ -245,7 +245,7 @@ export function resetGroundEffectEditor(): void {
 export function isGroundEffectEditorDirty(): boolean {
 	const currentName = editedName.get().trim();
 	const currentEffects = editedEffects.get();
-	const currentSite = selectedLaunchSiteName.get().trim();
+	const currentSite = selectedLaunchSiteName.get();
 
 	if (!currentName) {
 		return currentEffects.length > DEFAULT_GROUND_EFFECT_EDITOR.effects.length || currentSite !== DEFAULT_GROUND_EFFECT_EDITOR.launchSiteName;
@@ -288,7 +288,7 @@ function addOrUpdateGroundEffect(): void {
 
 	const trimmedName = editedName.get().trim();
 	const nextName = trimmedName || getFallbackName();
-	const positionName = selectedLaunchSiteName.get().trim();
+	const positionName = selectedLaunchSiteName.get();
 	const nextEffects = editedEffects.get().map(effect => {
 		const cloned = cloneEffect(effect);
 		if (cloned instanceof EmitterEffect) {
@@ -357,7 +357,7 @@ onUnsavedEditorStateChanged(() => {
 		return;
 	}
 
-	if (selectedLaunchSiteName.get().trim() !== edited.position.trim()) {
+	if (selectedLaunchSiteName.get() !== edited.position) {
 		selectedLaunchSiteName.set(edited.position);
 	}
 
@@ -402,7 +402,7 @@ function deleteSelectedGroundEffect(): void {
 		return;
 	}
 
-	const usages = findUsages(referenceTo("groundEffect", ge.name));
+	const usages = findUsages({ kind: ReferenceKind.GroundEffect, name: ge.name });
 
 	const doDelete = () => {
 		const updated = definedGroundEffects.get().filter(entry => entry.name !== groundEffectName);
@@ -416,7 +416,7 @@ function deleteSelectedGroundEffect(): void {
 			usages,
 			doDelete,
 			() => {
-				removeUsages(referenceTo("groundEffect", ge.name));
+				removeUsages({ kind: ReferenceKind.GroundEffect, name: ge.name });
 				doDelete();
 			}
 		);

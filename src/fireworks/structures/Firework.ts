@@ -4,10 +4,11 @@ import { ValidationContext, ValidationIssue } from "../usageChecker";
 import { Effect } from "./Effect";
 import { ShellLoad } from "./ShellLoad";
 import { Load, usedByEffectsDescription } from "./Load";
-import { Reference, refersTo } from "./Reference";
+import { Reference, ReferenceKind, refersTo } from "./Reference";
 import { PersistentDataObject } from "./PersistentDataObject";
 import { customImageFor, sprite } from "../../img/images";
 import { loadMap } from "../persistent";
+import { readName } from "../naming";
 
 export class Firework extends PersistentDataObject {
     readonly className: string = "Firework";
@@ -30,7 +31,7 @@ export class Firework extends PersistentDataObject {
             case "GroundEffect":
                 return GroundEffect.fromParkData(firework, decodeEffect);
             default:
-                return new Firework(String(firework?.name ?? ""));
+                return new Firework(readName(firework?.name));
         }
     }
 
@@ -58,15 +59,15 @@ export class GroundEffect extends Firework {
 
     /** Uses a launch site as its position, or anything its effects use. */
     uses(ref: Reference): boolean {
-        return (ref.kind === "launchSite" && refersTo(this.position, ref)) || this.effects.some(effect => effect.uses(ref));
+        return (ref.kind === ReferenceKind.LaunchSite && refersTo(this.position, ref)) || this.effects.some(effect => effect.uses(ref));
     }
 
     mentions(ref: Reference): boolean {
-        return (ref.kind === "launchSite" && refersTo(this.position, ref)) || this.effects.some(effect => effect.mentions(ref));
+        return (ref.kind === ReferenceKind.LaunchSite && refersTo(this.position, ref)) || this.effects.some(effect => effect.mentions(ref));
     }
 
     describeUse(ref: Reference): string | undefined {
-        if (ref.kind === "launchSite" && refersTo(this.position, ref)) return undefined;
+        if (ref.kind === ReferenceKind.LaunchSite && refersTo(this.position, ref)) return undefined;
         return usedByEffectsDescription(this.effects, ref);
     }
 
@@ -76,7 +77,7 @@ export class GroundEffect extends Firework {
      */
     removeReference(ref: Reference): boolean {
         this.effects = this.effects.filter(effect => !effect.removeReference(ref));
-        if (ref.kind === "launchSite" && refersTo(this.position, ref)) {
+        if (ref.kind === ReferenceKind.LaunchSite && refersTo(this.position, ref)) {
             this.position = "";
             return true;
         }
@@ -85,7 +86,7 @@ export class GroundEffect extends Firework {
 
     isValid(ctx: ValidationContext, issues: ValidationIssue[], path: string): boolean {
         let valid = true;
-        const siteName = this.position.trim();
+        const siteName = this.position;
         if (siteName && !ctx.launchSites.some(s => s.name === siteName)) {
             issues.push({ path, problem: `Launch site "${siteName}" not found` });
             valid = false;
@@ -118,8 +119,8 @@ export class GroundEffect extends Firework {
     static override fromParkData(firework: any, decodeEffect: (effect: any) => Effect): GroundEffect {
         return new GroundEffect(
             (firework?.effects ?? []).map((effect: any) => decodeEffect(effect)),
-            String(firework?.name ?? ""),
-            String(firework?.position ?? "")
+            readName(firework?.name),
+            readName(firework?.position)
         );
     }
 
@@ -187,14 +188,14 @@ export class Shell extends Firework {
         const position = shell?.position ?? { x: 0, y: 0, z: 0 };
         const velocity = shell?.velocity ?? { x: 0, y: 0, z: 0 };
         return new Shell(
-            String(shell?.name ?? ""),
+            readName(shell?.name),
             ShellLoad.fromParkData(shell?.load),
             (shell?.ascendEffects ?? []).map((entry: any) => ShellLoad.fromParkData(entry)),
             shell?.headType ?? ShotHeadType.Big,
             shell?.trail ?? false,
             shell?.trailDensity ?? 0.5,
             shell?.trailWidth ?? 3,
-            typeof shell?.position === "string" ? shell.position : { x: position.x, y: position.y, z: position.z },
+            typeof shell?.position === "string" ? readName(shell.position) : { x: position.x, y: position.y, z: position.z },
             ShellColours.fromParkData(shell?.shellColours),
             shell?.timeTillStall ?? 0,
             { x: velocity.x, y: velocity.y, z: velocity.z },
@@ -255,8 +256,8 @@ export class Shell extends Firework {
 
     /** Uses a load as its main or an ascend load, and a launch site as its position. */
     uses(ref: Reference): boolean {
-        if (ref.kind === "load") return refersTo(this.load.loadName, ref) || this.ascendEffects.some(ascend => refersTo(ascend.loadName, ref));
-        if (ref.kind === "launchSite") return typeof this.position === "string" && refersTo(this.position, ref);
+        if (ref.kind === ReferenceKind.Load) return refersTo(this.load.loadName, ref) || this.ascendEffects.some(ascend => refersTo(ascend.loadName, ref));
+        if (ref.kind === ReferenceKind.LaunchSite) return typeof this.position === "string" && refersTo(this.position, ref);
         return false;
     }
 
@@ -265,7 +266,7 @@ export class Shell extends Firework {
     }
 
     describeUse(ref: Reference): string | undefined {
-        if (ref.kind !== "load") return undefined;
+        if (ref.kind !== ReferenceKind.Load) return undefined;
         if (refersTo(this.load.loadName, ref)) return "main load";
         return this.uses(ref) ? "ascend load" : undefined;
     }
@@ -273,11 +274,11 @@ export class Shell extends Firework {
     /** Clears the reference. A shell is lost without its loads or the launch site it is positioned on. */
     removeReference(ref: Reference): boolean {
         if (!this.uses(ref)) return false;
-        if (ref.kind === "load") {
+        if (ref.kind === ReferenceKind.Load) {
             if (refersTo(this.load.loadName, ref)) this.load = new ShellLoad("", this.load.timeTillExplode);
             this.ascendEffects = this.ascendEffects.filter(ascend => !refersTo(ascend.loadName, ref));
         }
-        else if (ref.kind === "launchSite") {
+        else if (ref.kind === ReferenceKind.LaunchSite) {
             this.position = "";
         }
         return true;
@@ -285,7 +286,7 @@ export class Shell extends Firework {
 
     isValid(ctx: ValidationContext, issues: ValidationIssue[], path: string): boolean {
         let valid = true;
-        const loadName = this.load.loadName.trim();
+        const loadName = this.load.loadName;
         if (loadName) {
             const load = ctx.loadMap.get(loadName);
             if (!load) {
@@ -297,7 +298,7 @@ export class Shell extends Firework {
         }
         for (let i = 0; i < this.ascendEffects.length; i++) {
             const ae = this.ascendEffects[i];
-            const aeName = ae.loadName.trim();
+            const aeName = ae.loadName;
             if (aeName) {
                 const aeLoad = ctx.loadMap.get(aeName);
                 if (!aeLoad) {
@@ -308,8 +309,8 @@ export class Shell extends Firework {
                 }
             }
         }
-        if (typeof this.position === "string" && this.position.trim()) {
-            const siteName = this.position.trim();
+        if (typeof this.position === "string" && this.position) {
+            const siteName = this.position;
             if (!ctx.launchSites.some(s => s.name === siteName)) {
                 issues.push({ path, problem: `Launch site "${siteName}" not found` });
                 valid = false;
@@ -352,7 +353,7 @@ export class Shell extends Firework {
     }
 
     /** Estimated number of ticks until the shell's ascent, main load and all ascend loads have finished. */
-    getDuration(resolveLoad: (name: string) => Load | undefined = name => loadMap.get(name.trim())): number {
+    getDuration(resolveLoad: (name: string) => Load | undefined = name => loadMap.get(name)): number {
         let maxEnd = this.delay + 1;
 
         const mainLoad = this.load.runtimeLoad ?? resolveLoad(this.load.loadName);

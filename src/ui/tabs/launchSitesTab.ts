@@ -4,7 +4,7 @@ import { numberInputSpinner } from "../numberInputSpinner";
 import { launchSites, launchSitesRevision, setLaunchSites } from "../../fireworks/persistent";
 import { customImageFor } from "../../img/images";
 import { findUsages, removeUsages } from "../../fireworks/usageChecker";
-import { referenceTo } from "../../fireworks/structures/Reference";
+import { ReferenceKind } from "../../fireworks/structures/Reference";
 import { openUsageWarningWindow } from "../usageWarningWindow";
 import { LaunchSite } from "../../fireworks/structures/LaunchSite";
 import { colouredButton } from "../ColouredButton";
@@ -255,7 +255,7 @@ function deleteSelectedLaunchSite() {
 		return;
 	}
 
-	const usages = findUsages(referenceTo("launchSite", site.name));
+	const usages = findUsages({ kind: ReferenceKind.LaunchSite, name: site.name });
 
 	const doDelete = () => {
 		setLaunchSites(launchSites.filter(entry => entry.name !== siteName));
@@ -268,7 +268,7 @@ function deleteSelectedLaunchSite() {
 			usages,
 			doDelete,
 			() => {
-				removeUsages(referenceTo("launchSite", site.name));
+				removeUsages({ kind: ReferenceKind.LaunchSite, name: site.name });
 				doDelete();
 			}
 		);

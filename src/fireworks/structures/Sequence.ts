@@ -3,7 +3,8 @@ import { ValidationContext, ValidationIssue } from "../usageChecker";
 import { Firework, Shell } from "./Firework";
 import { PersistentDataObject } from "./PersistentDataObject";
 import { ColourOverrideSlot } from "./ColourStructures";
-import { Reference, refersTo } from "./Reference";
+import { Reference, ReferenceKind, refersTo } from "./Reference";
+import { readName } from "../naming";
 
 export type SequenceEntryItem = Firework | Sequence;
 export enum SequenceItemType {
@@ -14,17 +15,17 @@ export enum SequenceItemType {
 
 /** The entry item type a reference names, or undefined when entries do not hold that kind of definition. */
 function entryItemTypeOf(ref: Reference): SequenceItemType | undefined {
-	if (ref.kind === "shell") return SequenceItemType.Shell;
-	if (ref.kind === "groundEffect") return SequenceItemType.GroundEffect;
-	if (ref.kind === "sequence") return SequenceItemType.Sequence;
+	if (ref.kind === ReferenceKind.Shell) return SequenceItemType.Shell;
+	if (ref.kind === ReferenceKind.GroundEffect) return SequenceItemType.GroundEffect;
+	if (ref.kind === ReferenceKind.Sequence) return SequenceItemType.Sequence;
 	return undefined;
 }
 
 function entryUses(entry: SequenceEntry, ref: Reference): boolean {
 	const itemType = entryItemTypeOf(ref);
 	if (itemType !== undefined) return entry.itemType === itemType && refersTo(entry.itemName, ref);
-	if (ref.kind === "launchSite") return refersTo(entry.positionOverride, ref);
-	if (ref.kind === "colourSequence") return entry.colourOverrideMode === "colour sequence" && refersTo(entry.colourOverrideSequenceName, ref);
+	if (ref.kind === ReferenceKind.LaunchSite) return refersTo(entry.positionOverride, ref);
+	if (ref.kind === ReferenceKind.ColourSequence) return entry.colourOverrideMode === "colour sequence" && refersTo(entry.colourOverrideSequenceName, ref);
 	return false;
 }
 
@@ -57,16 +58,16 @@ export class SequenceEntry extends PersistentDataObject {
 
     static fromParkData(entry: any): SequenceEntry {
         return new SequenceEntry(
-            String(entry?.itemName ?? ""),
+            readName(entry?.itemName),
             entry?.itemType ?? SequenceItemType.Shell,
             entry?.timeTillLight ?? 0,
             entry?.cumulativeTimeTillLight ?? 0,
             entry?.nextItemAfterEnd ?? true,
             undefined,
-            String(entry?.positionOverride ?? ""),
+            readName(entry?.positionOverride),
             (entry?.colourOverrides ?? []).map((value: ColourOverrideSlot, index: number) => ColourOverrideSlot.fromParkData(value, index + 1)),
             entry?.colourOverrideMode === "colour sequence" ? "colour sequence" : "manual",
-            String(entry?.colourOverrideSequenceName ?? ""),
+            readName(entry?.colourOverrideSequenceName),
             entry?.runtimeRebuild
         );
     }
@@ -74,9 +75,9 @@ export class SequenceEntry extends PersistentDataObject {
     GetSpriteString(): string {
         switch (this.itemType) {
             case SequenceItemType.Shell:
-                return GetShellByName(this.itemName.trim())?.GetSpriteString() ?? "";
+                return GetShellByName(this.itemName)?.GetSpriteString() ?? "";
             case SequenceItemType.GroundEffect:
-                return GetGroundEffectByName(this.itemName.trim())?.GetSpriteString() ?? "";
+                return GetGroundEffectByName(this.itemName)?.GetSpriteString() ?? "";
             default:
                 return "";
         }}
@@ -101,7 +102,7 @@ export class Sequence extends PersistentDataObject {
     }
 
     static fromParkData(sequence: any): Sequence {
-        const revived = new Sequence(String(sequence?.name ?? ""), []);
+        const revived = new Sequence(readName(sequence?.name), []);
         revived.items = (sequence?.items ?? []).map((entry: any) => SequenceEntry.fromParkData(entry));
         revived.recalculateCumulativeTimes();
         return revived;
@@ -148,7 +149,7 @@ export class Sequence extends PersistentDataObject {
             {
                 continue;
             }
-            if (entry.itemName.trim() === name.trim())
+            if (entry.itemName === name)
             {
                 return true;
             }
@@ -164,18 +165,16 @@ export class Sequence extends PersistentDataObject {
     /** Whether the sequence called `startName` is, or (indirectly) contains, the sequence called `targetName`. */
     static reaches(startName: string, targetName: string, lookup: (sequenceName: string) => Sequence | undefined): boolean
     {
-        const start = startName.trim();
-        const target = targetName.trim();
-        if (!start || !target)
+        if (!startName || !targetName)
         {
             return false;
         }
-        if (start === target)
+        if (startName === targetName)
         {
             return true;
         }
-        const sequence = lookup(start);
-        return sequence !== undefined && sequence.containsSequenceWithName(target, lookup);
+        const sequence = lookup(startName);
+        return sequence !== undefined && sequence.containsSequenceWithName(targetName, lookup);
     }
 
     /**
@@ -188,7 +187,7 @@ export class Sequence extends PersistentDataObject {
         {
             if (entry.itemType === SequenceItemType.Sequence && ownNames.some(ownName => Sequence.reaches(entry.itemName, ownName, lookup)))
             {
-                return entry.itemName.trim();
+                return entry.itemName;
             }
         }
         return undefined;
@@ -208,8 +207,8 @@ export class Sequence extends PersistentDataObject {
     describeUse(ref: Reference): string | undefined
     {
         if (!this.uses(ref)) return undefined;
-        if (ref.kind === "launchSite") return "launch site override";
-        if (ref.kind === "colourSequence") return "colour sequence override";
+        if (ref.kind === ReferenceKind.LaunchSite) return "launch site override";
+        if (ref.kind === ReferenceKind.ColourSequence) return "colour sequence override";
         return undefined;
     }
 
@@ -233,11 +232,11 @@ export class Sequence extends PersistentDataObject {
                 this.removeEntriesKeepingTimes(indices, lookup);
             }
         }
-        else if (ref.kind === "launchSite")
+        else if (ref.kind === ReferenceKind.LaunchSite)
         {
             this.items.forEach(entry => { if (refersTo(entry.positionOverride, ref)) entry.positionOverride = ""; });
         }
-        else if (ref.kind === "colourSequence")
+        else if (ref.kind === ReferenceKind.ColourSequence)
         {
             this.items.forEach(entry => {
                 if (refersTo(entry.colourOverrideSequenceName, ref))
@@ -431,7 +430,7 @@ export class Sequence extends PersistentDataObject {
             const entry = this.items[i];
             const entryPath = `${path} > Entry ${i + 1} ("${entry.itemName}")`;
             if (entry.itemType === SequenceItemType.Shell) {
-                const shell = ctx.shellMap.get(entry.itemName.trim());
+                const shell = ctx.shellMap.get(entry.itemName);
                 if (!shell) {
                     issues.push({ path: entryPath, problem: `Shell "${entry.itemName}" not found` });
                     valid = false;
@@ -440,7 +439,7 @@ export class Sequence extends PersistentDataObject {
                 }
                 valid = this.isPositionOverrideValid(ctx, issues, entryPath, entry) && valid;
             } else if (entry.itemType === SequenceItemType.GroundEffect) {
-                const ge = ctx.groundEffectMap.get(entry.itemName.trim());
+                const ge = ctx.groundEffectMap.get(entry.itemName);
                 if (!ge) {
                     issues.push({ path: entryPath, problem: `Support effect "${entry.itemName}" not found` });
                     valid = false;
@@ -449,7 +448,7 @@ export class Sequence extends PersistentDataObject {
                 }
                 valid = this.isPositionOverrideValid(ctx, issues, entryPath, entry) && valid;
             } else if (entry.itemType === SequenceItemType.Sequence) {
-                const nested = ctx.sequenceMap.get(entry.itemName.trim());
+                const nested = ctx.sequenceMap.get(entry.itemName);
                 if (!nested) {
                     issues.push({ path: entryPath, problem: `Sequence "${entry.itemName}" not found` });
                     valid = false;
@@ -463,7 +462,7 @@ export class Sequence extends PersistentDataObject {
     }
 
     private isPositionOverrideValid(ctx: ValidationContext, issues: ValidationIssue[], entryPath: string, entry: SequenceEntry): boolean {
-        const overrideName = entry.positionOverride.trim();
+        const overrideName = entry.positionOverride;
         if (!overrideName) { return true; }
         if (!ctx.launchSites.some(s => s.name === overrideName)) {
             issues.push({ path: entryPath, problem: `Launch site override "${overrideName}" not found` });

@@ -1,5 +1,6 @@
 import { Colour } from "openrct2-flexui";
 import { PersistentDataObject } from "./PersistentDataObject";
+import { readName } from "../naming";
 
 export class ColourOverridable
 {
@@ -160,7 +161,7 @@ export class LoadColours extends PersistentDataObject
 	{
 		return new LoadColours(
 			(colours?.overridableColourList ?? colours?.colourList ?? []).map((value: ColourOverridable | Colour) => ColourOverridable.fromParkData(value)),
-			colours?.sequenceName ?? "",
+			readName(colours?.sequenceName),
 			colours?.reverseSequence ?? false,
 			colours?.pattern ?? "",
 			Object.keys(colours?.overridableNamedColours ?? colours?.namedColours ?? {}).reduce((result: { [key: string]: ColourOverridable }, key) => {
@@ -231,7 +232,7 @@ export class ColourSequence extends PersistentDataObject
 
 	static fromParkData(sequence: any): ColourSequence
 	{
-		return new ColourSequence(String(sequence?.name ?? ""), [...(sequence?.colours ?? [])]);
+		return new ColourSequence(readName(sequence?.name), [...(sequence?.colours ?? [])]);
 	}
 }
 

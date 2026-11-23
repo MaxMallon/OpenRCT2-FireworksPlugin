@@ -1,6 +1,7 @@
 import { Load } from "./Load";
 import { PersistentDataObject } from "./PersistentDataObject";
 import type { EntityOrientation } from "../helpers";
+import { readName } from "../naming";
 
 export class ShellLoad extends PersistentDataObject {
     readonly className: string = "ShellLoad";
@@ -30,7 +31,7 @@ export class ShellLoad extends PersistentDataObject {
     }
 
     static fromParkData(shellLoad: any): ShellLoad {
-        return new ShellLoad(String(shellLoad?.loadName ?? ""), shellLoad?.timeTillExplode ?? ShellLoad.explodeAtEnd);
+        return new ShellLoad(readName(shellLoad?.loadName), shellLoad?.timeTillExplode ?? ShellLoad.explodeAtEnd);
     }
 
 }

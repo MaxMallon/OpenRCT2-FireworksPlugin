@@ -5,7 +5,7 @@ import { getEditSequence, setEditSequence, resolveSequence, getSequenceList, get
 import { Shell, GroundEffect } from "../../fireworks/structures/Firework";
 import { Sequence, SequenceEntry, SequenceItemType } from "../../fireworks/structures/Sequence";
 import { findUsages, removeUsages, buildValidationContext, formatValidationIssues, onUnsavedEditorStateChanged, ValidationIssue } from "../../fireworks/usageChecker";
-import { referenceTo } from "../../fireworks/structures/Reference";
+import { ReferenceKind } from "../../fireworks/structures/Reference";
 import { openDebuggerWindow } from "../debuggerWindow";
 import { openUsageWarningWindow } from "../usageWarningWindow";
 import { getMainWindowPosition } from "../windowState";
@@ -55,7 +55,7 @@ const sequencesSearch = store("");
 const filteredSequences = compute(sequencesSearch, definedSequences, () => {
     const query = sequencesSearch.get().trim().toLowerCase();
     const all = definedSequences.get();
-    return query ? all.filter(sequence => sequence.name.trim().toLowerCase().indexOf(query) === 0) : all;
+    return query ? all.filter(sequence => sequence.name.toLowerCase().indexOf(query) === 0) : all;
 });
 const textColourNormal = "{PALEGOLD}";
 const textColour2Normal = "{WHITE}";
@@ -85,12 +85,12 @@ function lookupSavedSequence(name: string): Sequence | undefined {
 
 /** Whether adding the named sequence as an entry would make the edited sequence contain itself, under its loaded name or the one in the name box. */
 function wouldContainEditedSequence(subSequenceName: string): boolean {
-    const ownNames = [(getEditSequence()?.name ?? "").trim(), editedSequenceName.get().trim()];
+    const ownNames = [getEditSequence()?.name ?? "", editedSequenceName.get().trim()];
     return ownNames.some(ownName => Sequence.reaches(subSequenceName, ownName, lookupSavedSequence));
 }
 
 function showContainsEditedSequenceError(subSequenceName: string): void {
-    showError("Invalid entry", `Sequence "${subSequenceName.trim()}" is or contains the sequence being edited, so it cannot be added to it.`);
+    showError("Invalid entry", `Sequence "${subSequenceName}" is or contains the sequence being edited, so it cannot be added to it.`);
 }
 
 function addEntryFromDraft(add: (options: SequenceEntryEditorOptions) => void): void {
@@ -254,7 +254,7 @@ function deleteSelectedSequence(): void {
         return;
     }
 
-    const usages = findUsages(referenceTo("sequence", seq.name));
+    const usages = findUsages({ kind: ReferenceKind.Sequence, name: seq.name });
 
     const doDelete = () => {
         const updated = getSequenceList().filter(entry => entry.name !== sequenceName).map(cloneSequence);
@@ -268,7 +268,7 @@ function deleteSelectedSequence(): void {
             usages,
             doDelete,
             () => {
-                removeUsages(referenceTo("sequence", seq.name));
+                removeUsages({ kind: ReferenceKind.Sequence, name: seq.name });
                 doDelete();
             }
         );
@@ -426,7 +426,7 @@ function openShellPickerWindow(onSelect: (shell: Shell) => void): void {
     const filteredShells = compute(search, newestFirst, (query, reversed) => {
         const q = query.trim().toLowerCase();
         const filtered = getShellList().filter(s => {
-            const name = s.name.trim();
+            const name = s.name;
             if (!name) return false;
             if (!q) return true;
             return name.toLowerCase().indexOf(q) === 0;
@@ -478,7 +478,7 @@ function openGroundEffectPickerWindow(onSelect: (ge: GroundEffect) => void): voi
     const filteredEffects = compute(search, newestFirst, (query, reversed) => {
         const q = query.trim().toLowerCase();
         const filtered = getGroundEffectList().filter(ge => {
-            const name = ge.name.trim();
+            const name = ge.name;
             if (!name) return false;
             if (!q) return true;
             return name.toLowerCase().indexOf(q) === 0;
@@ -533,7 +533,7 @@ function openSequencePickerWindow(onSelect: (seqName: string, nextItemAfterEnd: 
     const filteredSequences = compute(search, newestFirst, (query, reversed) => {
         const q = query.trim().toLowerCase();
         const filtered = getSequenceList().filter(s => {
-            const name = s.name.trim();
+            const name = s.name;
             if (!name) return false;
             if (wouldContainEditedSequence(name)) return false; // avoid circular references
             if (!q) return true;
@@ -603,7 +603,7 @@ function openSequencePickerWindow(onSelect: (seqName: string, nextItemAfterEnd: 
                             const selected = selectedIndex.get();
                             const seq = selected === undefined ? undefined : filteredSequences.get()[selected];
                             if (!seq) return;
-                            onSelect(seq.name.trim(), nextItemAfterEndIndex.get() === 1);
+                            onSelect(seq.name, nextItemAfterEndIndex.get() === 1);
                             handle?.close();
                         }
                     }),
@@ -760,8 +760,8 @@ export function createSequenceTab() {
                                                         colour: Colour.DarkPurple, colourDark: Colour.Black, colourLight: Colour.LightPurple,
                                                         disabled: isPlaying,
                                                         onClick: () => openShellPickerWindow(s => {
-                                                            const name = s.name.trim() || "[Unnamed]";
-                                                            selectEntry(s.name.trim(), SequenceItemType.Shell, name, true);
+                                                            const name = s.name || "[Unnamed]";
+                                                            selectEntry(s.name, SequenceItemType.Shell, name, true);
                                                         })
                                                     }),
                                                     colouredButton({
@@ -770,8 +770,8 @@ export function createSequenceTab() {
                                                         colour: Colour.DarkPurple, colourDark: Colour.Black, colourLight: Colour.LightPurple,
                                                         disabled: isPlaying,
                                                         onClick: () => openGroundEffectPickerWindow(ge => {
-                                                            const name = ge.name.trim() || "[Unnamed]";
-                                                            selectEntry(ge.name.trim(), SequenceItemType.GroundEffect, name, true);
+                                                            const name = ge.name || "[Unnamed]";
+                                                            selectEntry(ge.name, SequenceItemType.GroundEffect, name, true);
                                                         })
                                                     }),
                                                     colouredButton({

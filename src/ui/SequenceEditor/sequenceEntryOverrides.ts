@@ -58,13 +58,13 @@ export function openSequenceEntryOverridesPopup(options: SequenceEntryOverridesO
     const siteLabel = compute(options.selectedEntryIndex, options.editedItems, () => {
         const entry = selectedPhysicalEntry();
         if (!entry) return "[Select a shell/S.E. entry]";
-        return entry.positionOverride.trim() ? `Site: ${entry.positionOverride.trim()}` : "Site: [Default]";
+        return entry.positionOverride ? `Site: ${entry.positionOverride}` : "Site: [Default]";
     });
     const colourLabel = compute(options.selectedEntryIndex, options.editedItems, () => {
         const entry = selectedEntry();
         if (!entry) return "Colours: [Select an entry]";
         const active = entry.colourOverrideMode === "colour sequence"
-            ? entry.colourOverrideSequenceName.trim().length > 0
+            ? entry.colourOverrideSequenceName.length > 0
             : entry.colourOverrides.some(value => value.enabled);
         return !active ? "Colours: [Default]" : entry.colourOverrideMode === "colour sequence" ? `Colours: ${entry.colourOverrideSequenceName}` : "Colours: Manual";
     });
@@ -73,7 +73,7 @@ export function openSequenceEntryOverridesPopup(options: SequenceEntryOverridesO
         const search = store("");
         const filtered = compute(search, launchSitesRevision, () => {
             const query = search.get().trim().toLowerCase();
-            return query ? launchSites.filter(site => site.name.trim().toLowerCase().indexOf(query) === 0) : launchSites;
+            return query ? launchSites.filter(site => site.name.toLowerCase().indexOf(query) === 0) : launchSites;
         });
         let handle: { close(): void } | undefined;
         const mainPos = getMainWindowPosition();

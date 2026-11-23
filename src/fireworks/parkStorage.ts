@@ -361,11 +361,10 @@ export function deserializeParkState(rawState: string, applyState: {
 	// sequence is available and registered in persistent state so nested durations (including
 	// deeply nested sub-sequences) are correctly folded in.
 	const resolveSeq = (name: string, visited: Set<string> = new Set<string>()): Sequence | undefined => {
-		const trimmed = name.trim();
-		if (visited.has(trimmed)) return undefined;
-		const s = sequenceMap.get(trimmed);
+		if (visited.has(name)) return undefined;
+		const s = sequenceMap.get(name);
 		if (!s) return undefined;
-		visited.add(trimmed);
+		visited.add(name);
 		s.recalculateCumulativeTimes(0, n => resolveSeq(n, new Set(visited)));
 		return s;
 	};

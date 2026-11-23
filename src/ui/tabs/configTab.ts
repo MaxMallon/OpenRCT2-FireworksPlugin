@@ -4,7 +4,7 @@ import { numberInputSpinner } from "../numberInputSpinner";
 import { ColourSequence, maxColourSequenceLength } from "../../fireworks/structures/ColourStructures";
 import { colourSequences, setColourSequences, resetPersistentStateToDefaults } from "../../fireworks/persistent";
 import { findUsages, removeUsages } from "../../fireworks/usageChecker";
-import { referenceTo } from "../../fireworks/structures/Reference";
+import { ReferenceKind } from "../../fireworks/structures/Reference";
 import { openUsageWarningWindow } from "../usageWarningWindow";
 import { getMainWindowPosition } from "../windowState";
 import { openPopupWindow } from "../popupWindows";
@@ -183,7 +183,7 @@ function deleteSelectedColourSequence()
 		resetColourSequenceEditor();
 	};
 
-	const usages = findUsages(referenceTo("colourSequence", sequence.name));
+	const usages = findUsages({ kind: ReferenceKind.ColourSequence, name: sequence.name });
 	if (usages.length > 0)
 	{
 		openUsageWarningWindow(
@@ -193,7 +193,7 @@ function deleteSelectedColourSequence()
 			doDelete,
 			// Remove from all – clear references in loads, support effects, and sequences, then delete
 			() => {
-				removeUsages(referenceTo("colourSequence", sequence.name));
+				removeUsages({ kind: ReferenceKind.ColourSequence, name: sequence.name });
 				doDelete();
 			}
 		);

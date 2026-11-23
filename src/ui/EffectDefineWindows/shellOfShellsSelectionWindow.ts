@@ -17,7 +17,7 @@ function openLoadSelectionWindow(title: string, loads: Load[], isExcluded: (load
 	const filteredLoads = compute(search, query => {
 		const normalizedQuery = query.trim().toLowerCase();
 		return loads.filter(load => {
-			const loadName = load.name.trim();
+			const loadName = load.name;
 			if (!loadName || isExcluded(load))
 			{
 				return false;
@@ -100,7 +100,7 @@ export function openShellOfShellsLoadSelectionWindow(loads: Load[], selectedLoad
 	openLoadSelectionWindow(
 		"Select Custom Load",
 		loads,
-		load => selectedLoadNames.indexOf(load.name.trim()) >= 0 || loadContainsShellOfShellsEffect(load),
+		load => selectedLoadNames.indexOf(load.name) >= 0 || loadContainsShellOfShellsEffect(load),
 		onSelect
 	);
 }
@@ -112,11 +112,10 @@ export function openShellOfShellsLoadSelectionWindow(loads: Load[], selectedLoad
  */
 export function openPrecisionBurstLoadSelectionWindow(loads: Load[], currentLoadName: string, onSelect: (load: Load) => void): void
 {
-	const trimmedCurrentName = currentLoadName.trim();
 	openLoadSelectionWindow(
 		"Select Load",
 		loads,
-		load => (trimmedCurrentName.length > 0 && load.name.trim() === trimmedCurrentName) || loadReferencesLoadByName(load, trimmedCurrentName),
+		load => (currentLoadName.length > 0 && load.name === currentLoadName) || loadReferencesLoadByName(load, currentLoadName),
 		onSelect
 	);
 }

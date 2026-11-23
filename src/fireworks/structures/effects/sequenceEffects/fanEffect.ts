@@ -4,7 +4,8 @@ import { Effect, EffectType, SequenceProducingEffect } from "../../Effect";
 import { Firework, GroundEffect, Shell } from "../../Firework";
 import { Sequence, SequenceEntry, SequenceItemType } from "../../Sequence";
 import type { ValidationContext, ValidationIssue } from "../../../usageChecker";
-import { Reference, refersTo } from "../../Reference";
+import { Reference, ReferenceKind, refersTo } from "../../Reference";
+import { readName } from "../../../naming";
 
 export enum FanLaunchMode {
 	OneSite = "one-site",
@@ -82,7 +83,7 @@ export function parseFanSettings(effect: any, legacyNumberShots?: number): FanSe
 		launchMode: parseEnum(FanLaunchMode, effect?.launchMode, d.launchMode),
 		siteSpacing: effect?.siteSpacing ?? d.siteSpacing,
 		siteCount: effect?.siteCount ?? d.siteCount,
-		siteNames: Array.isArray(effect?.siteNames) ? effect.siteNames.map((name: any) => String(name)) : [],
+		siteNames: Array.isArray(effect?.siteNames) ? effect.siteNames.map((name: unknown) => readName(name)) : [],
 		fireOrder: parseEnum(FanFireOrder, effect?.fireOrder, d.fireOrder),
 		delay: effect?.delay ?? d.delay,
 		profile: parseEnum(FanProfile, effect?.profile, d.profile),
@@ -186,7 +187,7 @@ export abstract class FanEffect extends SequenceProducingEffect {
 
 	/** A fan uses a launch site when it fires from it in multi-site mode. */
 	override uses(ref: Reference): boolean {
-		if (ref.kind === "launchSite") {
+		if (ref.kind === ReferenceKind.LaunchSite) {
 			return this.launchMode === FanLaunchMode.MultiSite && this.siteNames.some(name => refersTo(name, ref));
 		}
 		return super.uses(ref);
@@ -194,16 +195,16 @@ export abstract class FanEffect extends SequenceProducingEffect {
 
 	/** The site list is kept when the fan switches away from multi-site mode, so it can name a site without using it. */
 	override mentions(ref: Reference): boolean {
-		return (ref.kind === "launchSite" && this.siteNames.some(name => refersTo(name, ref))) || super.mentions(ref);
+		return (ref.kind === ReferenceKind.LaunchSite && this.siteNames.some(name => refersTo(name, ref))) || super.mentions(ref);
 	}
 
 	override describeUse(ref: Reference): string | undefined {
-		return ref.kind === "launchSite" && this.uses(ref) ? "fan effect launch site" : super.describeUse(ref);
+		return ref.kind === ReferenceKind.LaunchSite && this.uses(ref) ? "fan effect launch site" : super.describeUse(ref);
 	}
 
 	/** A deleted launch site is dropped from the site list. */
 	override removeReference(ref: Reference): boolean {
-		if (ref.kind === "launchSite") this.siteNames = this.siteNames.filter(name => !refersTo(name, ref));
+		if (ref.kind === ReferenceKind.LaunchSite) this.siteNames = this.siteNames.filter(name => !refersTo(name, ref));
 		return super.removeReference(ref);
 	}
 

@@ -49,7 +49,7 @@ function validateExternalShowTrigger(name: string): GameActionResult | undefined
     if (!isShowProgrammeRunning())
         return { error: 1, errorTitle: "Fireworks show", errorMessage: "No show programme is currently running." };
 
-    const show = persistent.showMap.get(name.trim());
+    const show = persistent.showMap.get(name);
     if (!show)
         return { error: 1, errorTitle: "Fireworks show", errorMessage: `Show "${name}" does not exist.` };
     if (!show.enabled)
@@ -71,13 +71,13 @@ function registerExternalShowAction(): void
 
     context.registerAction<FireworksStartShowArgs>(
         "fireworks-start-show",
-        event => validateExternalShowTrigger(String(event.args?.name ?? "")) ?? {},
+        event => validateExternalShowTrigger(String(event.args?.name ?? "").trim()) ?? {},
         event => {
-            const name = String(event.args?.name ?? "");
+            const name = String(event.args?.name ?? "").trim();
             const error = validateExternalShowTrigger(name);
             if (error) return error;
 
-            const show = persistent.showMap.get(name.trim());
+            const show = persistent.showMap.get(name);
             if (show) StartShowSequence(show);
             return {};
         }
@@ -293,19 +293,19 @@ function removeAllSchedulers(): void
 
 export function StartShowProgramme(showName: string): void
 {
-    const show = persistent.showMap.get(showName.trim());
+    const show = persistent.showMap.get(showName);
     if (!show?.trigger) return;
 
-    removeScheduler(showName.trim());
+    removeScheduler(showName);
     persistent.setInterruptWhenTooManyParticles(show.interruptWhenTooManyParticles);
 
     // External plugin shows aren't scheduled; they're fired on demand via the "fireworks-start-show" game action.
     if (show.trigger.kind === ShowTriggerKind.ExternalPlugin) return;
 
     if (show.trigger.kind === ShowTriggerKind.RealTimeInterval)
-        addTickShow(showName.trim(), -1, false);
+        addTickShow(showName, -1, false);
     else
-        addDayShow(showName.trim(), -1, -1, -1, -1);
+        addDayShow(showName, -1, -1, -1, -1);
 }
 
 export function StartAllEnabledShowProgrammes(): void
@@ -348,7 +348,7 @@ function getSequenceEndTicks(seq: Sequence, path: string[]): number
         let entryEnd = entry.cumulativeTimeTillLight;
         if (entry.itemType === SequenceItemType.Sequence)
         {
-            const nestedName = entry.itemName.trim();
+            const nestedName = entry.itemName;
             const nested = path.indexOf(nestedName) < 0 ? persistent.sequenceMap.get(nestedName) : undefined;
             if (nested) entryEnd += getSequenceEndTicks(nested, [...path, nestedName]);
         }
@@ -360,7 +360,7 @@ function getSequenceEndTicks(seq: Sequence, path: string[]): number
 /** Length of the show's assigned sequence, in ticks; 0 if unknown. */
 function getShowDurationTicks(show: Show): number
 {
-    const name = show.sequence.trim();
+    const name = show.sequence;
     const seq = persistent.sequenceMap.get(name);
     if (!seq) return 0;
     return getSequenceEndTicks(seq, [name]);
@@ -449,7 +449,7 @@ export function StartShowSequence(show: Show): void
     }
 
     const { sequence } = show;
-    const seq = persistent.sequenceMap.get(sequence.trim());
+    const seq = persistent.sequenceMap.get(sequence);
     if (!seq) { console.log("[StartShowSequence] sequence not found:", sequence); return; }
     const startTick = persistent.effectTick;
     persistent.setInterruptWhenTooManyParticles(show.interruptWhenTooManyParticles);

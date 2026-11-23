@@ -7,7 +7,7 @@ vi.mock("../src/fireworks/parkStorage", () => ({
 }));
 
 import { findUsages, onUnsavedEditorStateChanged, removeUsages } from "../src/fireworks/usageChecker";
-import { referenceTo } from "../src/fireworks/structures/Reference";
+import { ReferenceKind } from "../src/fireworks/structures/Reference";
 import {
 	getEditLoad,
 	getEditSequence,
@@ -78,12 +78,12 @@ describe("sequence override usage checks", () => {
 		]);
 		setEditSequence(new Sequence("Editing", [new SequenceEntry("Ground", SequenceItemType.GroundEffect, 0, 0, true, undefined, "Tower")]));
 
-		expect(findUsages(referenceTo("launchSite", "Tower"))).toHaveLength(2);
+		expect(findUsages({ kind: ReferenceKind.LaunchSite, name: "Tower" })).toHaveLength(2);
 
-		removeUsages(referenceTo("launchSite", "Tower"));
+		removeUsages({ kind: ReferenceKind.LaunchSite, name: "Tower" });
 
 		expect(getSequenceList()[0].items[0].positionOverride).toBe("");
-		expect(findUsages(referenceTo("launchSite", "Tower"))).toHaveLength(0);
+		expect(findUsages({ kind: ReferenceKind.LaunchSite, name: "Tower" })).toHaveLength(0);
 	});
 
 	it("finds saved and unsaved colour-sequence overrides and clears them", () => {
@@ -97,15 +97,15 @@ describe("sequence override usage checks", () => {
 		editingEntry.colourOverrideSequenceName = "Festival";
 		setEditSequence(new Sequence("Editing", [editingEntry]));
 
-		expect(findUsages(referenceTo("colourSequence", "Festival"))).toHaveLength(2);
+		expect(findUsages({ kind: ReferenceKind.ColourSequence, name: "Festival" })).toHaveLength(2);
 
-		removeUsages(referenceTo("colourSequence", "Festival"));
+		removeUsages({ kind: ReferenceKind.ColourSequence, name: "Festival" });
 
 		for (const sequence of [...getSequenceList()]) {
 			expect(sequence.items[0].colourOverrideMode).toBe("manual");
 			expect(sequence.items[0].colourOverrideSequenceName).toBe("");
 		}
-		expect(findUsages(referenceTo("colourSequence", "Festival"))).toHaveLength(0);
+		expect(findUsages({ kind: ReferenceKind.ColourSequence, name: "Festival" })).toHaveLength(0);
 	});
 });
 
@@ -116,12 +116,12 @@ describe("load usage checks", () => {
 		setEditLoad(new Load([precisionBurstWithLoad("Core")], "Draft"));
 		setGroundEffectToEdit(new GroundEffect([shellOfShellsWithLoad("Core")], "Draft mine", "Tower"));
 
-		const usages = findUsages(referenceTo("load", "Core"));
+		const usages = findUsages({ kind: ReferenceKind.Load, name: "Core" });
 
 		expect(usages).toContainEqual({ kind: "load", name: "Carrier", detail: "Precision Burst load" });
 		expect(usages).toContainEqual({ kind: "groundEffect", name: "Mine", detail: "Shell of Shells sub-load" });
 		expect(usages.filter(usage => usage.kind === "unsavedEditor")).toHaveLength(2);
-		expect(findUsages(referenceTo("load", "Other"))).toHaveLength(0);
+		expect(findUsages({ kind: ReferenceKind.Load, name: "Other" })).toHaveLength(0);
 	});
 
 	it("clears the references on a cascade and keeps the items that held them", () => {
@@ -129,14 +129,14 @@ describe("load usage checks", () => {
 		setGroundEffectList([new GroundEffect([shellOfShellsWithLoad("Core")], "Mine", "Tower")]);
 		setEditLoad(new Load([precisionBurstWithLoad("Core")], "Draft"));
 
-		removeUsages(referenceTo("load", "Core"));
+		removeUsages({ kind: ReferenceKind.Load, name: "Core" });
 
 		const carrier = getLoadList().find(load => load.name === "Carrier")!;
 		expect(precisionBurstLoadNames(carrier.effects[0])).toEqual([""]);
 		expect((carrier.effects[0] as PrecisionBurstEffect).items).toHaveLength(2);
 		expect((getGroundEffectList()[0].effects[0] as ShellOfShellsEffect).subLoads).toHaveLength(0);
 		expect(precisionBurstLoadNames(getEditLoad()!.effects[0])).toEqual([""]);
-		expect(findUsages(referenceTo("load", "Core"))).toHaveLength(0);
+		expect(findUsages({ kind: ReferenceKind.Load, name: "Core" })).toHaveLength(0);
 	});
 });
 
@@ -146,7 +146,7 @@ describe("launch site usage checks", () => {
 		setLoadList([new Load([fanOnSites(["Tower"], FanLaunchMode.OneSite)], "Single site fan")]);
 		setShotShow([new Show("Evening", "Main", true, "", "", undefined, false, 0, "Tower", true)]);
 
-		const usages = findUsages(referenceTo("launchSite", "Tower"));
+		const usages = findUsages({ kind: ReferenceKind.LaunchSite, name: "Tower" });
 
 		expect(usages).toContainEqual({ kind: "groundEffect", name: "Fan", detail: "fan effect launch site" });
 		expect(usages).toContainEqual({ kind: "show", name: "Evening", detail: "news message location" });
@@ -158,20 +158,20 @@ describe("launch site usage checks", () => {
 		setShotShow([new Show("Evening", "Main", true, "", "", undefined, false, 0, "Tower", true)]);
 		setEditLoad(new Load([fanOnSites(["Tower"])], "Draft"));
 
-		removeUsages(referenceTo("launchSite", "Tower"));
+		removeUsages({ kind: ReferenceKind.LaunchSite, name: "Tower" });
 
 		expect((getGroundEffectList()[0].effects[0] as CometFanEffect).siteNames).toEqual(["Left", "Right"]);
 		expect(getShotShow()[0].launchTerrain).toBeUndefined();
 		expect(getShotShow()[0].enabled).toBe(true);
 		expect((getEditLoad()!.effects[0] as CometFanEffect).siteNames).toEqual([]);
-		expect(findUsages(referenceTo("launchSite", "Tower"))).toHaveLength(0);
+		expect(findUsages({ kind: ReferenceKind.LaunchSite, name: "Tower" })).toHaveLength(0);
 	});
 
 	it("also cleans the site from the kept list of a fan that is not in multi-site mode", () => {
 		setLoadList([new Load([fanOnSites(["Left", "Tower"], FanLaunchMode.OneSite)], "Single site fan")]);
 
-		expect(findUsages(referenceTo("launchSite", "Tower"))).toHaveLength(0);
-		removeUsages(referenceTo("launchSite", "Tower"));
+		expect(findUsages({ kind: ReferenceKind.LaunchSite, name: "Tower" })).toHaveLength(0);
+		removeUsages({ kind: ReferenceKind.LaunchSite, name: "Tower" });
 
 		expect((getLoadList()[0].effects[0] as CometFanEffect).siteNames).toEqual(["Left"]);
 	});
@@ -186,7 +186,7 @@ describe("colour sequence usage checks", () => {
 		]);
 		setGroundEffectToEdit(new GroundEffect([rocketWithPayloadSequence("Festival")], "Draft", "Tower"));
 
-		const usages = findUsages(referenceTo("colourSequence", "Festival"));
+		const usages = findUsages({ kind: ReferenceKind.ColourSequence, name: "Festival" });
 
 		expect(usages).toContainEqual({ kind: "groundEffect", name: "Coloured" });
 		expect(usages).toContainEqual({ kind: "groundEffect", name: "Rocket" });
@@ -199,13 +199,13 @@ describe("colour sequence usage checks", () => {
 		setGroundEffectList([new GroundEffect([saved], "Rocket", "Tower")]);
 		setGroundEffectToEdit(new GroundEffect([rocketWithPayloadSequence("Festival")], "Draft", "Tower"));
 
-		removeUsages(referenceTo("colourSequence", "Festival"));
+		removeUsages({ kind: ReferenceKind.ColourSequence, name: "Festival" });
 
 		const rocket = getGroundEffectList()[0].effects[0] as RocketEffect;
 		expect(rocket.payload!.colours.sequenceName).toBe("");
 		expect(saved.payload!.colours.sequenceName).toBe("Festival");
 		expect((getGroundEffectToEdit()!.effects[0] as RocketEffect).payload!.colours.sequenceName).toBe("");
-		expect(findUsages(referenceTo("colourSequence", "Festival"))).toHaveLength(0);
+		expect(findUsages({ kind: ReferenceKind.ColourSequence, name: "Festival" })).toHaveLength(0);
 	});
 });
 
@@ -214,9 +214,9 @@ describe("unsaved editor notifications", () => {
 		const listener = vi.fn();
 		onUnsavedEditorStateChanged(listener);
 
-		removeUsages(referenceTo("load", "Core"));
-		removeUsages(referenceTo("launchSite", "Tower"));
-		removeUsages(referenceTo("colourSequence", "Festival"));
+		removeUsages({ kind: ReferenceKind.Load, name: "Core" });
+		removeUsages({ kind: ReferenceKind.LaunchSite, name: "Tower" });
+		removeUsages({ kind: ReferenceKind.ColourSequence, name: "Festival" });
 
 		expect(listener).toHaveBeenCalledTimes(3);
 	});
@@ -231,7 +231,7 @@ describe("removing a deleted item from sequences", () => {
 	it("keeps the absolute times of the remaining entries, leaving a gap", () => {
 		setSequenceList([new Sequence("Main", [shell("A", 10), shell("B", 20), shell("C", 15), shell("B", 5), shell("D", 40)])]);
 
-		removeUsages(referenceTo("shell", "B"));
+		removeUsages({ kind: ReferenceKind.Shell, name: "B" });
 
 		expect(timesOf("Main")).toEqual([["A", 10], ["C", 45], ["D", 90]]);
 	});
@@ -239,7 +239,7 @@ describe("removing a deleted item from sequences", () => {
 	it("keeps the times when the first or the last entry is removed", () => {
 		setSequenceList([new Sequence("Main", [shell("B", 10), shell("A", 20), shell("B", 15)])]);
 
-		removeUsages(referenceTo("shell", "B"));
+		removeUsages({ kind: ReferenceKind.Shell, name: "B" });
 
 		expect(timesOf("Main")).toEqual([["A", 30]]);
 	});
@@ -251,7 +251,7 @@ describe("removing a deleted item from sequences", () => {
 			new Sequence("Main", [shell("A", 5), nested, shell("C", 20)])
 		]);
 
-		removeUsages(referenceTo("sequence", "Inner"));
+		removeUsages({ kind: ReferenceKind.Sequence, name: "Inner" });
 
 		expect(timesOf("Main")).toEqual([["A", 5], ["C", 85]]);
 	});
@@ -259,7 +259,7 @@ describe("removing a deleted item from sequences", () => {
 	it("does the same in the sequence that is open in the editor", () => {
 		setEditSequence(new Sequence("Draft", [shell("A", 10), shell("B", 20), shell("C", 15)]));
 
-		removeUsages(referenceTo("shell", "B"));
+		removeUsages({ kind: ReferenceKind.Shell, name: "B" });
 
 		expect(getEditSequence()!.items.map(entry => [entry.itemName, entry.cumulativeTimeTillLight])).toEqual([["A", 10], ["C", 45]]);
 	});

@@ -5,7 +5,7 @@ import { EffectType } from "./structures/Effect";
 import { Shell, GroundEffect } from "./structures/Firework";
 import { LaunchSite } from "./structures/LaunchSite";
 import { Load } from "./structures/Load";
-import { Reference, ReferenceHolder, ReferenceKind, referenceTo } from "./structures/Reference";
+import { Reference, ReferenceKind } from "./structures/Reference";
 import { Sequence } from "./structures/Sequence";
 import { Show } from "./structures/Show";
 
@@ -63,13 +63,12 @@ export function collectShellOfShellsReferencedLoadNames(loads: Load[]): string[]
 /** Whether `load` references `targetLoadName`, either directly or via nested Shell of Shells / Precision Burst loads. */
 export function loadReferencesLoadByName(load: Load, targetLoadName: string, visited: Set<string> = new Set()): boolean
 {
-	const trimmedTarget = targetLoadName.trim();
-	if (!trimmedTarget)
+	if (!targetLoadName)
 	{
 		return false;
 	}
 
-	const key = load.name.trim();
+	const key = load.name;
 	if (visited.has(key))
 	{
 		return false;
@@ -78,12 +77,12 @@ export function loadReferencesLoadByName(load: Load, targetLoadName: string, vis
 
 	for (const refName of load.referencedLoadNames())
 	{
-		if (refName === trimmedTarget)
+		if (refName === targetLoadName)
 		{
 			return true;
 		}
 		const refLoad = getLoadMap().get(refName);
-		if (refLoad && loadReferencesLoadByName(refLoad, trimmedTarget, visited))
+		if (refLoad && loadReferencesLoadByName(refLoad, targetLoadName, visited))
 		{
 			return true;
 		}
@@ -127,6 +126,21 @@ export interface UsageReference {
 	detail?: string;
 }
 
+/** A definition that can tell whether it uses another one, and clear that use when the other one is deleted. */
+interface ReferenceHolder {
+	name: string;
+	uses(ref: Reference): boolean;
+	/** Whether the reference is named anywhere, also where it is not in use, such as a fan's site list outside multi-site mode. */
+	mentions(ref: Reference): boolean;
+	/** How the reference is used, for the delete prompt; undefined when there is nothing to add. */
+	describeUse(ref: Reference): string | undefined;
+	/**
+	 * Clears the reference. Returns whether the definition is lost without it, so a cascading delete removes it as well.
+	 * `lookup` finds sequences by name, for sequences that keep their timing while entries are removed.
+	 */
+	removeReference(ref: Reference, lookup?: (sequenceName: string) => Sequence | undefined): boolean;
+}
+
 /** One kind of definition: the saved ones, and the unsaved one in its editor tab. */
 interface DefinitionList<T extends ReferenceHolder> {
 	kind: Exclude<UsageKind, "unsavedEditor">;
@@ -146,13 +160,13 @@ function definitionLists(): DefinitionList<ReferenceHolder>[] {
 		kind: "shell", editorLabel: "Shell tab (unsaved shell",
 		saved: () => [...getShellMap().values()], setSaved: setShellList,
 		edited: getShellToEdit, setEdited: setShellToEdit,
-		clone: cloneShellBlueprint, referredToAs: "shell"
+		clone: cloneShellBlueprint, referredToAs: ReferenceKind.Shell
 	};
 	const groundEffects: DefinitionList<GroundEffect> = {
 		kind: "groundEffect", editorLabel: "Support effect tab (unsaved support effect",
 		saved: () => [...getGroundEffectMap().values()], setSaved: setGroundEffectList,
 		edited: getGroundEffectToEdit, setEdited: setGroundEffectToEdit,
-		clone: cloneGroundEffect, referredToAs: "groundEffect"
+		clone: cloneGroundEffect, referredToAs: ReferenceKind.GroundEffect
 	};
 	const loads: DefinitionList<Load> = {
 		kind: "load", editorLabel: "Load tab (unsaved load",
@@ -220,7 +234,7 @@ export function removeUsages(ref: Reference): void {
 				const copy = list.clone(item);
 				const lost = copy.removeReference(ref, resolveSequence);
 				if (lost && list.referredToAs) {
-					deleted.push(referenceTo(list.referredToAs, item.name));
+					deleted.push({ kind: list.referredToAs, name: item.name });
 				}
 				else {
 					kept.push(copy);

@@ -168,7 +168,7 @@ export function openPrecisionBurstEffectWindow(effect: PrecisionBurstEffect | un
 	const addItemIndex = store(0);
 	const selectedPreset = store(0);
 	const isItemDeleteMode = store(false);
-	const currentLoadName = (getEditLoad()?.name ?? "").trim();
+	const currentLoadName = getEditLoad()?.name ?? "";
 	let handle: { close: () => void } | undefined;
 	let isReopening = false;
 

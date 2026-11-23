@@ -6,7 +6,7 @@ import { Shell, ShotHeadType } from "../../Firework";
 import { Load } from "../../Load";
 import { ShellLoad } from "../../ShellLoad";
 import { ValidationContext, ValidationIssue } from "../../../usageChecker";
-import { Reference, refersTo } from "../../Reference";
+import { Reference, ReferenceKind, refersTo } from "../../Reference";
 import { SphereEffect } from "./sphereEffect";
 import { StarEffect } from "./starEffect";
 import { GetColouredEffectSprite, sprite } from "../../../../img/images";
@@ -41,16 +41,16 @@ export class ShellOfShellsEffect extends BurstEffect {
 	}
 
 	override referencedLoadNames(): string[] {
-		return this.subLoads.map(sl => sl.loadName.trim()).filter(name => name.length > 0);
+		return this.subLoads.map(sl => sl.loadName).filter(name => name.length > 0);
 	}
 
 	override describeUse(ref: Reference): string | undefined {
-		return ref.kind === "load" && this.uses(ref) ? "Shell of Shells sub-load" : super.describeUse(ref);
+		return ref.kind === ReferenceKind.Load && this.uses(ref) ? "Shell of Shells sub-load" : super.describeUse(ref);
 	}
 
 	/** A deleted load is dropped from the sub-loads. */
 	override removeReference(ref: Reference): boolean {
-		if (ref.kind === "load") this.subLoads = this.subLoads.filter(sl => !refersTo(sl.loadName, ref));
+		if (ref.kind === ReferenceKind.Load) this.subLoads = this.subLoads.filter(sl => !refersTo(sl.loadName, ref));
 		return super.removeReference(ref);
 	}
 
@@ -62,7 +62,7 @@ export class ShellOfShellsEffect extends BurstEffect {
 		}
 		for (let i = 0; i < this.subLoads.length; i++) {
 			const sl = this.subLoads[i];
-			const subLoadName = sl.loadName.trim();
+			const subLoadName = sl.loadName;
 			if (subLoadName) {
 				const load = ctx.loadMap.get(subLoadName);
 				if (!load) {

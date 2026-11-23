@@ -66,7 +66,7 @@ class FireworksPlayer {
 	 * Nested sequence entries are kept as-is and spawn child players when their tick arrives.
 	 */
 	loadSequenceItems(sequence: Sequence, offset: number, parentPath: string[] = []): void {
-		const sequenceName = sequence.name.trim();
+		const sequenceName = sequence.name;
 		this.sequencePath = sequenceName ? [...parentPath, sequenceName] : [...parentPath];
 		this.fireworksToBeShot.length = 0;
 		for (let i = 0; i < sequence.items.length; i++) {
@@ -98,7 +98,7 @@ class FireworksPlayer {
 			if (scheduledEntry.itemType === SequenceItemType.Sequence) {
 				// A sequence that is already playing further up this chain is not started again,
 				// so a sequence that contains itself cannot spawn players without end.
-				const nestedName = scheduledEntry.itemName.trim();
+				const nestedName = scheduledEntry.itemName;
 				if (nestedName && this.sequencePath.indexOf(nestedName) >= 0) continue;
 				const seq = scheduledEntry.runtimeItem instanceof Sequence
 					? scheduledEntry.runtimeItem as Sequence
@@ -128,7 +128,7 @@ class FireworksPlayer {
 
 	/** Lights the shell or support effect of one entry. */
 	private lightEntry(scheduledEntry: SequenceEntry): ShotResult {
-		const positionOverride = scheduledEntry.positionOverride.trim();
+		const positionOverride = scheduledEntry.positionOverride;
 		if (scheduledEntry.runtimeItem instanceof Shell) {
 			const shellClone = cloneShellBlueprint(scheduledEntry.runtimeItem as Shell);
 			if (positionOverride) shellClone.position = positionOverride;
@@ -142,7 +142,7 @@ class FireworksPlayer {
 			return tryLightGroundEffect(groundEffectClone);
 		}
 		if (scheduledEntry.itemType === SequenceItemType.Shell) {
-			const shell = persistent.shellMap.get(scheduledEntry.itemName.trim());
+			const shell = persistent.shellMap.get(scheduledEntry.itemName);
 			if (!shell) return ShotResult.Invalid;
 			const shellClone = cloneShellBlueprint(shell);
 			if (positionOverride) shellClone.position = positionOverride;
@@ -150,7 +150,7 @@ class FireworksPlayer {
 			return tryLightShell(shellClone);
 		}
 		if (scheduledEntry.itemType === SequenceItemType.GroundEffect) {
-			const ge = persistent.groundEffectMap.get(scheduledEntry.itemName.trim());
+			const ge = persistent.groundEffectMap.get(scheduledEntry.itemName);
 			if (!ge) return ShotResult.Invalid;
 			const geToLight = cloneGroundEffect(ge);
 			if (positionOverride) geToLight.position = positionOverride;
@@ -187,14 +187,14 @@ function isParticleInGame(particle: CrashedVehicleParticle | null | undefined): 
 // ==================== Sequence flattening utilities ====================
 // Only for displaying a flattened shot list.
 
-export function collectShotsInRange(sequence: Sequence, startTime: number, endTime: number, collected: SequenceEntry[], offset: number = 0, sequencePath: string[] = [sequence.name.trim()]): void {
+export function collectShotsInRange(sequence: Sequence, startTime: number, endTime: number, collected: SequenceEntry[], offset: number = 0, sequencePath: string[] = [sequence.name]): void {
 	for (let index = 0; index < sequence.items.length; index++) {
 		const entry = sequence.items[index];
 		const absoluteTime = normalizeFrame(entry.cumulativeTimeTillLight) + offset;
 
 		if (entry.itemType === SequenceItemType.Sequence) {
 			// A sequence already being walked further up is not entered again.
-			const nestedName = entry.itemName.trim();
+			const nestedName = entry.itemName;
 			if (sequencePath.indexOf(nestedName) >= 0) continue;
 			const nested = persistent.resolveSequence(entry.itemName);
 			if (nested) {
@@ -224,7 +224,7 @@ export function flattenScheduledEntryToShots(entry: SequenceEntry, cumulativeOve
 	}
 
 	// A sequence already being flattened further up is not entered again.
-	const sequenceName = entry.itemName.trim();
+	const sequenceName = entry.itemName;
 	if (sequencePath.indexOf(sequenceName) >= 0) return [];
 	const sequence = persistent.resolveSequence(entry.itemName);
 	if (!sequence) return [];
@@ -270,7 +270,7 @@ export function AddFireworkToEmit(effect: EmitterEffect): void
 
 export function AddAnchoredEmitterToEmit(effect: EmitterEffect, posOri: CoordsXYZ, velocity: CoordsXYZ): void
 {
-	if (!(typeof effect.position === "string" && effect.position.trim()))
+	if (!(typeof effect.position === "string" && effect.position))
 	{
 		effect.position    = { x: posOri.x,   y: posOri.y,   z: posOri.z   };
 		effect.baseVelocity = { x: velocity.x, y: velocity.y, z: velocity.z }; //Pretty sure this is not needed anymore
@@ -526,7 +526,7 @@ export function explodeLoad(load: Load, posOri: CoordsXYZ, velocity: CoordsXYZ, 
 			: localEffect;
 		if (rotatedEffect instanceof EmitterEffect) {
 			const emitter = cloneEffect(rotatedEffect) as EmitterEffect;
-			if (siteOrientation && typeof emitter.position === "string" && emitter.position.trim()) {
+			if (siteOrientation && typeof emitter.position === "string" && emitter.position) {
 				const local = localEffect as OrientedEmitter;
 				const dynamic = emitter as OrientedEmitter;
 				if (local.phases && local.phases.length > 0) {
@@ -550,7 +550,7 @@ function explodeShellLoad(shellLoad: ShellLoad): void {
 	// Without its head particle the shell has no position to burst at, so the load is dropped.
 	const particle = shellLoad.particle;
 	if (!isParticleInGame(particle)) return;
-	const load = shellLoad.runtimeLoad ?? persistent.loadMap.get(shellLoad.loadName.trim());
+	const load = shellLoad.runtimeLoad ?? persistent.loadMap.get(shellLoad.loadName);
 	if (!load) return;
 	const velocity = particle.acceleration;
 	if (!velocity) return;
@@ -703,7 +703,7 @@ function tryLightGroundEffect(groundEffect: GroundEffect): ShotResult {
 	const pos = withOffset(groundEffect.positionCoords ?? resolveLaunchSitePosition(groundEffect.position), rotateOffset(groundEffect.positionOffset, orientation));
 	if (pos) {
 		// Sequence-producing effects follow the launch site (which may be attached to a moving entity) for every shot they generate
-		const site = groundEffect.position.trim();
+		const site = groundEffect.position;
 		for (const effect of groundEffect.effects) {
 			if (effect instanceof SequenceProducingEffect) effect.launchSite = site || undefined;
 		}
@@ -786,7 +786,7 @@ function resolveEntryColourPalette(entry: SequenceEntry, inheritedPalette?: (Col
 function applyEntryColourOverrides(item: Shell | GroundEffect, entry: SequenceEntry, inheritedPalette?: (Colour | undefined)[], overrideEmitterPosition: boolean = false): void {
 	const selected = resolveEntryColourPalette(entry, inheritedPalette);
 	const hasSelectedColour = selected.some(colour => colour !== undefined);
-	const positionOverride = entry.positionOverride.trim();
+	const positionOverride = entry.positionOverride;
 	if (!hasSelectedColour && !(overrideEmitterPosition && positionOverride)) return;
 	const resolve = (value: ColourOverridable): ColourOverridable => {
 		if (!value.overridable) return value;
@@ -830,14 +830,14 @@ function applyEntryColourOverrides(item: Shell | GroundEffect, entry: SequenceEn
 
 export function getSequenceEntrySprite(entry: SequenceEntry): string {
 	if (entry.itemType === SequenceItemType.Shell) {
-		const shell = entry.runtimeItem instanceof Shell ? entry.runtimeItem : persistent.shellMap.get(entry.itemName.trim());
+		const shell = entry.runtimeItem instanceof Shell ? entry.runtimeItem : persistent.shellMap.get(entry.itemName);
 		if (!shell) return "";
 		const clone = cloneShellBlueprint(shell);
 		applyEntryColourOverrides(clone, entry);
 		return clone.GetSpriteString();
 	}
 	if (entry.itemType === SequenceItemType.GroundEffect) {
-		const effect = entry.runtimeItem instanceof GroundEffect ? entry.runtimeItem : persistent.groundEffectMap.get(entry.itemName.trim());
+		const effect = entry.runtimeItem instanceof GroundEffect ? entry.runtimeItem : persistent.groundEffectMap.get(entry.itemName);
 		if (!effect) return "";
 		const clone = cloneGroundEffect(effect);
 		applyEntryColourOverrides(clone, entry, undefined, true);

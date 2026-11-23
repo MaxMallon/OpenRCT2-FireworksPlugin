@@ -11,7 +11,8 @@ import { SprayEffectFromAir } from "./sprayEffect";
 import { GetColouredEffectSprite, sprite } from "../../../../img/images";
 import { GetLoadByName } from "../../../persistent";
 import { ValidationContext, ValidationIssue } from "../../../usageChecker";
-import { Reference, refersTo } from "../../Reference";
+import { Reference, ReferenceKind, refersTo } from "../../Reference";
+import { readName } from "../../../naming";
 
 export type PrecisionBurstItemType = "Spray" | "Comet" | "Load";
 
@@ -148,6 +149,7 @@ export class PrecisionBurstEffect extends Effect {
 				...createPrecisionBurstItem(type),
 				...item,
 				type,
+				loadName: readName(item?.loadName),
 				colour: ColourOverridable.fromParkData(item?.colour),
 				trailColour: ColourOverridable.fromParkData(item?.trailColour),
 				crackleColour: ColourOverridable.fromParkData(item?.crackleColour),
@@ -176,17 +178,17 @@ export class PrecisionBurstEffect extends Effect {
 	override referencedLoadNames(): string[] {
 		return this.items
 			.filter(item => item.type === "Load")
-			.map(item => item.loadName.trim())
+			.map(item => item.loadName)
 			.filter(name => name.length > 0);
 	}
 
 	override describeUse(ref: Reference): string | undefined {
-		return ref.kind === "load" && this.uses(ref) ? "Precision Burst load" : super.describeUse(ref);
+		return ref.kind === ReferenceKind.Load && this.uses(ref) ? "Precision Burst load" : super.describeUse(ref);
 	}
 
 	/** A load item of a deleted load keeps its slot, with no load selected. */
 	override removeReference(ref: Reference): boolean {
-		if (ref.kind === "load") {
+		if (ref.kind === ReferenceKind.Load) {
 			this.items = this.items.map(item => item.type === "Load" && refersTo(item.loadName, ref) ? { ...item, loadName: "" } : item);
 		}
 		return super.removeReference(ref);
@@ -199,7 +201,7 @@ export class PrecisionBurstEffect extends Effect {
 			if (item.type !== "Load") {
 				continue;
 			}
-			const loadName = item.loadName.trim();
+			const loadName = item.loadName;
 			if (!loadName) {
 				issues.push({ path, problem: `Precision Burst item ${i + 1} has no load selected` });
 				valid = false;

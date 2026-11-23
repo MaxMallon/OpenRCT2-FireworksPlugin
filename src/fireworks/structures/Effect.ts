@@ -7,7 +7,7 @@ import { Load } from "./Load";
 import { ShellLoad } from "./ShellLoad";
 import type { Firework } from "./Firework";
 import type { Sequence } from "./Sequence";
-import { Reference, refersTo } from "./Reference";
+import { Reference, ReferenceKind, refersTo } from "./Reference";
 
 export enum EffectType {
     Star = "Star",
@@ -68,7 +68,7 @@ export class Effect extends PersistentDataObject {
 
     applyNestedLoadOverrides(_resolveLoad: (name: string) => Load | undefined, _applyLoad: (load: Load) => Load): void {}
     LoadColoursFromSequence(sequenceName?: string): void {
-        const resolvedSequenceName = (sequenceName ?? this.colours?.sequenceName ?? "").trim();
+        const resolvedSequenceName = sequenceName ?? this.colours?.sequenceName ?? "";
         if (!resolvedSequenceName) {
             return;
         }
@@ -86,8 +86,8 @@ export class Effect extends PersistentDataObject {
 
     /** Whether this effect uses the referenced definition: its colour sequence, or a load it bursts. */
     uses(ref: Reference): boolean {
-        if (ref.kind === "colourSequence") return refersTo(this.colours?.sequenceName, ref);
-        if (ref.kind === "load") return this.referencedLoadNames().indexOf(ref.name) >= 0;
+        if (ref.kind === ReferenceKind.ColourSequence) return refersTo(this.colours?.sequenceName, ref);
+        if (ref.kind === ReferenceKind.Load) return this.referencedLoadNames().indexOf(ref.name) >= 0;
         return false;
     }
 
@@ -106,7 +106,7 @@ export class Effect extends PersistentDataObject {
      * load or support effect holding it drops it: an effect coloured by a deleted colour sequence.
      */
     removeReference(ref: Reference): boolean {
-        if (ref.kind === "colourSequence" && refersTo(this.colours?.sequenceName, ref)) {
+        if (ref.kind === ReferenceKind.ColourSequence && refersTo(this.colours?.sequenceName, ref)) {
             this.colours.sequenceName = "";
             return true;
         }
@@ -114,7 +114,7 @@ export class Effect extends PersistentDataObject {
     }
 
     isValid(ctx: ValidationContext, issues: ValidationIssue[], path: string): boolean {
-        const seqName =  (this.colours?.sequenceName ?? "").trim();
+        const seqName =  this.colours?.sequenceName ?? "";
         if (seqName && !ctx.colourSequences.some(cs => cs.name === seqName)) {
             issues.push({ path, problem: `Colour sequence "${seqName}" not found` });
             return false;

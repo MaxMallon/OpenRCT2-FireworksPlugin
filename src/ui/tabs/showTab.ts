@@ -113,7 +113,7 @@ function minIntervalFramesFor(trigger: ShowTrigger): number
 
 function getSelectedSequenceDurationFrames(): number
 {
-    const seqName = selectedSequenceName.get().trim();
+    const seqName = selectedSequenceName.get();
     if (!seqName) return 0;
     const seq = getSequenceMap().get(seqName);
     if (!seq) return 0;
@@ -172,7 +172,7 @@ function getSortedRides(): { id: number; name: string }[]
 {
     if (typeof map === "undefined") return [];
     return [...map.rides]
-        .filter(r => r.name.trim() !== "")
+        .filter(r => r.name !== "")
         .sort((a, b) => a.name.localeCompare(b.name))
         .map(r => ({ id: r.id, name: r.name }));
 }
@@ -192,14 +192,14 @@ function syncEditShowFromEditor(): void
 {
     setEditShow(new Show(
         editedShowName.get(),
-        selectedSequenceName.get().trim(),
+        selectedSequenceName.get(),
         interruptStore.get(),
         anouncement1Store.get(),
         anouncement2Store.get(),
         currentTrigger.get(),
         musicEnabled.get(),
         musicRideId.get(),
-        selectedLaunchSiteName.get().trim() || undefined,
+        selectedLaunchSiteName.get() || undefined,
         enabledStore.get()
     ));
 }
@@ -222,14 +222,14 @@ onUnsavedEditorStateChanged(() => {
 export function getShowEditorState(): SerializedShowEditorState {
     const show = new Show(
         editedShowName.get(),
-        selectedSequenceName.get().trim(),
+        selectedSequenceName.get(),
         interruptStore.get(),
         anouncement1Store.get(),
         anouncement2Store.get(),
         currentTrigger.get(),
         musicEnabled.get(),
         musicRideId.get(),
-        selectedLaunchSiteName.get().trim() || undefined,
+        selectedLaunchSiteName.get() || undefined,
         enabledStore.get()
     );
     return { show: show.toParkData() };
@@ -280,8 +280,8 @@ export function resetShowEditor(): void
 
 export function isShowEditorDirty(): boolean {
     const currentName = editedShowName.get().trim();
-    const currentSequence = selectedSequenceName.get().trim();
-    const currentSite = selectedLaunchSiteName.get().trim();
+    const currentSequence = selectedSequenceName.get();
+    const currentSite = selectedLaunchSiteName.get();
     const currentMusicEnabled = musicEnabled.get();
     const currentMusicRideId = musicRideId.get();
     const currentInterrupt = interruptStore.get();
@@ -363,14 +363,14 @@ function addOrUpdateShow(): void
     const existingEnabled = existingIndex >= 0 ? getShotShow()[existingIndex].enabled : false;
     const nextShow = new Show(
         nextName,
-        selectedSequenceName.get().trim(),
+        selectedSequenceName.get(),
         interruptStore.get(),
         anouncement1Store.get(),
         anouncement2Store.get(),
         trigger,
         musicEnabled.get(),
         musicRideId.get(),
-        selectedLaunchSiteName.get().trim() || undefined,
+        selectedLaunchSiteName.get() || undefined,
         existingEnabled && trigger !== undefined
     );
 
@@ -410,14 +410,14 @@ function onTestShowClick(): void
     const trimmedName = editedShowName.get().trim();
     const show = new Show(
         trimmedName,
-        selectedSequenceName.get().trim(),
+        selectedSequenceName.get(),
         interruptStore.get(),
         anouncement1Store.get(),
         anouncement2Store.get(),
         currentTrigger.get(),
         musicEnabled.get(),
         musicRideId.get(),
-        selectedLaunchSiteName.get().trim() || undefined,
+        selectedLaunchSiteName.get() || undefined,
         false
     );
     // Validate show before testing; warn instead of playing if invalid
@@ -441,7 +441,7 @@ function openSequenceSelectionWindow(): void
     const filteredSequences = compute(search, query => {
         const norm = query.trim().toLowerCase();
         return getSequenceList().filter(seq => {
-            const n = seq.name.trim();
+            const n = seq.name;
             return n && (!norm || n.toLowerCase().indexOf(norm) === 0);
         });
     });
@@ -494,7 +494,7 @@ function openLaunchSiteSelectionWindow(): void
     const filteredSites = compute(search, launchSitesRevision, () => {
         const norm = search.get().trim().toLowerCase();
         return launchSites.filter(site => {
-            const n = site.name.trim();
+            const n = site.name;
             return n && (!norm || n.toLowerCase().indexOf(norm) === 0);
         });
     });
@@ -904,7 +904,7 @@ export function createShowTab()
                                     flexible({
                                         direction: LayoutDirection.Horizontal,
                                         content: [
-                                            label({ text: compute(selectedSequenceName, name => `Sequence: ${name.trim() || "[None]"}`), width: "1w" }),
+                                            label({ text: compute(selectedSequenceName, name => `Sequence: ${name || "[None]"}`), width: "1w" }),
                                             colouredButton({
                                                 text: "Select Sequence",
                                                 width: 120,
@@ -1007,7 +1007,7 @@ export function createShowTab()
                                     flexible({
                                         direction: LayoutDirection.Horizontal,
                                         content: [
-                                            label({ text: compute(selectedLaunchSiteName, name => `Location for news message locator: ${name.trim() || "[None]"}`), width: "1w" })
+                                            label({ text: compute(selectedLaunchSiteName, name => `Location for news message locator: ${name || "[None]"}`), width: "1w" })
                                         ]
                                     }),
                                     // ---- Test / Stop controls ----

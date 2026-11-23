@@ -122,20 +122,14 @@ export function GetSequenceByName(name: string): Sequence | undefined {
 export function GetShowByName(name: string): Show | undefined {
 	return showMap.get(name);
 }
-function normalizeLaunchSiteName(name: string): string
-{
-	return name.trim();
-}
-
 export function getLaunchSiteByName(name: string): LaunchSite | undefined
 {
-	const normalizedName = normalizeLaunchSiteName(name);
-	if (!normalizedName)
+	if (!name)
 	{
 		return undefined;
 	}
 
-	return launchSites.find(site => site.name === normalizedName);
+	return launchSites.find(site => site.name === name);
 }
 
 export function GetLaunchSiteByName(name: string): LaunchSite | undefined {
@@ -175,7 +169,7 @@ export function resolveLaunchSitePosition(position: string | CoordsXYZ): CoordsX
 
 export function registerLaunchSite(name: string, position: CoordsXYZ): void
 {
-	const normalizedName = normalizeLaunchSiteName(name);
+	const normalizedName = name.trim();
 	if (!normalizedName)
 	{
 		return;
@@ -186,13 +180,12 @@ export function registerLaunchSite(name: string, position: CoordsXYZ): void
 
 export function unregisterLaunchSite(name: string): void
 {
-	const normalizedName = normalizeLaunchSiteName(name);
-	if (!normalizedName)
+	if (!name)
 	{
 		return;
 	}
 
-	setLaunchSites(launchSites.filter(site => site.name !== normalizedName));
+	setLaunchSites(launchSites.filter(site => site.name !== name));
 }
 export function GetColourSequenceByName(name: string): ColourSequence | undefined {
 	return colourSequences.get().find(seq => seq.name === name);
@@ -545,16 +538,15 @@ export function setShotShow(value: Show[]): void {
 }
 
 // Name-based lookup helpers
-export function resolveLoad(name: string): Load | undefined { return loadMap.get(name.trim()); }
-export function resolveShell(name: string): Shell | undefined { return shellMap.get(name.trim()); }
-export function resolveGroundEffect(name: string): GroundEffect | undefined { return groundEffectMap.get(name.trim()); }
+export function resolveLoad(name: string): Load | undefined { return loadMap.get(name); }
+export function resolveShell(name: string): Shell | undefined { return shellMap.get(name); }
+export function resolveGroundEffect(name: string): GroundEffect | undefined { return groundEffectMap.get(name); }
 export function resolveSequence(name: string, visited: Set<string> = new Set<string>()): Sequence | undefined {
-	const trimmed = name.trim();
-	if (visited.has(trimmed)) return undefined;
-	const seq = sequenceMap.get(trimmed);
+	if (visited.has(name)) return undefined;
+	const seq = sequenceMap.get(name);
 	if (!seq) return undefined;
 
-	visited.add(trimmed);
+	visited.add(name);
 	const clone = new Sequence(seq.name, seq.items.map(e => new SequenceEntry(
 		e.itemName, e.itemType, e.timeTillLight, e.cumulativeTimeTillLight, e.nextItemAfterEnd, undefined, e.positionOverride,
 		e.colourOverrides.map((value, index) => ColourOverrideSlot.fromParkData(value, index + 1)), e.colourOverrideMode, e.colourOverrideSequenceName
@@ -592,10 +584,7 @@ export function setLaunchSites(value: LaunchSite[]): void
 {
 	markPluginUsed();
 	const normalizedSites = value
-		.map(site => {
-			const name = normalizeLaunchSiteName(site.name);
-			return name ? new LaunchSite(name, site.position, site.entityId) : undefined;
-		})
+		.map(site => site.name ? new LaunchSite(site.name, site.position, site.entityId) : undefined)
 		.filter((site): site is LaunchSite => site !== undefined);
 	launchSites.splice(0, launchSites.length, ...normalizedSites);
 	launchSitesRevision.set(launchSitesRevision.get() + 1);
@@ -613,12 +602,11 @@ export function UpdateLaunchSiteMapResize(shiftX: number, shiftY: number): void 
 
 export function getColourSequenceByName(name: string): Colour[] | undefined
 {
-	const normalizedName = name.trim();
 	const sequences = colourSequences.get();
 	for (let index = 0; index < sequences.length; index++)
 	{
 		const item = sequences[index];
-		if (item.name === normalizedName)
+		if (item.name === name)
 		{
 			return [...item.colours];
 		}

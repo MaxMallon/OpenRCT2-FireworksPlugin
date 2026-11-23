@@ -6,7 +6,7 @@ import { ResetCounts } from "../../fireworks/particleSpawner";
 import { getEditLoad, getLoadList, getLoadMap, setEditLoad, setLoadList, definedLoads } from "../../fireworks/persistent";
 import { openDebuggerWindow } from "../debuggerWindow";
 import { findUsages, removeUsages, buildValidationContext, collectShellOfShellsReferencedLoadNames, formatValidationIssues, onUnsavedEditorStateChanged, ValidationIssue } from "../../fireworks/usageChecker";
-import { referenceTo } from "../../fireworks/structures/Reference";
+import { ReferenceKind } from "../../fireworks/structures/Reference";
 import { openUsageWarningWindow } from "../usageWarningWindow";
 import { Effect, EffectType } from "../../fireworks/structures/Effect";
 import { Load } from "../../fireworks/structures/Load";
@@ -42,7 +42,7 @@ const filteredLoads = compute(loadsSearch, definedLoads, () => {
 	const q = loadsSearch.get().trim().toLowerCase();
 	const all = definedLoads.get();
 	if (!q) return all;
-	return all.filter(l => l.name.trim().toLowerCase().indexOf(q) === 0);
+	return all.filter(l => l.name.toLowerCase().indexOf(q) === 0);
 });
 
 let addEffectTypeLabels: string[] | undefined;
@@ -146,7 +146,7 @@ export function restoreLoadEditorState(state: SerializedLoadEditorState | undefi
 	addEffectTypeIndex.set(DEFAULT_LOAD_EDITOR.addEffectTypeIndex);
 	isEffectDeleteMode.set(typeof state.isEffectDeleteMode === "boolean" ? state.isEffectDeleteMode : DEFAULT_LOAD_EDITOR.isEffectDeleteMode);
 	if (load.name || load.effects.length > 0) {
-		setEditLoad(new Load(load.effects.map(cloneEffect), load.name.trim()));
+		setEditLoad(new Load(load.effects.map(cloneEffect), load.name));
 	} else {
 		setEditLoad(undefined);
 	}
@@ -279,7 +279,7 @@ function onAddEffectTypeChange(index: number): void {
 	}
 
 	if (effectType === EffectType.ShellOfShells) {
-		const currentLoadName = editedLoadName.get().trim() || selectedLoadName.get()?.trim() || "";
+		const currentLoadName = editedLoadName.get().trim() || selectedLoadName.get() || "";
 		const referencedNames = collectShellOfShellsReferencedLoadNames(getLoadList());
 		if (currentLoadName && referencedNames.indexOf(currentLoadName) >= 0) {
 			if (typeof ui !== "undefined" && typeof ui.showError === "function") {
@@ -309,7 +309,7 @@ function deleteSelectedLoad(): void {
 		return;
 	}
 
-	const usages = findUsages(referenceTo("load", load.name));
+	const usages = findUsages({ kind: ReferenceKind.Load, name: load.name });
 
 	const doDelete = () => {
 		const updated = definedLoads.get().filter(entry => entry.name !== loadName);
@@ -323,7 +323,7 @@ function deleteSelectedLoad(): void {
 			usages,
 			doDelete,
 			() => {
-				removeUsages(referenceTo("load", load.name));
+				removeUsages({ kind: ReferenceKind.Load, name: load.name });
 				doDelete();
 			}
 		);

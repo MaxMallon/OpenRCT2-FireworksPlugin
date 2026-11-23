@@ -2,6 +2,7 @@ import { ValidationContext, ValidationIssue } from "../usageChecker";
 import { Effect } from "./Effect";
 import { PersistentDataObject } from "./PersistentDataObject";
 import type { Reference } from "./Reference";
+import { readName } from "../naming";
 
 /** How the first of `effects` that uses the reference uses it. */
 export function usedByEffectsDescription(effects: Effect[], ref: Reference): string | undefined {
@@ -73,7 +74,7 @@ export class Load extends PersistentDataObject {
 	}
 
 	static fromParkData(load: any, decodeEffect: (effect: any) => Effect): Load {
-		return new Load((load?.effects ?? []).map((effect: any) => decodeEffect(effect)), String(load?.name ?? ""));
+		return new Load((load?.effects ?? []).map((effect: any) => decodeEffect(effect)), readName(load?.name));
 	}
 	
 	GetSpriteString(): string {

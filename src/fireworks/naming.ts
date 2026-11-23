@@ -21,3 +21,11 @@ export function findIndexByName<T extends { name: string }>(items: T[], name: st
 	}
 	return -1;
 }
+
+/**
+ * A name read from stored data. Names are trimmed once here and when an editor saves them,
+ * so everywhere else a name can be compared and looked up as it is.
+ */
+export function readName(value: unknown): string {
+	return String(value ?? "").trim();
+}
