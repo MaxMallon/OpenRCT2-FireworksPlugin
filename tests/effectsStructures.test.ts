@@ -28,7 +28,8 @@ const state = vi.hoisted(() => ({
 	light: vi.fn(),
 	cluster: vi.fn(),
 	trail: vi.fn(),
-	crackleSound: vi.fn()
+	crackleSound: vi.fn(),
+	rocketSound: vi.fn()
 }));
 
 vi.mock("../src/img/images", () => ({
@@ -49,7 +50,7 @@ vi.mock("../src/fireworks/particleSpawner", () => ({
 }));
 
 vi.mock("../src/audio/fireworkAudio", () => ({
-	fireworkAudio: { playCrackle: state.crackleSound }
+	fireworkAudio: { playCrackle: state.crackleSound, playRocketLaunch: state.rocketSound }
 }));
 
 vi.mock("../src/fireworks/fireworksEffectsPlayer", () => ({
@@ -98,6 +99,26 @@ describe("rocket payload", () => {
 
 		expect(clone.payload!.colours.getColour("colour1")).toBe(20);
 		expect(blueprint.payload!.colours.getColour("colour1")).toBe(5);
+	});
+
+	it("plays its sound as it takes off, once", () => {
+		state.rocketSound.mockClear();
+		const effect = rocket();
+
+		effect.Make(origin, still);
+		effect.Make(origin, still);
+
+		expect(state.rocketSound).toHaveBeenCalledTimes(1);
+		expect(state.rocketSound).toHaveBeenCalledWith(origin);
+	});
+
+	it("plays nothing when it gets no particle", () => {
+		state.rocketSound.mockClear();
+		state.light.mockReturnValue(undefined);
+
+		rocket().Make(origin, still);
+
+		expect(state.rocketSound).not.toHaveBeenCalled();
 	});
 
 	it("validates its payload", () => {

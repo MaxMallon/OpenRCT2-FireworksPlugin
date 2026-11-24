@@ -183,6 +183,17 @@ describe("playing", () => {
 		expect(game.played).toEqual([{ id: 2, position: at, rate: expect.any(Number) }, { id: 1, position: elsewhere, rate: 0.96 }]);
 	});
 
+	it("plays a rocket taking off at a rate of 1, give or take the random change, in the band of the zoom", () => {
+		const game = output(["rocketLaunch1", "rocketLaunchSmall1", "launchMedium1"], 2, 1);
+		const audio = prepared(game);
+
+		audio.playRocketLaunch(at);
+
+		// rocketLaunch1 -> 101 (Mid) and 102 (Far); rocketLaunchSmall1 does not follow the naming.
+		expect(game.played).toEqual([{ id: 102, position: at, rate: 1.04 }]);
+		expect(audio.pickSound(FireworkSoundEvent.Launch, SoundTier.Medium, ZoomBand.Near)).toBe(3);
+	});
+
 	it("is an error to play a sound before the sounds are loaded", () => {
 		expect(() => new FireworkAudio(output(["burstHuge1"])).playShellBurst(6, at)).toThrow("before loadFireworkSounds()");
 	});

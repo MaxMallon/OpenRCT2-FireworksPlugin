@@ -8,6 +8,7 @@ import { cloneEffect } from "../../../cloneHelpers";
 import { AddFireworkToEmit } from "../../../fireworksEffectsPlayer";
 import type { ValidationContext, ValidationIssue } from "../../../usageChecker";
 import type { Reference } from "../../Reference";
+import { fireworkAudio } from "../../../../audio/fireworkAudio";
 
 export const ROCKET_PAYLOAD_TYPES: EffectType[] = [
 	EffectType.Sphere, EffectType.Star, EffectType.Ring, EffectType.Diabolo,
@@ -192,6 +193,7 @@ export class RocketEffect extends EmitterEffect
 			const particle = SpawnLight(posOri, { x: 0, y: 0, z: 0 }, head, head, flight + 1, true);
 			if (particle) this.particle = particle;
 			if (!this.particle) { this.timeLeft = 0; return undefined; }
+			fireworkAudio.playRocketLaunch(posOri);
 			this.posX = posOri.x;
 			this.posY = posOri.y;
 			this.posZ = posOri.z;

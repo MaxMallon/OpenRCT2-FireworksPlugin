@@ -2,7 +2,7 @@
 // by the assetMonikers plugin in rollup.config.js. Add a sound by dropping in the file
 // (uncompressed PCM, 8 or 16 bit) and adding its name to the enum.
 // Firework sounds are found by their name, <launch|burst|crackle><Tiny|Small|Medium|Large|Huge><number>, ex. launchSmall1,
-// burstHuge2 or crackleMedium1; their muffled far away variants are made from them when the plugin starts: see fireworkAudio.ts.
+// burstHuge2 or crackleMedium1, and rocketLaunch<number> for a rocket taking off; their muffled far away variants are made from them when the plugin starts: see fireworkAudio.ts.
 import soundData from "virtual:sounds";
 
 enum SoundMoniker {
