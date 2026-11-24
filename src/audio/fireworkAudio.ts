@@ -1,9 +1,9 @@
 import { lowpassWavBase64 } from "./lowpass";
 import { customSounds, loadCustomSounds } from "./sounds";
 
-// Sounds of shells being launched and bursting. A sound is chosen by how big the firework is (its tier)
+// Sounds of shells being launched and bursting, and of crackles starting. A sound is chosen by how big the firework is (its tier)
 // and how far the view is zoomed out (its band), from the loaded sounds named <event><Tier><number>,
-// ex. launchSmall1.wav or burstHuge2.wav: see sounds.ts for adding one. The file is the Near variant;
+// ex. launchSmall1.wav, burstHuge2.wav or crackleMedium1.wav: see sounds.ts for adding one. The file is the Near variant;
 // the muffled Mid and Far variants are made from it with a lowpass filter when the plugin starts.
 
 /** How big a firework sounds, smallest first. */
@@ -24,7 +24,8 @@ export enum ZoomBand {
 
 export enum FireworkSoundEvent {
 	Launch = "launch",
-	Burst = "burst"
+	Burst = "burst",
+	Crackle = "crackle"
 }
 
 const tiers = [SoundTier.Tiny, SoundTier.Small, SoundTier.Medium, SoundTier.Large, SoundTier.Huge];
@@ -106,6 +107,8 @@ export interface AudioOutput {
 	zoom(): number | undefined;
 	play(id: number, position: CoordsXYZ, rate: number): void;
 	random(): number;
+	/** The game tick, to tell which crackles start together. */
+	tick(): number;
 	now(): number;
 	log(message: string): void;
 }
@@ -117,11 +120,12 @@ const gameAudioOutput: AudioOutput = {
 	// The audio API is newer than some OpenRCT2 versions the plugin runs on.
 	play: (id, position, rate) => { if (typeof audio !== "undefined") audio.playSound(id, position, rate); },
 	random: Math.random,
+	tick: () => date.ticksElapsed,
 	now: () => Date.now(),
 	log: message => console.log(message)
 };
 
-const soundNamePattern = /^(launch|burst)(Tiny|Small|Medium|Large|Huge)\d*$/;
+const soundNamePattern = /^(launch|burst|crackle)(Tiny|Small|Medium|Large|Huge)\d*$/;
 
 function catalogueKey(event: FireworkSoundEvent, tier: SoundTier, band: ZoomBand): string {
 	return `${event}${tier}${band}`;
@@ -130,6 +134,8 @@ function catalogueKey(event: FireworkSoundEvent, tier: SoundTier, band: ZoomBand
 export class FireworkAudio {
 	/** Ids of the loaded sounds by event, tier and band; made by prepare(). */
 	private catalogue: Map<string, number[]> | undefined;
+	/** The tick a crackle sound was last played in. */
+	private lastCrackleTick: number | undefined;
 
 	constructor(private readonly output: AudioOutput = gameAudioOutput) {}
 
@@ -141,6 +147,17 @@ export class FireworkAudio {
 	/** Plays the sound of a shell's load bursting. */
 	playShellBurst(loadSize: number, position: CoordsXYZ): void {
 		this.play(FireworkSoundEvent.Burst, burstTier(loadSize), burstLevel(loadSize), position);
+	}
+
+	/**
+	 * Plays the sound of a crackle as its first particles appear; sized like a burst, and muffled with the zoom like the others.
+	 * Crackles that start in the same tick, like those at the ends of a palm's comets, play one sound together.
+	 */
+	playCrackle(size: number, position: CoordsXYZ): void {
+		const tick = this.output.tick();
+		if (tick === this.lastCrackleTick) return;
+		this.lastCrackleTick = tick;
+		this.play(FireworkSoundEvent.Crackle, burstTier(size), burstLevel(size), position);
 	}
 
 	/**

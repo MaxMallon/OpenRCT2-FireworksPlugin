@@ -27,7 +27,8 @@ const state = vi.hoisted(() => ({
 	loads: new Map<string, unknown>(),
 	light: vi.fn(),
 	cluster: vi.fn(),
-	trail: vi.fn()
+	trail: vi.fn(),
+	crackleSound: vi.fn()
 }));
 
 vi.mock("../src/img/images", () => ({
@@ -45,6 +46,10 @@ vi.mock("../src/fireworks/persistent", () => ({
 vi.mock("../src/fireworks/particleSpawner", () => ({
 	SpawnLight: state.light,
 	SpawnLightCluster: state.cluster
+}));
+
+vi.mock("../src/audio/fireworkAudio", () => ({
+	fireworkAudio: { playCrackle: state.crackleSound }
 }));
 
 vi.mock("../src/fireworks/fireworksEffectsPlayer", () => ({
@@ -302,6 +307,20 @@ describe("crackle", () => {
 
 		expect(restored.position).toEqual({ x: 500, y: 600, z: 70 });
 		expect(restored.delay).toBe(40);
+	});
+
+	it("plays its sound when its first particles appear, once", () => {
+		state.crackleSound.mockClear();
+		const crackle = new CrackleEffect(20, 3, 2, 2, 1, 0);
+
+		crackle.Make(origin, still);
+		crackle.Make(origin, still);
+		expect(state.crackleSound).not.toHaveBeenCalled();
+
+		crackle.Make(origin, still);
+		crackle.Make(origin, still);
+		expect(state.crackleSound).toHaveBeenCalledTimes(1);
+		expect(state.crackleSound).toHaveBeenCalledWith(3, origin);
 	});
 
 	it("counts its start delay in the duration", () => {

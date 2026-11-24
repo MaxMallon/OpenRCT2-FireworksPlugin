@@ -6,7 +6,7 @@ import { makeWav } from "./wavFixtures";
 /** A short .wav with a lot of high frequencies, so its muffled variants are clearly quieter. */
 const wav = makeWav(Array.from({ length: 2000 }, (_, index) => (index % 2 === 0 ? 10000 : -10000))).toString("base64");
 
-type TestOutput = AudioOutput & { played: { id: number; position: CoordsXYZ; rate: number }[]; loaded: string[]; logged: string[] };
+type TestOutput = AudioOutput & { played: { id: number; position: CoordsXYZ; rate: number }[]; loaded: string[]; logged: string[]; ticks: number };
 
 /** Sounds get ids 1, 2, 3...; sounds loaded by the audio class get 101, 102, 103... */
 function output(names: string[], zoom = 0, random = 0, data = wav): TestOutput {
@@ -14,12 +14,13 @@ function output(names: string[], zoom = 0, random = 0, data = wav): TestOutput {
 	const loaded: string[] = [];
 	const logged: string[] = [];
 	return {
-		played, loaded, logged,
+		played, loaded, logged, ticks: 0,
 		sounds: () => names.map((name, index) => ({ name, id: index + 1, data })),
 		loadSound: base64 => { loaded.push(base64); return 100 + loaded.length; },
 		zoom: () => zoom,
 		play: (id, position, rate) => { played.push({ id, position, rate }); },
 		random: () => random,
+		tick() { return this.ticks; },
 		now: () => 0,
 		log: message => { logged.push(message); }
 	};
@@ -167,6 +168,19 @@ describe("playing", () => {
 		// Mid variants: launchSmall1 -> 101 (Mid) and 102 (Far), burstHuge1 -> 103 (Mid) and 104 (Far).
 		// The launch is in the middle of Small, the burst at the big end of Huge; random 0 takes 0.04 off both.
 		expect(game.played).toEqual([{ id: 101, position: at, rate: 0.96 }, { id: 103, position: at, rate: 0.88 }]);
+	});
+
+	it("plays a crackle sized like a burst, once for all crackles starting in the same tick", () => {
+		const game = output(["crackleSmall1", "crackleLarge1"]);
+		const audio = prepared(game);
+		const elsewhere = { x: 5, y: 6, z: 7 };
+
+		audio.playCrackle(4, at);
+		audio.playCrackle(4, elsewhere);
+		game.ticks++;
+		audio.playCrackle(1.5, elsewhere);
+
+		expect(game.played).toEqual([{ id: 2, position: at, rate: expect.any(Number) }, { id: 1, position: elsewhere, rate: 0.96 }]);
 	});
 
 	it("is an error to play a sound before the sounds are loaded", () => {

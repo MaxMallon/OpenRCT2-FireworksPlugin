@@ -4,6 +4,7 @@ import { counterGravity1sec, tileSize, zScaleOffset } from "../../../helpers";
 import { SpawnLight } from "../../../particleSpawner";
 import { ColourOverrideResolver, EmitterEffect, EffectType } from "../../Effect";
 import { GetColouredEffectSprite, sprite } from "../../../../img/images";
+import { fireworkAudio } from "../../../../audio/fireworkAudio";
 
 export class CrackleEffect extends EmitterEffect
 {
@@ -53,6 +54,9 @@ export class CrackleEffect extends EmitterEffect
 		if (this.delay > 0)
 			this.delay--;
 		else {
+			// The first particles appear now
+			if (this.timeLeft === this.duration && this.physicalSize > 0)
+				fireworkAudio.playCrackle(this.physicalSize, posOri);
 			this.timeLeft--;
 			this.posOri = posOri;
 			for (let j = 0; j < 2 * this.physicalSize; j++){
