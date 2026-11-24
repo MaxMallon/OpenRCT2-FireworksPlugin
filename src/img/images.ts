@@ -102,8 +102,9 @@ export const loadCustomSprites = (): void => {
  *{..., width: 19, height: 20, image: customImageFor("sBendLeft"), ... }
  */
  export const customImageFor = (image: ImageStringNames): number => {
-    // The windows load the sprites when they open; this covers anything that asks before that.
-    loadCustomSprites();
+    if (!spritesLoaded) {
+        throw new Error(`Fireworks: image "${image}" asked for before loadCustomSprites()`);
+    }
     return imageMap[ImageMoniker[image]];
 };
 

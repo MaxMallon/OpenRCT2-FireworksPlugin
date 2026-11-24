@@ -171,8 +171,8 @@ export class FireworkAudio {
 
 	/**
 	 * Loads the sounds, sorts the firework sounds by event, tier and band, and makes their Mid and Far variants;
-	 * only the first time. Done before a show where possible (see loadFireworkSounds()), so the filtering does not
-	 * happen during one; a sound played before then still prepares first. Logs how long it took.
+	 * only the first time. Done before any show (see loadFireworkSounds()), so the filtering never happens during
+	 * one; a sound played before then is an error. Logs how long it took.
 	 * Does nothing without a main view (a headless server), where no sound is played.
 	 */
 	prepare(): void {
@@ -208,8 +208,10 @@ export class FireworkAudio {
 	}
 
 	private getCatalogue(): Map<string, number[]> {
-		this.prepare();
-		return this.catalogue ?? new Map();
+		if (!this.catalogue) {
+			throw new Error("Fireworks: a firework sound was played before loadFireworkSounds()");
+		}
+		return this.catalogue;
 	}
 }
 

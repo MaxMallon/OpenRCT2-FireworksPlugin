@@ -25,12 +25,13 @@ describe("loading the custom sprites", () => {
 		expect(setPixelData).toHaveBeenCalledTimes(allocate.mock.calls[0][0]);
 	});
 
-	it("loads them when an image is asked for before any window opened", async () => {
+	it("is an error to ask for an image before the sprites are loaded", async () => {
 		const images = await import("../src/img/images");
 
-		expect(images.customImageFor("showTab")).toBeGreaterThanOrEqual(1000);
-		images.customImageFor("loadTab");
+		expect(() => images.customImageFor("showTab")).toThrow("before loadCustomSprites()");
+		expect(allocate).not.toHaveBeenCalled();
 
-		expect(allocate).toHaveBeenCalledTimes(1);
+		images.loadCustomSprites();
+		expect(images.customImageFor("showTab")).toBeGreaterThanOrEqual(1000);
 	});
 });
