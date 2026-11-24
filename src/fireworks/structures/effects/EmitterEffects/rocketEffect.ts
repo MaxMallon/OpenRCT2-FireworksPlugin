@@ -9,6 +9,7 @@ import { AddFireworkToEmit } from "../../../fireworksEffectsPlayer";
 import type { ValidationContext, ValidationIssue } from "../../../usageChecker";
 import type { Reference } from "../../Reference";
 import { fireworkAudio } from "../../../../audio/fireworkAudio";
+import { Load } from "../../Load";
 
 export const ROCKET_PAYLOAD_TYPES: EffectType[] = [
 	EffectType.Sphere, EffectType.Star, EffectType.Ring, EffectType.Diabolo,
@@ -260,6 +261,8 @@ export class RocketEffect extends EmitterEffect
 				? { x: Math.round(this.velX * scale), y: Math.round(this.velY * scale), z: Math.round(this.velZ * scale) }
 				: this.particle.acceleration;
 			const burstPosition = { x: this.posX, y: this.posY, z: this.posZ };
+			// Sounds like a shell's load holding just the payload
+			if (this.payload) fireworkAudio.playShellBurst(new Load([this.payload]).getSize(), burstPosition);
 			if (this.payload instanceof EmitterEffect) {
 				const emitter = cloneEffect(this.payload) as EmitterEffect;
 				emitter.position = burstPosition;

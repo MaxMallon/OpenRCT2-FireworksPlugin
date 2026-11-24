@@ -29,7 +29,8 @@ const state = vi.hoisted(() => ({
 	cluster: vi.fn(),
 	trail: vi.fn(),
 	crackleSound: vi.fn(),
-	rocketSound: vi.fn()
+	rocketSound: vi.fn(),
+	burstSound: vi.fn()
 }));
 
 vi.mock("../src/img/images", () => ({
@@ -50,7 +51,7 @@ vi.mock("../src/fireworks/particleSpawner", () => ({
 }));
 
 vi.mock("../src/audio/fireworkAudio", () => ({
-	fireworkAudio: { playCrackle: state.crackleSound, playRocketLaunch: state.rocketSound }
+	fireworkAudio: { playCrackle: state.crackleSound, playRocketLaunch: state.rocketSound, playShellBurst: state.burstSound }
 }));
 
 vi.mock("../src/fireworks/fireworksEffectsPlayer", () => ({
@@ -110,6 +111,32 @@ describe("rocket payload", () => {
 
 		expect(state.rocketSound).toHaveBeenCalledTimes(1);
 		expect(state.rocketSound).toHaveBeenCalledWith(origin);
+	});
+
+	it("bursts with the sound of a load holding just its payload", () => {
+		state.burstSound.mockClear();
+		const effect = rocket();
+		effect.Make(origin, still);
+		const flight = effect.timeLeft;
+		for (let tick = 0; tick < flight - 1; tick++) effect.Make(origin, still);
+		expect(state.burstSound).not.toHaveBeenCalled();
+
+		effect.Make(origin, still);
+
+		expect(state.burstSound).toHaveBeenCalledTimes(1);
+		expect(state.burstSound).toHaveBeenCalledWith(2, { x: effect.posX, y: effect.posY, z: effect.posZ });
+	});
+
+	it("bursts without a sound when it has no payload", () => {
+		state.burstSound.mockClear();
+		const effect = rocket();
+		effect.payload = undefined;
+		effect.Make(origin, still);
+		const flight = effect.timeLeft;
+		for (let tick = 0; tick < flight; tick++) effect.Make(origin, still);
+
+		expect(effect.timeLeft).toBe(0);
+		expect(state.burstSound).not.toHaveBeenCalled();
 	});
 
 	it("plays nothing when it gets no particle", () => {
