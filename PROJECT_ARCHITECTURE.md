@@ -381,7 +381,8 @@ Important runtime boundaries:
 
 - **Tier.** A burst's tier (Tiny, Small, Medium, Large, Huge) follows the load size, with the S, M, L and XL presets in Small to Huge. A launch's tier is halfway between the load size and the time till stall, with the shell presets 55, 75, 95 and 115 in Small to Huge.
 - **Band.** The main view's zoom picks Near (zoom 0 or closer), Mid (1) or Far (2 and further).
-- **Sound.** Sounds are found by name among the loaded sounds: `<launch|burst><Tier><Band><number>`, such as `launchSmallNear1` or `burstHugeFar2`. One of the matching sounds is picked at random and played at the position. Without a sound for that tier and band, the nearest band of the same tier is used, then the nearest tier, so a partial set still plays. Without any, or without a main view (a headless server), nothing is played.
+- **Sound.** Sounds are found by name among the loaded sounds: `<launch|burst><Tier><number>`, such as `launchSmall1` or `burstHuge2`. The file itself is the Near variant. When the plugin starts, `initFireworkAudio()` makes the Mid and Far variants from it with a lowpass filter (cutoffs 4000 Hz and 1500 Hz, two passes each), so a far away firework sounds muffled without needing files of its own, and logs how long that took. One of the matching sounds is picked at random and played at the position. Without a sound for that tier and band, the nearest band of the same tier is used, then the nearest tier, so a partial set still plays. Without any, or without a main view (a headless server), nothing is played.
+- **Filtering.** [`wav.ts`](src/audio/wav.ts) decodes and encodes base64, which the plugin engine has no functions for, and reads and replaces the samples of an 8 or 16 bit PCM `.wav`, keeping every other chunk. [`lowpass.ts`](src/audio/lowpass.ts) runs a second-order (biquad) lowpass over each channel. A file that cannot be read this way is only played as itself.
 
 ### Editing Palette
 
@@ -548,7 +549,7 @@ Tests live in [`tests/`](tests/) and run with `npm test` (Vitest). They exercise
 | Area | Test files |
 | --- | --- |
 | Effects and structures | `effectsStructures`, `fanEffect`, `batteryEffect`, `rocketEffect`, `effectDirtyCheck`, `sequence` |
-| Playback and orientation | `corePlayback`, `entityOrientation`, `entityOrientationPlayback`, `coreShowPlayer`, `fireworkAudio` |
+| Playback and orientation | `corePlayback`, `entityOrientation`, `entityOrientationPlayback`, `coreShowPlayer`, `fireworkAudio`, `lowpass` |
 | Persistence and startup | `parkStorage`, `coreParkStorage`, `corePersistent`, `corePalette`, `coreStartup` |
 | Validation and editor helpers | `usageChecker`, `naming`, `dropdownRows`, `windowsHelpers` |
 
@@ -720,6 +721,7 @@ Effect editor windows:
 - [`src/img/images.ts`](src/img/images.ts): the `ImageMoniker` enum, sprite allocation, and coloured effect sprites used by the editor and effects. The PNG files sit beside it, with effect icons under `src/img/effects/`.
 - [`src/audio/sounds.ts`](src/audio/sounds.ts): the `SoundMoniker` enum and sound loading. No sounds are defined yet.
 - [`src/audio/fireworkAudio.ts`](src/audio/fireworkAudio.ts): picks and plays the launch and burst sounds. See [Firework Sounds](#firework-sounds).
+- [`src/audio/wav.ts`](src/audio/wav.ts) and [`src/audio/lowpass.ts`](src/audio/lowpass.ts): base64, `.wav` samples and the lowpass filter for the far away variants.
 
 ## External Boundaries
 

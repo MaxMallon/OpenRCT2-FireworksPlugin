@@ -8,6 +8,7 @@ import { UpdateLaunchSiteMapResize } from "./fireworks/persistent";
 import { openTutorialWindow } from "./ui/tutorialWindow";
 import { downloadURL } from "./pluginInfo";
 import { initCustomSounds } from "./audio/sounds";
+import { initFireworkAudio } from "./audio/fireworkAudio";
 
 // The player's own setting of the cheat, captured while the plugin holds it switched on; undefined when not held.
 let specialColourSchemesBeforeHold: boolean | undefined = undefined;
@@ -120,6 +121,7 @@ export function startup()
 {
 	initCustomSprites();
 	initCustomSounds();
+	initFireworkAudio();
 	initPlayerCallbacks();
 	initShowPlayerCallbacks();
 	

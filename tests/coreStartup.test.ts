@@ -14,6 +14,7 @@ vi.mock("../src/ui/fireworksEditorWindow", () => ({ showFireworksWindow: () => {
 vi.mock("../src/ui/tutorialWindow", () => ({ openTutorialWindow: () => {} }));
 vi.mock("../src/img/images", () => ({ initCustomSprites: () => {} }));
 vi.mock("../src/audio/sounds", () => ({ initCustomSounds: () => {} }));
+vi.mock("../src/audio/fireworkAudio", () => ({ initFireworkAudio: () => {} }));
 vi.mock("../src/fireworks/fireworksEffectsPlayer", () => ({ initPlayerCallbacks: () => {} }));
 vi.mock("../src/fireworks/showPlayer", () => ({
 	initShowPlayerCallbacks: () => {},

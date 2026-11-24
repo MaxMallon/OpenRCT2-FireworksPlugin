@@ -1,8 +1,8 @@
 // The base64 of src/audio/**/<name>.wav for every name in SoundMoniker, made at build time
 // by the assetMonikers plugin in rollup.config.js. Add a sound by dropping in the file
 // (uncompressed PCM, 8 or 16 bit) and adding its name to the enum.
-// Firework sounds are found by their name, <launch|burst><Tiny|Small|Medium|Large|Huge><Near|Mid|Far><number>,
-// ex. launchSmallNear1 or burstHugeFar2: see fireworkAudio.ts.
+// Firework sounds are found by their name, <launch|burst><Tiny|Small|Medium|Large|Huge><number>, ex. launchSmall1
+// or burstHuge2; their muffled far away variants are made from them when the plugin starts: see fireworkAudio.ts.
 import soundData from "virtual:sounds";
 
 enum SoundMoniker {
@@ -28,12 +28,12 @@ export const initCustomSounds = (): void => {
     }
 };
 
-/** Every loaded sound with the id audio.loadSound() gave it, for code that picks sounds by name. */
-export const customSounds = (): { name: string; id: number }[] => {
-    const sounds: { name: string; id: number }[] = [];
+/** Every loaded sound with the id audio.loadSound() gave it and its base64 .wav, for code that picks sounds by name. */
+export const customSounds = (): { name: string; id: number; data: string }[] => {
+    const sounds: { name: string; id: number; data: string }[] = [];
     for (let i = 0; SoundMoniker[i] !== undefined; i++) {
         if (soundMap[i] !== undefined) {
-            sounds.push({ name: SoundMoniker[i], id: soundMap[i] });
+            sounds.push({ name: SoundMoniker[i], id: soundMap[i], data: wavToBase64[SoundMoniker[i] as SoundStringNames] });
         }
     }
     return sounds;
