@@ -10,6 +10,15 @@ declare module "virtual:sounds" {
  */
 interface Audio {
 	loadSound(base64Wav: string): number;
+
+	/**
+	 * Plays a built-in sound effect, or a sound loaded with loadSound().
+	 * @param sound The name of a built-in sound (e.g. "scream_1"), or an id returned by loadSound().
+	 * @param position Optional world position. If given, the volume and pan are set from the position at the
+	 * moment the sound starts. They are not updated afterwards.
+	 * @param rate Optional playback rate, where 1 is normal speed. Defaults to 1. Cannot be changed once playing.
+	 */
+	playSound(sound: string | number, position?: CoordsXYZ | null, rate?: number): void;
 }
 
 declare var audio: Audio;

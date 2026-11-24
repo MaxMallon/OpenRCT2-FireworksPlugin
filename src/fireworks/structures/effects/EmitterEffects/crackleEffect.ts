@@ -37,6 +37,11 @@ export class CrackleEffect extends EmitterEffect
 		return crackle;
 	}
 
+	override getSize(): number | undefined
+	{
+		return this.physicalSize;
+	}
+
 	override getDuration(): number
 	{
 		// Start delay, the crackling itself, and the life of the last particles

@@ -388,3 +388,13 @@ describe("precision burst nested loads", () => {
 		expect(PrecisionBurstEffect.fromParkData({ items: [{ type: "Load", loadName: "Inner", runtimeLoad: { name: "Inner" } }] }).items[0]).not.toHaveProperty("runtimeLoad");
 	});
 });
+
+describe("load size", () => {
+	it("is the size of its largest effect, and the M preset when no effect has a size", () => {
+		const colours = new LoadColours();
+		expect(new Load([new StarEffect(50, 1.5, 10, colours, 20), new StarEffect(50, 4, 10, colours, 20)]).getSize()).toBe(4);
+		expect(new Load([new CrackleEffect(20, 3, 3, 1, 1, 0)]).getSize()).toBe(3);
+		expect(new Load([new PrecisionBurstEffect([])]).getSize()).toBe(Load.defaultSize);
+		expect(new Load([]).getSize()).toBe(Load.defaultSize);
+	});
+});

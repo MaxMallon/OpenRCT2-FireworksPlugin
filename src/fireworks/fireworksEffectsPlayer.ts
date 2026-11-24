@@ -13,6 +13,7 @@ import { Shell, GroundEffect, ShellFactorySource, ShotHeadType, setShellLauncher
 import { SequenceEntry, Sequence, SequenceItemType } from "./structures/Sequence";
 import { ShellLoad } from "./structures/ShellLoad";
 import { Load } from "./structures/Load";
+import { fireworkAudio } from "../audio/fireworkAudio";
 
 // ==================== FireworksPlayer class ====================
 
@@ -554,7 +555,9 @@ function explodeShellLoad(shellLoad: ShellLoad): void {
 	if (!load) return;
 	const velocity = particle.acceleration;
 	if (!velocity) return;
-	explodeLoad(load, { x: particle.x, y: particle.y, z: particle.z }, { x: velocity.x, y: velocity.y, z: velocity.z }, shellLoad.loadAzimuth, shellLoad.loadTilt, shellLoad.siteOrientation);
+	const position = { x: particle.x, y: particle.y, z: particle.z };
+	fireworkAudio.playShellBurst(load.getSize(), position);
+	explodeLoad(load, position, { x: velocity.x, y: velocity.y, z: velocity.z }, shellLoad.loadAzimuth, shellLoad.loadTilt, shellLoad.siteOrientation);
 }
 
 function lightShell(shell: Shell): boolean {
@@ -586,6 +589,11 @@ function tryLightShell(shell: Shell): ShotResult {
 		return ShotResult.TooManyParticles;
 	}
 	IncrementLaunchedShotsCount();
+	// A shell that another effect bursts out in the air was never launched from the ground.
+	if (shell.factorySource !== ShellFactorySource.Burst) {
+		const load = shell.load.runtimeLoad ?? persistent.loadMap.get(shell.load.loadName);
+		fireworkAudio.playShellLaunch(shell.timeTillStall, load?.getSize() ?? Load.defaultSize, pos);
+	}
 	if (shell.trail)
 		AddTrailToEmit(shell.delay + 1, shell.trailWidth, shell.trailDensity, shell.shellColours.trail1Colour.colour, shell.shellColours.trail2Colour.colour, particle, shell.trailLength);
 

@@ -375,6 +375,14 @@ Important runtime boundaries:
 - [`src/fireworks/helpers.ts`](src/fireworks/helpers.ts) manages the editing palette, posts park news messages, and holds the orientation and angle maths.
 - [`src/fireworks/testPaletteMode.ts`](src/fireworks/testPaletteMode.ts) temporarily restores the real palette during editor tests, then returns to the editing palette after a duration or an idle period.
 
+### Firework Sounds
+
+[`src/audio/fireworkAudio.ts`](src/audio/fireworkAudio.ts) plays a sound when a shell leaves the ground and when a shell's load bursts. The player calls `fireworkAudio.playShellLaunch(timeTillStall, loadSize, position)` for every shell that is not burst out by another effect, at its launch site, and `fireworkAudio.playShellBurst(loadSize, position)` where a load bursts, including ascend loads. The load size comes from `Load.getSize()`: its largest effect's `getSize()`, which burst effects and crackle take from their Size setting, or the M preset (2.5) when no effect has one.
+
+- **Tier.** A burst's tier (Tiny, Small, Medium, Large, Huge) follows the load size, with the S, M, L and XL presets in Small to Huge. A launch's tier is halfway between the load size and the time till stall, with the shell presets 55, 75, 95 and 115 in Small to Huge.
+- **Band.** The main view's zoom picks Near (zoom 0 or closer), Mid (1) or Far (2 and further).
+- **Sound.** Sounds are found by name among the loaded sounds: `<launch|burst><Tier><Band><number>`, such as `launchSmallNear1` or `burstHugeFar2`. One of the matching sounds is picked at random and played at the position. Without a sound for that tier and band, the nearest band of the same tier is used, then the nearest tier, so a partial set still plays. Without any, or without a main view (a headless server), nothing is played.
+
 ### Editing Palette
 
 While the editor is open, the plugin can swap the park's water object for a neutral editing palette so colours are judged consistently. [`helpers.ts`](src/fireworks/helpers.ts) remembers the park's own water object in memory. The park's own palette and the special colour schemes cheat are put back for the duration of every save and switched again right after it, so a saved park never holds the editing palette. Every swap tolerates the requested object not being installed on the current computer: the object that was loaded stays and nothing throws.
@@ -540,7 +548,7 @@ Tests live in [`tests/`](tests/) and run with `npm test` (Vitest). They exercise
 | Area | Test files |
 | --- | --- |
 | Effects and structures | `effectsStructures`, `fanEffect`, `batteryEffect`, `rocketEffect`, `effectDirtyCheck`, `sequence` |
-| Playback and orientation | `corePlayback`, `entityOrientation`, `entityOrientationPlayback`, `coreShowPlayer` |
+| Playback and orientation | `corePlayback`, `entityOrientation`, `entityOrientationPlayback`, `coreShowPlayer`, `fireworkAudio` |
 | Persistence and startup | `parkStorage`, `coreParkStorage`, `corePersistent`, `corePalette`, `coreStartup` |
 | Validation and editor helpers | `usageChecker`, `naming`, `dropdownRows`, `windowsHelpers` |
 
@@ -711,6 +719,7 @@ Effect editor windows:
 
 - [`src/img/images.ts`](src/img/images.ts): the `ImageMoniker` enum, sprite allocation, and coloured effect sprites used by the editor and effects. The PNG files sit beside it, with effect icons under `src/img/effects/`.
 - [`src/audio/sounds.ts`](src/audio/sounds.ts): the `SoundMoniker` enum and sound loading. No sounds are defined yet.
+- [`src/audio/fireworkAudio.ts`](src/audio/fireworkAudio.ts): picks and plays the launch and burst sounds. See [Firework Sounds](#firework-sounds).
 
 ## External Boundaries
 

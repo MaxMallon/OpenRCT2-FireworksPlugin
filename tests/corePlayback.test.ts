@@ -7,7 +7,7 @@ import { Sequence, SequenceEntry, SequenceItemType } from "../src/fireworks/stru
 import { ShellLoad } from "../src/fireworks/structures/ShellLoad";
 import {
 	AddFireworkToEmit, AddFireworkToExplode, AddFireworksPlayer, FireWorksLoop, getExplosionsSnapshot, getPlayersSnapshot,
-	isFireworksActivityInProgress, MakeContinousFireworks, MakeLaunchedFireworks, restorePlayersFromSnapshot, Stop
+	isFireworksActivityInProgress, LoadFireworks, MakeContinousFireworks, MakeLaunchedFireworks, restorePlayersFromSnapshot, Stop
 } from "../src/fireworks/fireworksEffectsPlayer";
 
 const state = vi.hoisted(() => ({
@@ -21,7 +21,13 @@ const state = vi.hoisted(() => ({
 	spawn: vi.fn(),
 	made: vi.fn(),
 	skipped: vi.fn(),
+	launchSound: vi.fn(),
+	burstSound: vi.fn(),
 	entities: new Map<number, unknown>()
+}));
+
+vi.mock("../src/audio/fireworkAudio", () => ({
+	fireworkAudio: { playShellLaunch: state.launchSound, playShellBurst: state.burstSound }
 }));
 
 vi.mock("../src/img/images", () => ({
@@ -110,6 +116,8 @@ describe("fireworks playback robustness", () => {
 		state.entities.clear();
 		state.made.mockReset();
 		state.skipped.mockReset();
+		state.launchSound.mockReset();
+		state.burstSound.mockReset();
 		state.spawn.mockReset().mockImplementation(() => particle(nextId++));
 		vi.stubGlobal("map", { getEntity: (id: number) => state.entities.get(id) });
 		vi.stubGlobal("context", { subscribe: () => ({ dispose: () => {} }) });
@@ -200,6 +208,36 @@ describe("fireworks playback robustness", () => {
 		for (let tick = 0; tick < 20; tick++) FireWorksLoop();
 
 		expect(isFireworksActivityInProgress()).toBe(false);
+	});
+
+	it("plays a launch sound for a shell from the ground, with its height, load size and launch site", () => {
+		state.loads.set("main", new Load([new MarkerEffect("main")], "main"));
+		state.shells.set("Shot", shell("Shot"));
+		AddFireworksPlayer(new Sequence("show", [entry("Shot", SequenceItemType.Shell)]));
+
+		FireWorksLoop();
+
+		expect(state.launchSound).toHaveBeenCalledTimes(1);
+		expect(state.launchSound).toHaveBeenCalledWith(20, Load.defaultSize, { x: 10, y: 20, z: 30 });
+	});
+
+	it("plays no launch sound for a shell that another effect bursts out in the air", () => {
+		LoadFireworks(Shell.fromBurst("Sub", new ShellLoad("main"), [], ShotHeadType.Small, false, 0.5, 3, { x: 1, y: 2, z: 3 }));
+
+		FireWorksLoop();
+
+		expect(state.spawn).toHaveBeenCalled();
+		expect(state.launchSound).not.toHaveBeenCalled();
+	});
+
+	it("plays a burst sound with the load's size where the shell bursts", () => {
+		const big = new Load([new MarkerEffect("big")], "big");
+		big.getSize = () => 5;
+		AddFireworkToExplode(new ShellLoad("", 1, particle(9, 40), big));
+
+		MakeLaunchedFireworks();
+
+		expect(state.burstSound).toHaveBeenCalledWith(5, { x: 40, y: 0, z: 0 });
 	});
 
 	it("saves the inline load of a shell in flight and bursts it after a reload", () => {

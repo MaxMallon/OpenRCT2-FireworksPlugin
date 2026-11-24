@@ -13,6 +13,9 @@ export function usedByEffectsDescription(effects: Effect[], ref: Reference): str
 export class Load extends PersistentDataObject {
 	readonly className: string = "Load";
 
+	/** The size of a load whose effects have no size of their own: the M preset. */
+	static readonly defaultSize = 2.5;
+
 	constructor(public effects: Effect[] = [], public name: string = "") {
 		super();
 	}
@@ -55,6 +58,12 @@ export class Load extends PersistentDataObject {
 	removeReference(ref: Reference): boolean {
 		this.effects = this.effects.filter(effect => !effect.removeReference(ref));
 		return false;
+	}
+
+	/** How big the load bursts: its largest effect, on the scale of the effects' Size setting (about 1 to 6). */
+	getSize(): number {
+		const sizes = this.effects.map(effect => effect.getSize()).filter((size): size is number => size !== undefined);
+		return sizes.length > 0 ? Math.max(...sizes) : Load.defaultSize;
 	}
 
 	/** Estimated number of ticks until every effect in this load has finished. */

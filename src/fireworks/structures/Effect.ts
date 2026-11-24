@@ -79,6 +79,11 @@ export class Effect extends PersistentDataObject {
         }
     }
 
+    /** How big this effect bursts, on the scale of its Size setting (about 1 to 6); undefined for an effect without one. */
+    getSize(): number | undefined {
+        return undefined;
+    }
+
     /** Names of the loads this effect bursts by name, such as Shell of Shells sub-loads. */
     referencedLoadNames(): string[] {
         return [];
@@ -165,6 +170,10 @@ export class BurstEffect extends Effect {
         public randomAngle: boolean = false
     ) {
         super(type, colours);
+    }
+
+    override getSize(): number | undefined {
+        return this.physicalSize;
     }
 }
 
