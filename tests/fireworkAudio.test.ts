@@ -194,6 +194,15 @@ describe("playing", () => {
 		expect(audio.pickSound(FireworkSoundEvent.Launch, SoundTier.Medium, ZoomBand.Near)).toBe(3);
 	});
 
+	it("plays a screamer's whistle like a rocket, from its own sounds", () => {
+		const game = output(["rocketLaunch1", "screamer1", "screamerSmall1"], 0, 0);
+		const audio = prepared(game);
+
+		audio.playScreamer(at);
+
+		expect(game.played).toEqual([{ id: 2, position: at, rate: 0.96 }]);
+	});
+
 	it("is an error to play a sound before the sounds are loaded", () => {
 		expect(() => new FireworkAudio(output(["burstHuge1"])).playShellBurst(6, at)).toThrow("before loadFireworkSounds()");
 	});

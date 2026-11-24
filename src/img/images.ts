@@ -38,6 +38,7 @@ enum ImageMoniker {
     "effectRomanCandle",
     "effectBattery",
     "effectRocket",
+    "effectScreamer",
     "effectUnknown",
     "fanOneSiteFlat",
     "fanOneSiteConcave",
@@ -123,7 +124,7 @@ export function sprite(id: number, colour?: Colour): string
 let _colouredEffectSprites: number[][] = [];
 let _effectDict: { [key: string]: number } = {"effectSphere": 0, "effectStar": 1, "effectRing": 2, "effectPalm": 3, "effectSprayBurst": 4, "effectShellOfShells": 5, 
     "effectMicroBurst": 6, "effectCrackle": 7, "effectFlyingFish": 8, "effectSprayMine": 9, "effectSprayFan": 10, "effectCometMine": 11, "effectCometFan": 12, "effectFountain": 13, 
-    "effectWisp": 14, "effectDiabolo": 15, "effectPrecisionBurst": 16, "effectRomanCandle": 17, "effectBattery": 18, "effectRocket": 19, "effectUnknown": 20};
+    "effectWisp": 14, "effectDiabolo": 15, "effectPrecisionBurst": 16, "effectRomanCandle": 17, "effectBattery": 18, "effectRocket": 19, "effectUnknown": 20, "effectScreamer": 21};
 export function GetColouredEffectSprite(name: ImageStringNames, colour: Colour): number
 {
     const spriteId = _colouredEffectSprites[_effectDict[name]]?.[colour];

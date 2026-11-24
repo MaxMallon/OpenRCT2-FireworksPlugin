@@ -24,7 +24,8 @@ import { openBatteryEffectWindow } from "./batteryEffectWindow";
 import { BatteryEffect } from "../../fireworks/structures/effects/sequenceEffects/batteryEffect";
 import { openFlyingFishEffectWindow } from "./flyingFishEffectWindow";
 import { openRocketEffectWindow } from "./rocketEffectWindow";
-import { RocketEffect } from "../../fireworks/structures/effects/EmitterEffects/rocketEffect";
+import { openScreamerEffectWindow } from "./screamerEffectWindow";
+import { RocketEffect, ScreamerEffect } from "../../fireworks/structures/effects/EmitterEffects/rocketEffect";
 import { openTourbillionRisingWispEffectWindow } from "./tourbillionRisingWispEffectWindow";
 import { openCrackleEffectWindow } from "./crackleEffectWindow";
 import { openFountainEffectWindow } from "./fountainEffectWindow";
@@ -71,6 +72,9 @@ export function openEffectEditorWindowForType(effectType: EffectType, onSave: (e
 			return;
 		case EffectType.Rocket:
 			openRocketEffectWindow(undefined, onSave, false, onClose);
+			return;
+		case EffectType.Screamer:
+			openScreamerEffectWindow(undefined, onSave, false, onClose);
 			return;
 		case EffectType.TourbillionRisingWisp:
 			openTourbillionRisingWispEffectWindow(undefined, onSave, onClose);
@@ -145,6 +149,9 @@ export function openEffectEditorWindowForEffect(effect: Effect, onSave: (effect:
 			return;
 		case EffectType.Rocket:
 			openRocketEffectWindow(effect as RocketEffect, onSave, true, onClose);
+			return;
+		case EffectType.Screamer:
+			openScreamerEffectWindow(effect as ScreamerEffect, onSave, true, onClose);
 			return;
 		case EffectType.TourbillionRisingWisp:
 			openTourbillionRisingWispEffectWindow(effect as TourbillionRisingWispEffect, onSave, onClose);

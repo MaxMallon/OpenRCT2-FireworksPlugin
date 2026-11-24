@@ -146,6 +146,13 @@ export class RocketEffect extends EmitterEffect
 			effect?.timeLeft ?? 0,
 			effect?.position ?? { x: 0, y: 0, z: 0 }
 		);
+		RocketEffect.restoreFlight(rocket, effect);
+		return rocket;
+	}
+
+	/** Puts back the state of a flight that was saved while going. */
+	protected static restoreFlight(rocket: RocketEffect, effect: any): void
+	{
 		rocket.duration = effect?.duration ?? rocket.burnTime + rocket.coastTime;
 		rocket.posX = effect?.posX ?? 0;
 		rocket.posY = effect?.posY ?? 0;
@@ -157,7 +164,15 @@ export class RocketEffect extends EmitterEffect
 		rocket.burnActual = effect?.burnActual ?? rocket.burnTime;
 		rocket.devTilt = effect?.devTilt ?? 0;
 		rocket.devAzimuth = effect?.devAzimuth ?? 0;
-		return rocket;
+	}
+
+	/** Peak thrust in multiples of gravity. */
+	protected peakThrust(): number {
+		return RocketEffect.PEAK_THRUST;
+	}
+
+	protected playLaunchSound(position: CoordsXYZ): void {
+		fireworkAudio.playRocketLaunch(position);
 	}
 
 	override getDuration(): number {
@@ -194,7 +209,7 @@ export class RocketEffect extends EmitterEffect
 			const particle = SpawnLight(posOri, { x: 0, y: 0, z: 0 }, head, head, flight + 1, true);
 			if (particle) this.particle = particle;
 			if (!this.particle) { this.timeLeft = 0; return undefined; }
-			fireworkAudio.playRocketLaunch(posOri);
+			this.playLaunchSound(posOri);
 			this.posX = posOri.x;
 			this.posY = posOri.y;
 			this.posZ = posOri.z;
@@ -220,7 +235,7 @@ export class RocketEffect extends EmitterEffect
 			const azimuthRad = DegreeToRad(this.azimuth + this.devAzimuth * progress);
 			const build = Math.max(1, this.thrustBuildTime);
 			const level = Math.min(1, (tau + 1) / build);
-			const thrust = level * RocketEffect.PEAK_THRUST * g;
+			const thrust = level * this.peakThrust() * g;
 			this.velX += Math.sin(azimuthRad) * Math.sin(tiltRad) * thrust;
 			this.velY += Math.cos(azimuthRad) * Math.sin(tiltRad) * thrust;
 			this.velZ += Math.cos(tiltRad) * thrust - g;
@@ -296,5 +311,70 @@ export class RocketEffect extends EmitterEffect
 	override GetSpriteString(): string {
 		return sprite(GetColouredEffectSprite("effectRocket", this.colours.getColour("trail1")))
 			+ (this.payload?.GetSpriteString() ?? "");
+	}
+}
+
+// Kept in this file so it is defined right after RocketEffect, which other modules reach through import cycles.
+/** A small rocket that whistles as it shoots up, faster and shorter than a rocket, and burns out without a payload. */
+export class ScreamerEffect extends RocketEffect
+{
+	static readonly SCREAMER_PEAK_THRUST = 6; // in multiples of gravity
+	static readonly MAX_THRUST_BUILD_TIME = 10;
+	static readonly MIN_BURN_TIME = 10;
+	static readonly MAX_BURN_TIME = 40;
+	static readonly MAX_COAST_TIME = 30;
+
+	override readonly className: string = "ScreamerEffect";
+
+	constructor(
+		colours: LoadColours,
+		thrustBuildTime: number = 3,
+		burnTime: number = 20,
+		coastTime: number = 10,
+		trailDensity: number = 0.6,
+		trailWidth: number = 1,
+		trailLength: number = 15,
+		azimuth: number = 0,
+		tilt: number = 0,
+		randomness: number = 0,
+		particle: CrashedVehicleParticle | null = null,
+		timeLeft: number = burnTime + coastTime,
+		position: string | CoordsXYZ = { x: 0, y: 0, z: 0 }
+	) {
+		super(colours, thrustBuildTime, burnTime, coastTime, undefined, trailDensity, trailWidth, trailLength, azimuth, tilt, randomness, particle, timeLeft, position);
+		this.type = EffectType.Screamer;
+	}
+
+	static override fromParkData(effect: any): ScreamerEffect
+	{
+		const screamer = new ScreamerEffect(
+			LoadColours.fromParkData(effect?.colours),
+			effect?.thrustBuildTime ?? 3,
+			effect?.burnTime ?? 20,
+			effect?.coastTime ?? 10,
+			effect?.trailDensity ?? 0.6,
+			effect?.trailWidth ?? 1,
+			effect?.trailLength ?? 15,
+			effect?.azimuth ?? 0,
+			effect?.tilt ?? 0,
+			effect?.randomness ?? 0,
+			null,
+			effect?.timeLeft ?? 0,
+			effect?.position ?? { x: 0, y: 0, z: 0 }
+		);
+		RocketEffect.restoreFlight(screamer, effect);
+		return screamer;
+	}
+
+	protected override peakThrust(): number {
+		return ScreamerEffect.SCREAMER_PEAK_THRUST;
+	}
+
+	protected override playLaunchSound(position: CoordsXYZ): void {
+		fireworkAudio.playScreamer(position);
+	}
+
+	override GetSpriteString(): string {
+		return sprite(GetColouredEffectSprite("effectScreamer", this.colours.getColour("trail1")));
 	}
 }

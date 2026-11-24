@@ -7,12 +7,13 @@ import { Load } from "../../Load";
 import { Sequence, SequenceEntry, SequenceItemType } from "../../Sequence";
 import { ShellLoad } from "../../ShellLoad";
 import { CrackleEffect } from "../EmitterEffects/crackleEffect";
-import { RocketEffect } from "../EmitterEffects/rocketEffect";
+import { RocketEffect, ScreamerEffect } from "../EmitterEffects/rocketEffect";
 import { GetColouredEffectSprite, sprite } from "../../../../img/images";
 
 export enum BatteryProjectile {
 	Comet = "comet",
-	Rocket = "rocket"
+	Rocket = "rocket",
+	Screamer = "screamer"
 }
 
 export enum BatteryFireOrder {
@@ -52,7 +53,10 @@ export class BatteryEffect extends SequenceProducingEffect {
 		public thrustBuildTime: number = 10, // rocket flight
 		public burnTime: number = 60, // rocket flight
 		public coastTime: number = 40, // rocket flight
-		public fireOrder: BatteryFireOrder = BatteryFireOrder.RowByRowAlternating
+		public fireOrder: BatteryFireOrder = BatteryFireOrder.RowByRowAlternating,
+		public screamerThrustBuildTime: number = 3, // screamer flight
+		public screamerBurnTime: number = 20, // screamer flight
+		public screamerCoastTime: number = 10 // screamer flight
 	) {
 		super(EffectType.Battery, colours);
 	}
@@ -70,7 +74,7 @@ export class BatteryEffect extends SequenceProducingEffect {
 			effect?.columns ?? 4,
 			effect?.spacing ?? 4,
 			effect?.interval ?? 5,
-			effect?.projectile === BatteryProjectile.Rocket ? BatteryProjectile.Rocket : BatteryProjectile.Comet,
+			BatteryEffect.parseProjectile(effect?.projectile),
 			effect?.spreadAngle ?? 5,
 			effect?.randomness ?? 0,
 			effect?.tilt ?? 0,
@@ -84,8 +88,20 @@ export class BatteryEffect extends SequenceProducingEffect {
 			effect?.thrustBuildTime ?? 10,
 			effect?.burnTime ?? 60,
 			effect?.coastTime ?? 40,
-			BatteryEffect.parseFireOrder(effect?.fireOrder)
+			BatteryEffect.parseFireOrder(effect?.fireOrder),
+			effect?.screamerThrustBuildTime ?? 3,
+			effect?.screamerBurnTime ?? 20,
+			effect?.screamerCoastTime ?? 10
 		);
+	}
+
+	static parseProjectile(value: any): BatteryProjectile {
+		return value === BatteryProjectile.Rocket || value === BatteryProjectile.Screamer ? value : BatteryProjectile.Comet;
+	}
+
+	/** Whether the projectiles can end in a crackle; a screamer burns out without one. */
+	get hasCrackle(): boolean {
+		return this.crackle && this.projectile !== BatteryProjectile.Screamer;
 	}
 
 	static parseFireOrder(value: any): BatteryFireOrder {
@@ -97,10 +113,10 @@ export class BatteryEffect extends SequenceProducingEffect {
 	}
 
 	private get shotDuration(): number {
-		const flight = this.projectile === BatteryProjectile.Rocket
-			? this.burnTime + this.coastTime
-			: this.extraLongevity + this.timeTillStall * 1.5 + 20;
-		return flight + (this.crackle ? BatteryEffect.CRACKLE_DURATION : 0);
+		const flight = this.projectile === BatteryProjectile.Comet ? this.extraLongevity + this.timeTillStall * 1.5 + 20
+			: this.projectile === BatteryProjectile.Screamer ? this.screamerBurnTime + this.screamerCoastTime
+			: this.burnTime + this.coastTime;
+		return flight + (this.hasCrackle ? BatteryEffect.CRACKLE_DURATION : 0);
 	}
 
 	override getDuration(): number {
@@ -207,18 +223,20 @@ export class BatteryEffect extends SequenceProducingEffect {
 		const position = this.launchSite ?? origin;
 		const shotColours = this.coloursForShot(shot);
 
-		if (this.projectile === BatteryProjectile.Rocket) {
+		if (this.projectile !== BatteryProjectile.Comet) {
 			const rocketColours = new LoadColours([], "", false, "solid", {
 				head: shotColours.headColour,
 				trail1: shotColours.trail1Colour,
 				trail2: shotColours.trail2Colour
 			});
-			const payload = this.crackle ? this.makeCrackle(shotColours.headColour.colour) : undefined;
-			const rocket = new RocketEffect(rocketColours, this.thrustBuildTime, this.burnTime, this.coastTime, payload, this.trailDensity, this.trailWidth, this.trailLength, azimuth, tilt, this.randomness);
+			const payload = this.hasCrackle ? this.makeCrackle(shotColours.headColour.colour) : undefined;
+			const rocket = this.projectile === BatteryProjectile.Screamer
+				? new ScreamerEffect(rocketColours, this.screamerThrustBuildTime, this.screamerBurnTime, this.screamerCoastTime, this.trailDensity, this.trailWidth, this.trailLength, azimuth, tilt, this.randomness)
+				: new RocketEffect(rocketColours, this.thrustBuildTime, this.burnTime, this.coastTime, payload, this.trailDensity, this.trailWidth, this.trailLength, azimuth, tilt, this.randomness);
 			return typeof position === "string" ? new GroundEffect([rocket], "", position, undefined, offset) : new GroundEffect([rocket], "", "", position, offset);
 		}
 
-		const load = new Load(this.crackle ? [this.makeCrackle(shotColours.headColour.colour)] : []);
+		const load = new Load(this.hasCrackle ? [this.makeCrackle(shotColours.headColour.colour)] : []);
 		const shell = Shell.fromGround("", new ShellLoad("", ShellLoad.explodeAtEnd, undefined, load), [], ShotHeadType.Big, true, this.trailDensity, this.trailWidth, position, shotColours, this.timeTillStall, this.extraLongevity + this.timeTillStall * 1.5, azimuth, tilt, this.randomness, 0, 0, false, this.trailLength);
 		shell.positionOffset = offset;
 		return shell;

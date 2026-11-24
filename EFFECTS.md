@@ -27,7 +27,8 @@ The icons are small white templates; in the game they are tinted with one of the
 | <img src="src/img/effects/effectRomanCandle.png" width="24" alt=""> | [Roman Candle](#roman-candle) | Support effect | A cluster of particles fired every so many ticks. |
 | <img src="src/img/effects/effectWisp.png" width="24" alt=""> | [Tourbillion Rising Wisp](#tourbillion-rising-wisp) | Support effect | A wisp that rises slowly and wanders away. |
 | <img src="src/img/effects/effectRocket.png" width="24" alt=""> | [Rocket](#rocket) | Support effect | A small rocket that bursts into one effect at the end of its flight. |
-| <img src="src/img/effects/effectBattery.png" width="24" alt=""> | [Battery](#battery) | Support effect | A grid of comets or rockets launched one by one. |
+| <img src="src/img/effects/effectScreamer.png" width="24" alt=""> | [Screamer](#screamer) | Support effect | A small, fast rocket that whistles and burns out without a burst. |
+| <img src="src/img/effects/effectBattery.png" width="24" alt=""> | [Battery](#battery) | Support effect | A grid of comets, rockets or screamers launched one by one. |
 
 ## Settings shared by many effects
 
@@ -73,7 +74,7 @@ The number of ticks before the launched particles reach their maximum height. A 
 Two angle conventions are used, both in degrees.
 
 - **Effects that burst in the air** (Sphere, Star, Ring, Palm, Flying Fish, Diabolo) have **Azimuth** and **Tilt** from 0 to 360. They turn the whole shape: Tilt tips it over, Azimuth then rotates it around the vertical axis. With both at 0 the shape is upright.
-- **Effects that launch something** (Spray Mine, Comet Mine, Fountain, Roman Candle, Rocket, Precision Burst items) aim a direction. The labels state the convention: **Tilt (0=up, 90=horiz)**, where 180 is straight down, and **Azimuth (0=Y, 90=X)**, the horizontal direction of the lean: 0 points along the map's Y axis and 90 along its X axis.
+- **Effects that launch something** (Spray Mine, Comet Mine, Fountain, Roman Candle, Rocket, Screamer, Precision Burst items) aim a direction. The labels state the convention: **Tilt (0=up, 90=horiz)**, where 180 is straight down, and **Azimuth (0=Y, 90=X)**, the horizontal direction of the lean: 0 points along the map's Y axis and 90 along its X axis.
 <a id="random-angle"></a>
 ### Random Angle
 
@@ -1089,10 +1090,54 @@ See [Size limits](#size-limits) for what a limit does in the payload's window.
 - Choosing a different payload type and cancelling its window keeps the previous payload.
 - While coasting, the trail is half as wide and half as long as during the burn.
 
+<a id="screamer"></a>
+## <img src="src/img/effects/effectScreamer.png" width="32" alt=""> Screamer
+
+A small rocket that whistles as it shoots up. It flies like a [Rocket](#rocket), but with twice the thrust (6g) and a shorter flight, and it burns out without a payload.
+
+**Used in:** Support effects, and as the projectile of a [Battery](#battery).
+
+<!-- Screenshot: replace this block with the image once it exists.
+![Screamer](readme_img/effects/screamer.png "Screamer")
+-->
+> **Screenshot placeholder:** `readme_img/effects/screamer.png`
+
+### Settings
+
+| Setting | Range | Default | What it does |
+| --- | --- | --- | --- |
+| Preset | S, M, L, XL | – | See [Size presets](#size-presets). |
+| Thrust Build Time | 1–10 | 3 | Ticks for the thrust to build up from nothing to its peak. |
+| Burn Time | 10–40 | 20 | Length of the burn phase in ticks, including the build-up. The trail is at full strength during the burn. |
+| Coast Time | 0–30 | 10 | Ticks of unpowered climb, slowing under gravity, before the screamer burns out. |
+| Trail Density | 0–1, step 0.05 | 0.6 | Controls the density of the trail. See [Trail settings](#trail-settings). |
+| Trail Width | 0–10, step 0.5 | 1 | Controls the width of the trail. |
+| Trail Length | 5–40 | 15 | Lifetime of the trail particles in ticks. |
+| Tilt (0=up, 90=horiz) | 0–180, step 2 | 0 | The angle in the vertical plane the screamer is fired towards. See [Azimuth and Tilt](#angles). |
+| Azimuth (0=Y, 90=X) | −360–360, step 5 | 0 | The angle in the horizontal plane the screamer is fired towards. |
+| Randomness | 0–100 | 20 | Steers the thrust off course in a random direction, and slightly varies the burn and coast times. |
+| Head | colour | invisible | Colour of the screamer's head. See [Colour pickers](#colour-pickers). |
+| Trail 1 | colour | invisible | First colour of the screamer's trail. |
+| Trail 2 | colour | invisible | Second colour of the screamer's trail. |
+
+### Size presets
+
+| Preset | Thrust Build Time | Burn Time | Coast Time | Trail Density | Trail Width | Trail Length |
+| --- | --- | --- | --- | --- | --- | --- |
+| S | 2 | 12 | 5 | 0.4 | 1 | 10 |
+| M | 3 | 20 | 10 | 0.6 | 1 | 15 |
+| L | 4 | 28 | 15 | 0.75 | 1.5 | 20 |
+| XL | 5 | 35 | 20 | 0.9 | 2 | 25 |
+
+### Notes
+
+- It plays its own whistle as it takes off, instead of the rocket's launch sound.
+- While coasting, the trail is half as wide and half as long as during the burn.
+
 <a id="battery"></a>
 ## <img src="src/img/effects/effectBattery.png" width="32" alt=""> Battery
 
-A grid of comets or rockets launched one by one from around a launch point.
+A grid of comets, rockets or screamers launched one by one from around a launch point.
 
 **Used in:** Support effects.
 
@@ -1113,8 +1158,8 @@ A grid of comets or rockets launched one by one from around a launch point.
 | Spreading Angle | 0–20 | 20 | Total cone of trajectories without randomness. The outermost tubes lean out to the cone's edge. |
 | Base Tilt | 0–90 | 0 | Tilts the whole battery. 0 is straight up. |
 | Base Azimuth | −360–360, step 5 | 0 | Rotates the whole battery on the ground. |
-| Projectile | Comets, Rockets | Comets | Whether the battery fires comets or rockets. Changing it rebuilds the window with the flight settings of that projectile. |
-| Crackle | on / off | off | Each projectile ends with a crackle in its head colour. |
+| Projectile | Comets, Rockets, Screamers | Comets | Whether the battery fires comets, rockets or [screamers](#screamer). Changing it rebuilds the window with the flight settings of that projectile. |
+| Crackle | on / off | off | Each comet or rocket ends with a crackle in its head colour. Not shown for screamers, which burn out without one. |
 | Trail Density | 0–1, step 0.05 | 0.5 | Controls the density of the trails. See [Trail settings](#trail-settings). |
 | Trail Width | 0–10, step 0.5 | 3 | Controls the width of the trails. |
 | Trail Length | 5–40 | 40 | Lifetime of the trail particles in ticks. |
@@ -1137,6 +1182,15 @@ With **Rockets**:
 | Thrust Build Time | 1–20 | 10 | Ticks for the thrust to build up to its peak. |
 | Burn Time | 40–80 | 60 | Ticks of thrust, with the trail emitting. |
 | Coast Time | 0–80 | 40 | Ticks of unpowered climb. |
+| Randomness | 0–100 | 0 | Random deviation of each launch. |
+
+With **Screamers**:
+
+| Setting | Range | Default | What it does |
+| --- | --- | --- | --- |
+| Thrust Build Time | 1–10 | 3 | Ticks for the thrust to build up to its peak. |
+| Burn Time | 10–40 | 20 | Ticks of thrust, with the trail emitting. |
+| Coast Time | 0–30 | 10 | Ticks of unpowered climb. |
 | Randomness | 0–100 | 0 | Random deviation of each launch. |
 
 ### Fire orders
@@ -1169,4 +1223,4 @@ The pictures show a 4×4 cake from the top. The line runs through the tubes in f
 
 - The battery fires Rows × Columns shots. The grid is centred on the launch site.
 - With the colour-sequence patterns the sequence is spread over the shots in firing order.
-- The comet and rocket flight settings are kept separately, so switching Projectile back and forth does not lose them. Randomness is shared: when switching to Comets a value above 20 is lowered to 20.
+- The comet, rocket and screamer flight settings are kept separately, so switching Projectile back and forth does not lose them. Randomness is shared: when switching to Comets a value above 20 is lowered to 20.

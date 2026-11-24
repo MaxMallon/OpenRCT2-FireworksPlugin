@@ -1,10 +1,10 @@
 import { lowpassWavBase64 } from "./lowpass";
 import { customSounds, loadCustomSounds } from "./sounds";
 
-// Sounds of shells being launched and bursting, of crackles starting and of rockets taking off. A sound is chosen by how big the firework is (its tier)
+// Sounds of shells being launched and bursting, of crackles starting and of rockets and screamers taking off. A sound is chosen by how big the firework is (its tier)
 // and how far the view is zoomed out (its band), from the loaded sounds named <event><Tier><number>,
-// ex. launchSmall1.wav, burstHuge2.wav or crackleMedium1.wav, and rocketLaunch<number> for a rocket, which has no
-// tiers: see sounds.ts for adding one. The file is the Near variant;
+// ex. launchSmall1.wav, burstHuge2.wav or crackleMedium1.wav, and rocketLaunch<number> for a rocket and
+// screamer<number> for a screamer, which have no tiers: see sounds.ts for adding one. The file is the Near variant;
 // the muffled Mid and Far variants are made from it with a lowpass filter when the plugin starts.
 
 /** How big a firework sounds, smallest first. */
@@ -27,7 +27,8 @@ export enum FireworkSoundEvent {
 	Launch = "launch",
 	Burst = "burst",
 	Crackle = "crackle",
-	RocketLaunch = "rocketLaunch"
+	RocketLaunch = "rocketLaunch",
+	Screamer = "screamer"
 }
 
 const tiers = [SoundTier.Tiny, SoundTier.Small, SoundTier.Medium, SoundTier.Large, SoundTier.Huge];
@@ -128,9 +129,9 @@ const gameAudioOutput: AudioOutput = {
 };
 
 const soundNamePattern = /^(launch|burst|crackle)(Tiny|Small|Medium|Large|Huge)\d*$/;
-const rocketLaunchPattern = /^rocketLaunch\d*$/;
-/** The tier the untiered rocket sounds are kept and played in. */
-const rocketTier = SoundTier.Medium;
+const untieredSoundPattern = /^(rocketLaunch|screamer)\d*$/;
+/** The tier the sounds without tiers, of rockets and screamers, are kept and played in. */
+const untieredTier = SoundTier.Medium;
 
 function catalogueKey(event: FireworkSoundEvent, tier: SoundTier, band: ZoomBand): string {
 	return `${event}${tier}${band}`;
@@ -167,7 +168,12 @@ export class FireworkAudio {
 
 	/** Plays the sound of a rocket taking off; every rocket sounds the same size, with only the random change of rate. */
 	playRocketLaunch(position: CoordsXYZ): void {
-		this.play(FireworkSoundEvent.RocketLaunch, rocketTier, tiers.indexOf(rocketTier) + 0.5, position);
+		this.playUntiered(FireworkSoundEvent.RocketLaunch, position);
+	}
+
+	/** Plays the whistle of a screamer taking off; like a rocket, without tiers. */
+	playScreamer(position: CoordsXYZ): void {
+		this.playUntiered(FireworkSoundEvent.Screamer, position);
 	}
 
 	/**
@@ -210,10 +216,10 @@ export class FireworkAudio {
 		let count = 0;
 		for (const sound of this.output.sounds()) {
 			const match = soundNamePattern.exec(sound.name);
-			const rocket = rocketLaunchPattern.test(sound.name);
-			if (!match && !rocket) continue;
-			const event = match ? match[1] as FireworkSoundEvent : FireworkSoundEvent.RocketLaunch;
-			const tier = match ? match[2] as SoundTier : rocketTier;
+			const untiered = untieredSoundPattern.exec(sound.name);
+			if (!match && !untiered) continue;
+			const event = (match ? match[1] : untiered![1]) as FireworkSoundEvent;
+			const tier = match ? match[2] as SoundTier : untieredTier;
 			add(catalogueKey(event, tier, ZoomBand.Near), sound.id);
 			for (const { band, cutoff } of bandCutoffs) {
 				// A file that cannot be filtered only plays as itself; the band falls back to Near.
@@ -226,6 +232,11 @@ export class FireworkAudio {
 		if (count > 0) {
 			this.output.log(`Fireworks: made the far away variants of ${count} sound${count === 1 ? "" : "s"} in ${this.output.now() - started} ms`);
 		}
+	}
+
+	/** Plays a sound without tiers in the middle of its tier, so only the random change of rate applies. */
+	private playUntiered(event: FireworkSoundEvent, position: CoordsXYZ): void {
+		this.play(event, untieredTier, tiers.indexOf(untieredTier) + 0.5, position);
 	}
 
 	private play(event: FireworkSoundEvent, tier: SoundTier, level: number, position: CoordsXYZ): void {

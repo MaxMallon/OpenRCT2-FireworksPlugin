@@ -15,7 +15,8 @@ import { SprayFanEffect } from "../src/fireworks/structures/effects/burstEffects
 import { StarEffect } from "../src/fireworks/structures/effects/burstEffects/starEffect";
 import { CrackleEffect } from "../src/fireworks/structures/effects/EmitterEffects/crackleEffect";
 import { FountainEffect, FountainEffectPhase } from "../src/fireworks/structures/effects/EmitterEffects/fountainEffect";
-import { RocketEffect } from "../src/fireworks/structures/effects/EmitterEffects/rocketEffect";
+import { RocketEffect, ScreamerEffect } from "../src/fireworks/structures/effects/EmitterEffects/rocketEffect";
+import { EffectType } from "../src/fireworks/structures/Effect";
 import { RomanCandleEffect } from "../src/fireworks/structures/effects/EmitterEffects/romanCandleEffect";
 import { TrailEffect } from "../src/fireworks/structures/effects/EmitterEffects/trailEffect";
 import { BatteryEffect, BatteryProjectile } from "../src/fireworks/structures/effects/sequenceEffects/batteryEffect";
@@ -30,7 +31,8 @@ const state = vi.hoisted(() => ({
 	trail: vi.fn(),
 	crackleSound: vi.fn(),
 	rocketSound: vi.fn(),
-	burstSound: vi.fn()
+	burstSound: vi.fn(),
+	screamerSound: vi.fn()
 }));
 
 vi.mock("../src/img/images", () => ({
@@ -51,7 +53,7 @@ vi.mock("../src/fireworks/particleSpawner", () => ({
 }));
 
 vi.mock("../src/audio/fireworkAudio", () => ({
-	fireworkAudio: { playCrackle: state.crackleSound, playRocketLaunch: state.rocketSound, playShellBurst: state.burstSound }
+	fireworkAudio: { playCrackle: state.crackleSound, playRocketLaunch: state.rocketSound, playShellBurst: state.burstSound, playScreamer: state.screamerSound }
 }));
 
 vi.mock("../src/fireworks/fireworksEffectsPlayer", () => ({
@@ -155,6 +157,58 @@ describe("rocket payload", () => {
 
 		expect(effect.isValid(context(), issues, "Rocket")).toBe(false);
 		expect(issues[0].problem).toContain("Missing");
+	});
+});
+
+describe("screamer", () => {
+	const colours = () => new LoadColours([], "", false, "solid", { head: 1, trail1: 2, trail2: 3 });
+	/** Height after the given ticks of flight, flown straight up without randomness. */
+	const heightAfter = (effect: RocketEffect, ticks: number): number => {
+		for (let tick = 0; tick <= ticks; tick++) effect.Make(origin, still);
+		return effect.posZ;
+	};
+
+	it("is a rocket of its own type, without a payload", () => {
+		const screamer = new ScreamerEffect(colours());
+		expect(screamer).toBeInstanceOf(RocketEffect);
+		expect(screamer.type).toBe(EffectType.Screamer);
+		expect(screamer.payload).toBeUndefined();
+		expect(screamer.getDuration()).toBe(20 + 10);
+	});
+
+	it("climbs faster than a rocket with the same thrust build time", () => {
+		const rocket = new RocketEffect(colours(), 3, 20, 10);
+		const screamer = new ScreamerEffect(colours(), 3, 20, 10);
+		expect(heightAfter(screamer, 10)).toBeGreaterThan(heightAfter(rocket, 10) * 1.5);
+	});
+
+	it("whistles as it takes off instead of the rocket sound, and bursts silently", () => {
+		state.screamerSound.mockClear();
+		state.rocketSound.mockClear();
+		state.burstSound.mockClear();
+		const screamer = new ScreamerEffect(colours());
+
+		screamer.Make(origin, still);
+		const flight = screamer.timeLeft;
+		for (let tick = 0; tick < flight; tick++) screamer.Make(origin, still);
+
+		expect(state.screamerSound).toHaveBeenCalledTimes(1);
+		expect(state.screamerSound).toHaveBeenCalledWith(origin);
+		expect(state.rocketSound).not.toHaveBeenCalled();
+		expect(state.burstSound).not.toHaveBeenCalled();
+	});
+
+	it("restores mid-flight as a screamer", () => {
+		const running = new ScreamerEffect(colours(), 2, 15, 5);
+		running.Make(origin, still);
+		running.Make(origin, still);
+		const restored = ScreamerEffect.fromParkData(JSON.parse(JSON.stringify(running.toParkData())));
+
+		expect(restored).toBeInstanceOf(ScreamerEffect);
+		expect(restored.type).toBe(EffectType.Screamer);
+		expect(restored.burnTime).toBe(15);
+		expect(restored.age).toBe(2);
+		expect(restored.posZ).toBe(running.posZ);
 	});
 });
 

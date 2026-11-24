@@ -61,6 +61,7 @@ function getAddEffectTypeLabels(): string[] {
 			sprite(GetColouredEffectSprite("effectRomanCandle", Colour.DarkBlue)) + " Roman Candle",
 			sprite(GetColouredEffectSprite("effectWisp", Colour.White)) + " Tourbillion Rising Wisp",
 			sprite(GetColouredEffectSprite("effectRocket", Colour.BrightYellow)) + " Rocket",
+			sprite(GetColouredEffectSprite("effectScreamer", Colour.BrightRed)) + " Screamer",
 			sprite(GetColouredEffectSprite("effectBattery", Colour.White)) + " Battery",
 		];
 	}
@@ -76,6 +77,7 @@ const addEffectTypes: EffectType[] = [
 	EffectType.RomanCandle,
 	EffectType.TourbillionRisingWisp,
 	EffectType.Rocket,
+	EffectType.Screamer,
 	EffectType.Battery,
 ];
 

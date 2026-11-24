@@ -3,9 +3,10 @@ import { customImageFor, ImageStringNames } from "../../img/images";
 import { BatteryEffect, BatteryFireOrder, BatteryProjectile } from "../../fireworks/structures/effects/sequenceEffects/batteryEffect";
 import { openEffectWindow, applyLoadColoursEditor, createLoadColoursEditor, createNamedColourPickerRows, createNumberRow, createPatternDropdownRow, createSequenceDropdownRowWithReverse, ExplanationParagraph, normalizePatternSelection } from "./effectWindowTemplate";
 import { Effect } from "../../fireworks/structures/Effect";
+import { ScreamerEffect } from "../../fireworks/structures/effects/EmitterEffects/rocketEffect";
 
 const explanation: ExplanationParagraph[] = [
-	{ text: "A grid of comets or rockets launched one by one\nfrom around a launch point.", height: 28 },
+	{ text: "A grid of comets, rockets or screamers launched\none by one from around a launch point.", height: 28 },
 	{ term: "Rows / Columns", description: "Size of the grid of launch tubes", height: 14 },
 	{ term: "Spacing", description: "Distance between neighbouring tubes", height: 14 },
 	{ term: "Interval", description: "Ticks between each shot", height: 14 },
@@ -13,14 +14,14 @@ const explanation: ExplanationParagraph[] = [
 	{ term: "Spreading Angle", description: "Total cone of trajectories without randomness.\nThe outermost tubes lean out to the cone's edge", height: 28 },
 	{ term: "Base Tilt", description: "Tilts the whole battery. 0 = up", height: 14 },
 	{ term: "Base Azimuth", description: "Rotates the whole battery on the ground", height: 14 },
-	{ term: "Projectile", description: "Fire comets or rockets", height: 14 },
-	{ term: "Randomness", description: "Comets 0-20, rockets 0-100: random\ndeviation of each launch, like in the shell tab", height: 28 },
-	{ term: "Crackle", description: "Each projectile ends with a crackle", height: 14 },
+	{ term: "Projectile", description: "Fire comets, rockets or screamers", height: 14 },
+	{ term: "Randomness", description: "Comets 0-20, others 0-100: random\ndeviation of each launch, like in the shell tab", height: 28 },
+	{ term: "Crackle", description: "Each comet or rocket ends with a crackle", height: 14 },
 	{ term: "Time Till Stall", description: "Comets: ticks before reaching max height", height: 14 },
 	{ term: "Extra Longevity", description: "Comets: additional persistence in ticks", height: 14 },
-	{ term: "Thrust Build Time", description: "Rockets: ticks for thrust to build to its peak", height: 14 },
-	{ term: "Burn Time", description: "Rockets: ticks of thrust, trail emitting", height: 14 },
-	{ term: "Coast Time", description: "Rockets: ticks of unpowered climb", height: 14 },
+	{ term: "Thrust Build Time", description: "Rockets, screamers: ticks to build thrust", height: 14 },
+	{ term: "Burn Time", description: "Rockets, screamers: ticks of thrust", height: 14 },
+	{ term: "Coast Time", description: "Rockets, screamers: ticks of unpowered climb", height: 14 },
 	{ term: "Trail Density", description: "Controls the density of the trails", height: 14 },
 	{ term: "Trail Width", description: "Controls the width of the trails", height: 14 },
 	{ term: "Trail Length", description: "Lifetime of trail particles (5-40 ticks)", height: 14 },
@@ -51,7 +52,8 @@ const fireOrderButtonRows: [BatteryFireOrder, ImageStringNames][][] = [
 		[BatteryFireOrder.SpiralOutRight, "batterySpiralOutRight"]
 	]
 ];
-const projectileOptions = ["Comets", "Rockets"];
+const projectileOptions = ["Comets", "Rockets", "Screamers"];
+const projectiles = [BatteryProjectile.Comet, BatteryProjectile.Rocket, BatteryProjectile.Screamer];
 
 export function openBatteryEffectWindow(effect: BatteryEffect | undefined, onSave: (effect: Effect) => void, isEditing: boolean = effect !== undefined, onClose?: () => void): void
 {
@@ -72,9 +74,12 @@ export function openBatteryEffectWindow(effect: BatteryEffect | undefined, onSav
 	const thrustBuildTime = store(effect?.thrustBuildTime ?? 10);
 	const burnTime = store(effect?.burnTime ?? 60);
 	const coastTime = store(effect?.coastTime ?? 40);
+	const screamerThrustBuildTime = store(effect?.screamerThrustBuildTime ?? 3);
+	const screamerBurnTime = store(effect?.screamerBurnTime ?? 20);
+	const screamerCoastTime = store(effect?.screamerCoastTime ?? 10);
 	const fireOrderIndex = store(Math.max(0, fireOrderOptions.indexOf(effect?.fireOrder ?? BatteryFireOrder.RowByRow)));
-	const isRocket = effect?.projectile === BatteryProjectile.Rocket;
-	const projectileIndex = store(isRocket ? 1 : 0);
+	const projectile = effect?.projectile ?? BatteryProjectile.Comet;
+	const projectileIndex = store(projectiles.indexOf(projectile));
 
 	const colours = createLoadColoursEditor(effect?.colours, ["head", "trail1", "trail2", "headA", "trail1A", "trail2A", "headB", "trail1B", "trail2B"]);
 	const patternOptions = ["solid", "2-col-alternating", "colour-sequence-trail", "colour-sequence-head", "colour-sequence"];
@@ -96,28 +101,36 @@ export function openBatteryEffectWindow(effect: BatteryEffect | undefined, onSav
 
 	const build = (): BatteryEffect => new BatteryEffect(
 		colours.colours, rows.get(), columns.get(), spacing.get(), interval.get(),
-		projectileIndex.get() === 1 ? BatteryProjectile.Rocket : BatteryProjectile.Comet,
+		projectiles[projectileIndex.get()],
 		spreadAngle.get(), randomness.get(), tilt.get(), azimuth.get(), crackle.get(),
 		trailDensity.get(), trailWidth.get(), trailLength.get(),
 		timeTillStall.get(), extraLongevity.get(), thrustBuildTime.get(), burnTime.get(), coastTime.get(),
-		fireOrderOptions[fireOrderIndex.get()] as BatteryFireOrder
+		fireOrderOptions[fireOrderIndex.get()] as BatteryFireOrder,
+		screamerThrustBuildTime.get(), screamerBurnTime.get(), screamerCoastTime.get()
 	);
 
-	// Randomness ranges differ per projectile, so the window is rebuilt with the new range and flight rows
+	// Ranges differ per projectile, so the window is rebuilt with the new ranges and flight rows
 	const reopen = (): void => {
 		applyLoadColoursEditor(colours);
 		const snapshot = build();
-		snapshot.randomness = Math.min(snapshot.randomness, snapshot.projectile === BatteryProjectile.Rocket ? 100 : 20);
+		snapshot.randomness = Math.min(snapshot.randomness, snapshot.projectile === BatteryProjectile.Comet ? 20 : 100);
 		isReopening = true;
 		handle?.close();
 		openBatteryEffectWindow(snapshot, onSave, isEditing, onClose);
 	};
 
-	const flightRows = isRocket
+	const flightRows = projectile === BatteryProjectile.Rocket
 		? [
 			createNumberRow("Thrust Build Time", thrustBuildTime, 1, 20),
 			createNumberRow("Burn Time", burnTime, 40, 80),
 			createNumberRow("Coast Time", coastTime, 0, 80),
+			createNumberRow("Randomness", randomness, 0, 100)
+		]
+		: projectile === BatteryProjectile.Screamer
+		? [
+			createNumberRow("Thrust Build Time", screamerThrustBuildTime, 1, ScreamerEffect.MAX_THRUST_BUILD_TIME),
+			createNumberRow("Burn Time", screamerBurnTime, ScreamerEffect.MIN_BURN_TIME, ScreamerEffect.MAX_BURN_TIME),
+			createNumberRow("Coast Time", screamerCoastTime, 0, ScreamerEffect.MAX_COAST_TIME),
 			createNumberRow("Randomness", randomness, 0, 100)
 		]
 		: [
@@ -179,7 +192,8 @@ export function openBatteryEffectWindow(effect: BatteryEffect | undefined, onSav
 				]
 			}),
 			...flightRows,
-			checkbox({ text: "Crackle", isChecked: crackle, onChange: value => crackle.set(value), height: 14 }),
+			// A screamer burns out without a crackle
+			...(projectile !== BatteryProjectile.Screamer ? [checkbox({ text: "Crackle", isChecked: crackle, onChange: value => crackle.set(value), height: 14 })] : []),
 			createNumberRow("Trail Density", trailDensity, 0, 1, 0.05),
 			createNumberRow("Trail Width", trailWidth, 0, 10, 0.5),
 			createNumberRow("Trail Length", trailLength, 5, 40, 1),

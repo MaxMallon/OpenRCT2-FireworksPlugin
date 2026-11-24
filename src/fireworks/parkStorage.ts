@@ -21,7 +21,7 @@ import { CometEffect } from "./structures/effects/burstEffects/cometEffect";
 import { FlyingFishEffect } from "./structures/effects/burstEffects/flyingFishEffect";
 import { SingularFishEffect } from "./structures/effects/EmitterEffects/singularFishEffect";
 import { TrailEffect } from "./structures/effects/EmitterEffects/trailEffect";
-import { RocketEffect } from "./structures/effects/EmitterEffects/rocketEffect";
+import { RocketEffect, ScreamerEffect } from "./structures/effects/EmitterEffects/rocketEffect";
 import { TourbillionRisingWispEffect } from "./structures/effects/EmitterEffects/tourbillionRisingWispEffect";
 import { Effect } from "./structures/Effect";
 import { LaunchSite } from "./structures/LaunchSite";
@@ -221,6 +221,8 @@ function decodeKnownEffect(effect: any): Effect {
 			return TourbillionRisingWispEffect.fromParkData(effect);
 		case "RocketEffect":
 			return RocketEffect.fromParkData(effect, decodeEffect);
+		case "ScreamerEffect":
+			return ScreamerEffect.fromParkData(effect);
 		case "FlyingFishEffect":
 			return FlyingFishEffect.fromParkData(effect);
 		case "SingularFishEffect":
