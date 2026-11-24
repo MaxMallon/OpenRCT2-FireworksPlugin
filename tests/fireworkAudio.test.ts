@@ -1,16 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-import { AudioOutput, burstTier, FireworkAudio, FireworkSoundEvent, launchTier, SoundTier, ZoomBand, zoomBand } from "../src/audio/fireworkAudio";
+import { AudioOutput, burstLevel, burstTier, FireworkAudio, FireworkSoundEvent, launchLevel, launchTier, playbackRate, SoundTier, ZoomBand, zoomBand } from "../src/audio/fireworkAudio";
 import { base64ToBytes, readSamples, readWavLayout } from "../src/audio/wav";
 import { makeWav } from "./wavFixtures";
 
 /** A short .wav with a lot of high frequencies, so its muffled variants are clearly quieter. */
 const wav = makeWav(Array.from({ length: 2000 }, (_, index) => (index % 2 === 0 ? 10000 : -10000))).toString("base64");
 
-type TestOutput = AudioOutput & { played: { id: number; position: CoordsXYZ }[]; loaded: string[]; logged: string[] };
+type TestOutput = AudioOutput & { played: { id: number; position: CoordsXYZ; rate: number }[]; loaded: string[]; logged: string[] };
 
 /** Sounds get ids 1, 2, 3...; sounds loaded by the audio class get 101, 102, 103... */
 function output(names: string[], zoom = 0, random = 0, data = wav): TestOutput {
-	const played: { id: number; position: CoordsXYZ }[] = [];
+	const played: { id: number; position: CoordsXYZ; rate: number }[] = [];
 	const loaded: string[] = [];
 	const logged: string[] = [];
 	return {
@@ -18,7 +18,7 @@ function output(names: string[], zoom = 0, random = 0, data = wav): TestOutput {
 		sounds: () => names.map((name, index) => ({ name, id: index + 1, data })),
 		loadSound: base64 => { loaded.push(base64); return 100 + loaded.length; },
 		zoom: () => zoom,
-		play: (id, position) => { played.push({ id, position }); },
+		play: (id, position, rate) => { played.push({ id, position, rate }); },
 		random: () => random,
 		now: () => 0,
 		log: message => { logged.push(message); }
@@ -54,6 +54,35 @@ describe("sound tiers", () => {
 	});
 });
 
+describe("playback rate", () => {
+	it("plays the small end of a tier faster and the big end slower", () => {
+		expect(playbackRate(burstLevel(1), SoundTier.Small, 0.5)).toBeCloseTo(1.08);
+		expect(playbackRate(burstLevel(1.5), SoundTier.Small, 0.5)).toBeCloseTo(1);
+		expect(playbackRate(burstLevel(1.99), SoundTier.Small, 0.5)).toBeCloseTo(0.92, 1);
+		expect(playbackRate(burstLevel(4), burstTier(4), 0.5)).toBeLessThan(playbackRate(burstLevel(3.5), burstTier(3.5), 0.5));
+	});
+
+	it("adds up to 4% either way at random, and stays between 0.88 and 1.12", () => {
+		expect(playbackRate(burstLevel(1.5), SoundTier.Small, 0)).toBeCloseTo(0.96);
+		expect(playbackRate(burstLevel(1.5), SoundTier.Small, 1)).toBeCloseTo(1.04);
+		for (const size of [0, 0.5, 2, 3, 4.5, 6, 20]) {
+			for (const random of [0, 0.5, 1]) {
+				const rate = playbackRate(burstLevel(size), burstTier(size), random);
+				expect(rate).toBeGreaterThanOrEqual(0.88 - 1e-9);
+				expect(rate).toBeLessThanOrEqual(1.12 + 1e-9);
+			}
+		}
+	});
+
+	it("places a launch halfway between its height and its load's size", () => {
+		expect(launchLevel(55, 1.5)).toBeCloseTo(1.5);
+		expect(launchLevel(95, 1.5)).toBeCloseTo(2.5);
+		const rate = playbackRate(launchLevel(115, 0.5), launchTier(115, 0.5), 0.5);
+		expect(rate).toBeGreaterThan(0.88);
+		expect(rate).toBeLessThan(1.12);
+	});
+});
+
 describe("preparing the sounds", () => {
 	it("makes a muffled Mid and a more muffled Far variant of every firework sound, once", () => {
 		const game = output(["burstLarge1", "crowdCheer"]);
@@ -83,7 +112,7 @@ describe("preparing the sounds", () => {
 		audio.playShellLaunch(55, 1.5, at);
 
 		expect(game.loaded).toEqual([]);
-		expect(game.played).toEqual([{ id: 1, position: at }]);
+		expect(game.played).toEqual([{ id: 1, position: at, rate: expect.any(Number) }]);
 	});
 
 	it("does nothing without a main view", () => {
@@ -128,8 +157,9 @@ describe("playing", () => {
 		audio.playShellLaunch(55, 1.5, at);
 		audio.playShellBurst(6, at);
 
-		// Mid variants: launchSmall1 -> 101 (Mid) and 102 (Far), burstHuge1 -> 103 (Mid) and 104 (Far)
-		expect(game.played).toEqual([{ id: 101, position: at }, { id: 103, position: at }]);
+		// Mid variants: launchSmall1 -> 101 (Mid) and 102 (Far), burstHuge1 -> 103 (Mid) and 104 (Far).
+		// The launch is in the middle of Small, the burst at the big end of Huge; random 0 takes 0.04 off both.
+		expect(game.played).toEqual([{ id: 101, position: at, rate: 0.96 }, { id: 103, position: at, rate: 0.88 }]);
 	});
 
 	it("plays nothing without sounds", () => {

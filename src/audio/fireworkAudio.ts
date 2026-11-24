@@ -41,10 +41,42 @@ const sizeTierStarts = [1, 2, 3.25, 4.5];
 /** Where each tier above Tiny starts, by time till stall: the shell presets (55, 75, 95, 115) fall in Small to Huge. */
 const stallTierStarts = [45, 65, 85, 105];
 
+/** How much the playback rate changes across a tier: its small end plays this much faster, its big end this much slower. */
+const tierRateSpread = 0.08;
+/** A random change of the rate either way, so fireworks of the same size do not all sound alike. */
+const randomRateSpread = 0.04;
+
 function tierIndex(value: number, starts: number[]): number {
 	let index = 0;
 	while (index < starts.length && value >= starts[index]) index++;
 	return index;
+}
+
+/** How far a value is through the tiers, ex. 1.5 is halfway through Small. Huge is taken as wide as Large. */
+function tierLevel(value: number, starts: number[]): number {
+	const index = tierIndex(value, starts);
+	const lower = index === 0 ? 0 : starts[index - 1];
+	const upper = index < starts.length ? starts[index] : lower + starts[starts.length - 1] - starts[starts.length - 2];
+	return index + Math.min(1, Math.max(0, (value - lower) / (upper - lower)));
+}
+
+/** How far a load bursting is through the tiers. */
+export function burstLevel(loadSize: number): number {
+	return tierLevel(loadSize, sizeTierStarts);
+}
+
+/** How far a shell being launched is through the tiers: halfway between its height and its load's size. */
+export function launchLevel(timeTillStall: number, loadSize: number): number {
+	return (tierLevel(timeTillStall, stallTierStarts) + tierLevel(loadSize, sizeTierStarts)) / 2;
+}
+
+/**
+ * The playback rate of a sound of the tier, for a firework at the level: a firework at the small end of its tier
+ * plays faster and higher, one at the big end slower and lower, and `random` (0 to 1) adds a little either way.
+ */
+export function playbackRate(level: number, tier: SoundTier, random: number): number {
+	const position = Math.min(1, Math.max(0, level - tiers.indexOf(tier)));
+	return 1 + tierRateSpread * (1 - 2 * position) + randomRateSpread * (2 * random - 1);
 }
 
 /** The tier of a load bursting, from its size. */
@@ -72,7 +104,7 @@ export interface AudioOutput {
 	loadSound(base64Wav: string): number;
 	/** Zoom level of the main view, or undefined without one (a headless server), when nothing is played. */
 	zoom(): number | undefined;
-	play(id: number, position: CoordsXYZ): void;
+	play(id: number, position: CoordsXYZ, rate: number): void;
 	random(): number;
 	now(): number;
 	log(message: string): void;
@@ -83,7 +115,7 @@ const gameAudioOutput: AudioOutput = {
 	loadSound: base64Wav => audio.loadSound(base64Wav),
 	zoom: () => typeof ui === "undefined" ? undefined : ui.mainViewport.zoom,
 	// The audio API is newer than some OpenRCT2 versions the plugin runs on.
-	play: (id, position) => { if (typeof audio !== "undefined") audio.playSound(id, position); },
+	play: (id, position, rate) => { if (typeof audio !== "undefined") audio.playSound(id, position, rate); },
 	random: Math.random,
 	now: () => Date.now(),
 	log: message => console.log(message)
@@ -103,12 +135,12 @@ export class FireworkAudio {
 
 	/** Plays the sound of a shell leaving its launch site. */
 	playShellLaunch(timeTillStall: number, loadSize: number, position: CoordsXYZ): void {
-		this.play(FireworkSoundEvent.Launch, launchTier(timeTillStall, loadSize), position);
+		this.play(FireworkSoundEvent.Launch, launchTier(timeTillStall, loadSize), launchLevel(timeTillStall, loadSize), position);
 	}
 
 	/** Plays the sound of a shell's load bursting. */
 	playShellBurst(loadSize: number, position: CoordsXYZ): void {
-		this.play(FireworkSoundEvent.Burst, burstTier(loadSize), position);
+		this.play(FireworkSoundEvent.Burst, burstTier(loadSize), burstLevel(loadSize), position);
 	}
 
 	/**
@@ -167,11 +199,11 @@ export class FireworkAudio {
 		}
 	}
 
-	private play(event: FireworkSoundEvent, tier: SoundTier, position: CoordsXYZ): void {
+	private play(event: FireworkSoundEvent, tier: SoundTier, level: number, position: CoordsXYZ): void {
 		const zoom = this.output.zoom();
 		if (zoom === undefined) return;
 		const id = this.pickSound(event, tier, zoomBand(zoom));
-		if (id !== undefined) this.output.play(id, position);
+		if (id !== undefined) this.output.play(id, position, playbackRate(level, tier, this.output.random()));
 	}
 
 	private getCatalogue(): Map<string, number[]> {

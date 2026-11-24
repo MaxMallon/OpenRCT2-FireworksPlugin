@@ -1,5 +1,5 @@
-// Reading and writing the embedded sounds at runtime: base64, which the plugin engine has no built-in
-// functions for, and the samples of an uncompressed PCM .wav (8 or 16 bit, as the build checks).
+// Reading and writing the embedded sounds at runtime: base64, done here because the plugin API does not
+// promise atob() and btoa(), and the samples of an uncompressed PCM .wav (8 or 16 bit, as the build checks).
 
 const base64Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 const base64Values: number[] = [];
@@ -26,7 +26,7 @@ export function base64ToBytes(base64: string): Uint8Array {
 }
 
 export function bytesToBase64(bytes: Uint8Array): string {
-	// Joined from pieces: adding to one long string a character at a time is slow in the plugin engine.
+	// Joined from pieces rather than grown one character at a time, which keeps long sounds quick to encode.
 	const pieces: string[] = [];
 	let piece = "";
 	for (let index = 0; index < bytes.length; index += 3) {
