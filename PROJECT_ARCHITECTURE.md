@@ -19,7 +19,7 @@ Excluded:
 
 ## Project At A Glance
 
-The plugin is an OpenRCT2 remote plugin. Rollup starts at [`src/plugin.ts`](src/plugin.ts), which registers metadata and delegates startup to [`src/startup.ts`](src/startup.ts). Startup initializes sprites and sounds, registers runtime callbacks, restores park state, subscribes to OpenRCT2 events, and exposes the editor through the OpenRCT2 UI menu.
+The plugin is an OpenRCT2 remote plugin. Rollup starts at [`src/plugin.ts`](src/plugin.ts), which registers metadata and delegates startup to [`src/startup.ts`](src/startup.ts). Startup registers runtime callbacks, restores park state, subscribes to OpenRCT2 events, and exposes the editor through the OpenRCT2 UI menu.
 
 The authored code has five main layers:
 
@@ -80,11 +80,11 @@ flowchart TD
 ## Bootstrap And Lifecycle
 
 1. [`src/plugin.ts`](src/plugin.ts) registers the plugin with OpenRCT2 and identifies [`startup`](src/startup.ts) as its main function.
-2. [`src/startup.ts`](src/startup.ts) initializes custom sprites and sounds, then the player and show-player callback bridges.
-3. Startup subscribes to `map.resize`, loads the park state, and puts the park's own palette back if the park was stored while the editing palette stood in for it.
+2. [`src/startup.ts`](src/startup.ts) initializes the player and show-player callback bridges.
+3. Startup subscribes to `map.resize` and loads the park state. If a show programme is running or fireworks are still going, it loads the sounds right away (`loadFireworkSounds()`); otherwise they wait for the editor.
 4. Startup subscribes to `map.save`, registers the `Fireworks` menu item, and removes a stale show-news message.
 5. On a first run, the editor and tutorial open automatically. Otherwise, the editor opens from the menu.
-6. The editor routes to either the editor window or the playing-programme window depending on whether a show programme is active.
+6. The editor routes to either the editor window or the playing-programme window depending on whether a show programme is active. Its first opening loads the custom sprites (`loadCustomSprites()`) and the sounds, so a park that never opens a plugin window loads neither.
 7. Runtime loops are driven by OpenRCT2 `interval.tick` and `interval.day` subscriptions. They are disposed when playback or scheduling is stopped.
 
 ```mermaid
@@ -123,7 +123,7 @@ The `map.save` handler in [`src/startup.ts`](src/startup.ts) makes sure a park i
 - `saveParkState()` writes the plugin state into park storage.
 - When a show programme is running, a news message pointing to the plugin download is posted so the park explains itself without the plugin.
 
-A single after-save step, scheduled with `context.setTimeout` (or one `interval.tick` when timeouts are unavailable), removes the news message again and restores the editing palette and cheat. Several saves before that step runs share one run.
+A single after-save step, scheduled with `context.setTimeout`, removes the news message again and restores the editing palette and cheat. Several saves before that step runs share one run.
 
 ## Domain Model
 
@@ -381,7 +381,7 @@ Important runtime boundaries:
 
 - **Tier.** A burst's tier (Tiny, Small, Medium, Large, Huge) follows the load size, with the S, M, L and XL presets in Small to Huge. A launch's tier is halfway between the load size and the time till stall, with the shell presets 55, 75, 95 and 115 in Small to Huge.
 - **Band.** The main view's zoom picks Near (zoom 0 or closer), Mid (1) or Far (2 and further).
-- **Sound.** Sounds are found by name among the loaded sounds: `<launch|burst><Tier><number>`, such as `launchSmall1` or `burstHuge2`. The file itself is the Near variant. When the plugin starts, `initFireworkAudio()` makes the Mid and Far variants from it with a lowpass filter (cutoffs 4000 Hz and 1500 Hz, two passes each), so a far away firework sounds muffled without needing files of its own, and logs how long that took. One of the matching sounds is picked at random and played at the position. Without a sound for that tier and band, the nearest band of the same tier is used, then the nearest tier, so a partial set still plays. Without any, or without a main view (a headless server), nothing is played.
+- **Sound.** Sounds are found by name among the loaded sounds: `<launch|burst><Tier><number>`, such as `launchSmall1` or `burstHuge2`. The file itself is the Near variant. `loadFireworkSounds()` loads the sounds and makes the Mid and Far variants from it with a lowpass filter (cutoffs 4000 Hz and 1500 Hz, two passes each), so a far away firework sounds muffled without needing files of its own, and logs how long that took. It runs once: at startup when a show programme is running or fireworks are still going, otherwise when the editor first opens; a firework played before then loads them first. One of the matching sounds is picked at random and played at the position. Without a sound for that tier and band, the nearest band of the same tier is used, then the nearest tier, so a partial set still plays. Without any, or without a main view (a headless server), nothing is played.
 - **Rate.** The sound is played faster or slower to fit the firework within its tier: from 1.08 at the tier's small end to 0.92 at its big end, plus up to 4% either way at random, so fireworks of the same size do not all sound alike. A launch takes its place halfway between its height and its load's size, like its tier.
 - **Filtering.** [`wav.ts`](src/audio/wav.ts) decodes and encodes base64, as the plugin API does not promise `atob()` and `btoa()`, and reads and replaces the samples of an 8 or 16 bit PCM `.wav`, keeping every other chunk. [`lowpass.ts`](src/audio/lowpass.ts) runs a second-order (biquad) lowpass over each channel. A file that cannot be read this way is only played as itself.
 
@@ -719,8 +719,8 @@ Effect editor windows:
 
 ### Assets
 
-- [`src/img/images.ts`](src/img/images.ts): the `ImageMoniker` enum, sprite allocation, and coloured effect sprites used by the editor and effects. The PNG files sit beside it, with effect icons under `src/img/effects/`.
-- [`src/audio/sounds.ts`](src/audio/sounds.ts): the `SoundMoniker` enum and sound loading. No sounds are defined yet.
+- [`src/img/images.ts`](src/img/images.ts): the `ImageMoniker` enum, sprite allocation (once, on first use), and coloured effect sprites used by the editor and effects. The PNG files sit beside it, with effect icons under `src/img/effects/`.
+- [`src/audio/sounds.ts`](src/audio/sounds.ts): the `SoundMoniker` enum and sound loading (once, through `loadFireworkSounds()`). No sounds are defined yet.
 - [`src/audio/fireworkAudio.ts`](src/audio/fireworkAudio.ts): picks and plays the launch and burst sounds. See [Firework Sounds](#firework-sounds).
 - [`src/audio/wav.ts`](src/audio/wav.ts) and [`src/audio/lowpass.ts`](src/audio/lowpass.ts): base64, `.wav` samples and the lowpass filter for the far away variants.
 

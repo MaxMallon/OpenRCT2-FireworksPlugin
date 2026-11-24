@@ -13,15 +13,17 @@ type SoundStringNames = keyof typeof SoundMoniker;
 const wavToBase64 = soundData as Record<SoundStringNames, string>;
 
 const soundMap: number[] = [];
+let soundsLoaded = false;
 
 /**
- * Call this function once to load the custom sounds, next to initCustomSprites().
+ * Loads the custom sounds into the game, the first time it is called; later calls do nothing.
  * Does nothing when this OpenRCT2 has no audio API.
  */
-export const initCustomSounds = (): void => {
-    if (typeof audio === "undefined") {
+export const loadCustomSounds = (): void => {
+    if (soundsLoaded || typeof audio === "undefined") {
         return;
     }
+    soundsLoaded = true;
     // In SoundMoniker order, so customSoundFor() can index by the enum value.
     for (let i = 0; SoundMoniker[i] !== undefined; i++) {
         soundMap[i] = audio.loadSound(wavToBase64[SoundMoniker[i] as SoundStringNames]);

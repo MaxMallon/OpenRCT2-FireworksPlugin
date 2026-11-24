@@ -1,14 +1,12 @@
 import { showFireworksWindow } from "./ui/fireworksEditorWindow";
 import { loadParkState, saveParkState, showPositionTarget, getHasSeenTutorial, setHasSeenTutorial } from "./fireworks/persistent";
-import { initCustomSprites } from "./img/images";
 import { AddNewsMessage, RemoveNewsMessageIfMessageCorrect, resumeEditingPaletteAfterSave, suspendEditingPaletteForSave } from "./fireworks/helpers";
-import { initPlayerCallbacks } from "./fireworks/fireworksEffectsPlayer";
+import { initPlayerCallbacks, isFireworksActivityInProgress } from "./fireworks/fireworksEffectsPlayer";
 import { initShowPlayerCallbacks, isShowProgrammeRunning } from "./fireworks/showPlayer";
 import { UpdateLaunchSiteMapResize } from "./fireworks/persistent";
 import { openTutorialWindow } from "./ui/tutorialWindow";
 import { downloadURL } from "./pluginInfo";
-import { initCustomSounds } from "./audio/sounds";
-import { initFireworkAudio } from "./audio/fireworkAudio";
+import { loadFireworkSounds } from "./audio/fireworkAudio";
 
 // The player's own setting of the cheat, captured while the plugin holds it switched on; undefined when not held.
 let specialColourSchemesBeforeHold: boolean | undefined = undefined;
@@ -119,14 +117,16 @@ function onMapSave()
 
 export function startup()
 {
-	initCustomSprites();
-	initCustomSounds();
-	initFireworkAudio();
 	initPlayerCallbacks();
 	initShowPlayerCallbacks();
 	
 	context.subscribe("map.resize", (e: MapChangeSizeArgs) => UpdateLaunchSiteMapResize(e.shiftX, e.shiftY));
 	loadParkState();
+	// Sounds are loaded when the editor first opens, unless the park is already playing fireworks.
+	if (isShowProgrammeRunning() || isFireworksActivityInProgress())
+	{
+		loadFireworkSounds();
+	}
 
 	if (typeof context !== "undefined")
 	{

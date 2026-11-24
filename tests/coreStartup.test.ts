@@ -7,15 +7,18 @@ const mocks = vi.hoisted(() => ({
 	saveParkState: vi.fn(),
 	addNews: vi.fn(),
 	removeNews: vi.fn(),
-	resumePalette: vi.fn()
+	resumePalette: vi.fn(),
+	loadSounds: vi.fn(),
+	fireworksActive: false
 }));
 
 vi.mock("../src/ui/fireworksEditorWindow", () => ({ showFireworksWindow: () => {} }));
 vi.mock("../src/ui/tutorialWindow", () => ({ openTutorialWindow: () => {} }));
-vi.mock("../src/img/images", () => ({ initCustomSprites: () => {} }));
-vi.mock("../src/audio/sounds", () => ({ initCustomSounds: () => {} }));
-vi.mock("../src/audio/fireworkAudio", () => ({ initFireworkAudio: () => {} }));
-vi.mock("../src/fireworks/fireworksEffectsPlayer", () => ({ initPlayerCallbacks: () => {} }));
+vi.mock("../src/audio/fireworkAudio", () => ({ loadFireworkSounds: mocks.loadSounds }));
+vi.mock("../src/fireworks/fireworksEffectsPlayer", () => ({
+	initPlayerCallbacks: () => {},
+	isFireworksActivityInProgress: () => mocks.fireworksActive
+}));
 vi.mock("../src/fireworks/showPlayer", () => ({
 	initShowPlayerCallbacks: () => {},
 	isShowProgrammeRunning: () => mocks.showRunning
@@ -54,6 +57,8 @@ describe("startup save handling and cheat toggle", () => {
 		mocks.addNews.mockReset();
 		mocks.removeNews.mockReset();
 		mocks.resumePalette.mockReset();
+		mocks.loadSounds.mockReset();
+		mocks.fireworksActive = false;
 		hooks = {};
 		timeouts = [];
 		cheatsStub = { allowSpecialColourSchemes: false };
@@ -73,6 +78,21 @@ describe("startup save handling and cheat toggle", () => {
 	});
 	afterEach(() => {
 		vi.unstubAllGlobals();
+	});
+
+	it("loads the sounds at startup only when a show programme runs or fireworks are still going", async () => {
+		// beforeEach started with a show programme running
+		expect(mocks.loadSounds).toHaveBeenCalledTimes(1);
+
+		const cases: [boolean, boolean, number][] = [[false, false, 0], [false, true, 1], [true, false, 1]];
+		for (const [showRunning, fireworksActive, loads] of cases) {
+			mocks.loadSounds.mockReset();
+			mocks.showRunning = showRunning;
+			mocks.fireworksActive = fireworksActive;
+			vi.resetModules();
+			(await import("../src/startup")).startup();
+			expect(mocks.loadSounds).toHaveBeenCalledTimes(loads);
+		}
 	});
 
 	it("posts one news message for saves that follow each other directly and removes it once", () => {

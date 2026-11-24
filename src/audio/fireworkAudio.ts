@@ -1,5 +1,5 @@
 import { lowpassWavBase64 } from "./lowpass";
-import { customSounds } from "./sounds";
+import { customSounds, loadCustomSounds } from "./sounds";
 
 // Sounds of shells being launched and bursting. A sound is chosen by how big the firework is (its tier)
 // and how far the view is zoomed out (its band), from the loaded sounds named <event><Tier><number>,
@@ -111,7 +111,7 @@ export interface AudioOutput {
 }
 
 const gameAudioOutput: AudioOutput = {
-	sounds: customSounds,
+	sounds: () => { loadCustomSounds(); return customSounds(); },
 	loadSound: base64Wav => audio.loadSound(base64Wav),
 	zoom: () => typeof ui === "undefined" ? undefined : ui.mainViewport.zoom,
 	// The audio API is newer than some OpenRCT2 versions the plugin runs on.
@@ -170,8 +170,9 @@ export class FireworkAudio {
 	}
 
 	/**
-	 * Sorts the loaded firework sounds by event, tier and band, and makes their Mid and Far variants.
-	 * Called once when the plugin starts, so the filtering does not happen during a show; logs how long it took.
+	 * Loads the sounds, sorts the firework sounds by event, tier and band, and makes their Mid and Far variants;
+	 * only the first time. Done before a show where possible (see loadFireworkSounds()), so the filtering does not
+	 * happen during one; a sound played before then still prepares first. Logs how long it took.
 	 * Does nothing without a main view (a headless server), where no sound is played.
 	 */
 	prepare(): void {
@@ -215,7 +216,10 @@ export class FireworkAudio {
 /** The firework sounds of the game. */
 export const fireworkAudio = new FireworkAudio();
 
-/** Call once when the plugin starts, after initCustomSounds(). */
-export function initFireworkAudio(): void {
+/**
+ * Loads the sounds and makes the far away variants of the firework sounds, the first time it is called.
+ * Called when the plugin starts with a show or fireworks still going, and otherwise when the editor first opens.
+ */
+export function loadFireworkSounds(): void {
 	fireworkAudio.prepare();
 }
