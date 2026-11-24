@@ -4,6 +4,7 @@ import { ColourOverridable, LoadColours } from "../../ColourStructures";
 import { SpawnLight } from "../../../particleSpawner";
 import { BurstEffect, ColourOverrideResolver, EffectType, Effect } from "../../Effect";
 import { GetColouredEffectSprite, sprite } from "../../../../img/images";
+import { fireworkAudio } from "../../../../audio/fireworkAudio";
 
 export class SprayEffect extends BurstEffect {
 	constructor(public amount: number, extraLongevity: number) {
@@ -44,7 +45,8 @@ export class SprayEffectFromGround extends SprayEffect {
 		const cosTilt = Math.cos(tiltRad);
 		const sinAz = Math.sin(azimuthRad);
 		const cosAz = Math.cos(azimuthRad);
-		
+
+		if (this.amount > 0) fireworkAudio.playSmallLaunch(this.timeTillStall, posOri);
 		for (let i = 0; i < this.amount; i++) {
 			// Sample a random deviation within a cone around the spray axis in local space.
 			const devTilt = Math.random() * spreadRad;

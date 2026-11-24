@@ -26,6 +26,10 @@ vi.mock("../src/fireworks/helpers", async importOriginal => {
 	return { ...actual, getEntityOrientation: () => ({ ...state.orientation }) };
 });
 
+vi.mock("../src/audio/fireworkAudio", () => ({
+	fireworkAudio: { playShellLaunch: () => {}, playSmallLaunch: () => {}, playShellBurst: () => {}, playCrackle: () => {}, playRocketLaunch: () => {}, playScreamer: () => {} }
+}));
+
 vi.mock("../src/img/images", () => ({
 	GetColouredEffectSprite: () => 0,
 	sprite: () => ""

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cloneEffect } from "../src/fireworks/cloneHelpers";
 import { ColourOverridable, LoadColours } from "../src/fireworks/structures/ColourStructures";
-import { GroundEffect, Shell } from "../src/fireworks/structures/Firework";
+import { GroundEffect, Shell, ShotHeadType } from "../src/fireworks/structures/Firework";
 import { Load } from "../src/fireworks/structures/Load";
 import { ShellLoad } from "../src/fireworks/structures/ShellLoad";
 import { CometEffect } from "../src/fireworks/structures/effects/burstEffects/cometEffect";
@@ -14,6 +14,7 @@ import { SprayEffectFromAir, SprayEffectFromGround } from "../src/fireworks/stru
 import { SprayFanEffect } from "../src/fireworks/structures/effects/burstEffects/sprayFanEffect";
 import { StarEffect } from "../src/fireworks/structures/effects/burstEffects/starEffect";
 import { CrackleEffect } from "../src/fireworks/structures/effects/EmitterEffects/crackleEffect";
+import { MicroBurstEffect } from "../src/fireworks/structures/effects/burstEffects/microBurstEffect";
 import { FountainEffect, FountainEffectPhase } from "../src/fireworks/structures/effects/EmitterEffects/fountainEffect";
 import { RocketEffect, ScreamerEffect } from "../src/fireworks/structures/effects/EmitterEffects/rocketEffect";
 import { EffectType } from "../src/fireworks/structures/Effect";
@@ -32,7 +33,8 @@ const state = vi.hoisted(() => ({
 	crackleSound: vi.fn(),
 	rocketSound: vi.fn(),
 	burstSound: vi.fn(),
-	screamerSound: vi.fn()
+	screamerSound: vi.fn(),
+	smallLaunchSound: vi.fn()
 }));
 
 vi.mock("../src/img/images", () => ({
@@ -53,7 +55,7 @@ vi.mock("../src/fireworks/particleSpawner", () => ({
 }));
 
 vi.mock("../src/audio/fireworkAudio", () => ({
-	fireworkAudio: { playCrackle: state.crackleSound, playRocketLaunch: state.rocketSound, playShellBurst: state.burstSound, playScreamer: state.screamerSound }
+	fireworkAudio: { playCrackle: state.crackleSound, playRocketLaunch: state.rocketSound, playShellBurst: state.burstSound, playScreamer: state.screamerSound, playSmallLaunch: state.smallLaunchSound }
 }));
 
 vi.mock("../src/fireworks/fireworksEffectsPlayer", () => ({
@@ -517,5 +519,60 @@ describe("load size", () => {
 		expect(new Load([new CrackleEffect(20, 3, 3, 1, 1, 0)]).getSize()).toBe(3);
 		expect(new Load([new PrecisionBurstEffect([])]).getSize()).toBe(Load.defaultSize);
 		expect(new Load([]).getSize()).toBe(Load.defaultSize);
+	});
+
+	it("adds up micro bursts, as several sound like one bigger burst", () => {
+		const colours = new LoadColours();
+		const microBursts = (count: number) => Array.from({ length: count }, () => new MicroBurstEffect(colours, 3));
+		expect(new Load(microBursts(1)).getSize()).toBeCloseTo(0.4);
+		expect(new Load(microBursts(5)).getSize()).toBeCloseTo(2);
+		expect(new Load([...microBursts(5), new StarEffect(50, 4, 10, colours, 20)]).getSize()).toBe(4);
+	});
+});
+
+describe("bursting with a bang", () => {
+	it("is what a load does unless it is empty or holds only crackles", () => {
+		const colours = new LoadColours();
+		expect(new Load([]).hasBurst()).toBe(false);
+		expect(new Load([new CrackleEffect(20, 3, 3, 1, 1, 0), new CrackleEffect(20, 2, 3, 1, 1, 0)]).hasBurst()).toBe(false);
+		expect(new Load([new CrackleEffect(20, 3, 3, 1, 1, 0), new MicroBurstEffect(colours, 3)]).hasBurst()).toBe(true);
+	});
+
+	it("is not what a rocket with a crackle payload does", () => {
+		state.burstSound.mockClear();
+		const rocket = new RocketEffect(new LoadColours([], "", false, "solid", { head: 1, trail1: 2, trail2: 3 }), 10, 40, 40, new CrackleEffect(20, 3, 3, 1, 1, 0));
+		rocket.Make(origin, still);
+		const flight = rocket.timeLeft;
+		for (let tick = 0; tick < flight; tick++) rocket.Make(origin, still);
+
+		expect(rocket.timeLeft).toBe(0);
+		expect(state.burstSound).not.toHaveBeenCalled();
+	});
+});
+
+describe("launch sounds of comets and sprays", () => {
+	it("marks the comets of comet mines, comet fans and batteries", () => {
+		const cometColours = new LoadColours([], "", false, "solid", { head: 1, trail1: 2, trail2: 3 });
+		const launched: Shell[] = [];
+		const light = vi.spyOn(Shell.prototype, "Light").mockImplementation(function (this: Shell) { launched.push(this); });
+
+		new CometEffect(0, cometColours, 50, 0.5, 3, 0, 0).Make(origin, still);
+		light.mockRestore();
+		const fanShot = new CometFanEffect(cometColours, 0, 50).buildRuntimeItem(0, origin) as Shell;
+		const batteryShot = new BatteryEffect(cometColours).buildRuntimeItem(0, origin) as Shell;
+
+		expect(launched[0].isComet).toBe(true);
+		expect(fanShot.isComet).toBe(true);
+		expect(batteryShot.isComet).toBe(true);
+		expect(Shell.fromGround("", new ShellLoad(""), [], ShotHeadType.Big, false, 0.5, 3, origin).isComet).toBe(false);
+	});
+
+	it("plays a small launch for a spray mine with particles", () => {
+		state.smallLaunchSound.mockClear();
+		new SprayEffectFromGround(20, 0, 0, 40, 0.8, 0, 1).Make(origin, still);
+		new SprayEffectFromGround(0, 0, 0, 40, 0.8, 0, 1).Make(origin, still);
+
+		expect(state.smallLaunchSound).toHaveBeenCalledTimes(1);
+		expect(state.smallLaunchSound).toHaveBeenCalledWith(40, origin);
 	});
 });

@@ -23,11 +23,12 @@ const state = vi.hoisted(() => ({
 	skipped: vi.fn(),
 	launchSound: vi.fn(),
 	burstSound: vi.fn(),
+	smallLaunchSound: vi.fn(),
 	entities: new Map<number, unknown>()
 }));
 
 vi.mock("../src/audio/fireworkAudio", () => ({
-	fireworkAudio: { playShellLaunch: state.launchSound, playShellBurst: state.burstSound }
+	fireworkAudio: { playShellLaunch: state.launchSound, playShellBurst: state.burstSound, playSmallLaunch: state.smallLaunchSound }
 }));
 
 vi.mock("../src/img/images", () => ({
@@ -118,6 +119,7 @@ describe("fireworks playback robustness", () => {
 		state.skipped.mockReset();
 		state.launchSound.mockReset();
 		state.burstSound.mockReset();
+		state.smallLaunchSound.mockReset();
 		state.spawn.mockReset().mockImplementation(() => particle(nextId++));
 		vi.stubGlobal("map", { getEntity: (id: number) => state.entities.get(id) });
 		vi.stubGlobal("context", { subscribe: () => ({ dispose: () => {} }) });
@@ -219,6 +221,26 @@ describe("fireworks playback robustness", () => {
 
 		expect(state.launchSound).toHaveBeenCalledTimes(1);
 		expect(state.launchSound).toHaveBeenCalledWith(20, Load.defaultSize, { x: 10, y: 20, z: 30 });
+	});
+
+	it("plays the small launch sound for a comet, with its height", () => {
+		const comet = shell("Comet");
+		comet.isComet = true;
+		state.shells.set("Comet", comet);
+		AddFireworksPlayer(new Sequence("show", [entry("Comet", SequenceItemType.Shell)]));
+
+		FireWorksLoop();
+
+		expect(state.smallLaunchSound).toHaveBeenCalledWith(20, { x: 10, y: 20, z: 30 });
+		expect(state.launchSound).not.toHaveBeenCalled();
+	});
+
+	it("plays no burst sound for a load that is empty or holds only crackles", () => {
+		AddFireworkToExplode(new ShellLoad("", 1, particle(9, 40), new Load([])));
+
+		MakeLaunchedFireworks();
+
+		expect(state.burstSound).not.toHaveBeenCalled();
 	});
 
 	it("plays no launch sound for a shell that another effect bursts out in the air", () => {

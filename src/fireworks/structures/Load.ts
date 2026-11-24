@@ -1,5 +1,5 @@
 import { ValidationContext, ValidationIssue } from "../usageChecker";
-import { Effect } from "./Effect";
+import { Effect, EffectType } from "./Effect";
 import { PersistentDataObject } from "./PersistentDataObject";
 import type { Reference } from "./Reference";
 import { readName } from "../naming";
@@ -15,6 +15,8 @@ export class Load extends PersistentDataObject {
 
 	/** The size of a load whose effects have no size of their own: the M preset. */
 	static readonly defaultSize = 2.5;
+	/** How much each micro burst adds to the size: one pops like the smallest burst, five together sound like S to M. */
+	static readonly microBurstSize = 0.4;
 
 	constructor(public effects: Effect[] = [], public name: string = "") {
 		super();
@@ -60,10 +62,28 @@ export class Load extends PersistentDataObject {
 		return false;
 	}
 
-	/** How big the load bursts: its largest effect, on the scale of the effects' Size setting (about 1 to 6). */
+	/**
+	 * How big the load bursts: its largest effect, on the scale of the effects' Size setting (about 1 to 6).
+	 * Micro bursts add up, as several of them sound like one bigger burst.
+	 */
 	getSize(): number {
-		const sizes = this.effects.map(effect => effect.getSize()).filter((size): size is number => size !== undefined);
+		const sizes: number[] = [];
+		let microBursts = 0;
+		for (const effect of this.effects) {
+			if (effect.type === EffectType.MicroBurst) {
+				microBursts++;
+				continue;
+			}
+			const size = effect.getSize();
+			if (size !== undefined) sizes.push(size);
+		}
+		if (microBursts > 0) sizes.push(microBursts * Load.microBurstSize);
 		return sizes.length > 0 ? Math.max(...sizes) : Load.defaultSize;
+	}
+
+	/** Whether the load bursts with a bang: not when it is empty, like a comet's, or holds only crackles. */
+	hasBurst(): boolean {
+		return this.effects.some(effect => effect.type !== EffectType.Crackle);
 	}
 
 	/** Estimated number of ticks until every effect in this load has finished. */

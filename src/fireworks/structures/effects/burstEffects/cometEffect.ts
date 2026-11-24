@@ -25,6 +25,7 @@ export class CometEffect extends BurstEffect {
 
 		let shotColours = new ShellColours(this.colours.getColour("head"), this.colours.getColour("trail1"), this.colours.getColour("trail2"));
 		const shot = Shell.fromGround("", new ShellLoad("", ShellLoad.explodeAtEnd, undefined, new Load([])), [], ShotHeadType.Big, true, this.trailDensity, this.trailWidth, posOri, shotColours, this.timeTillStall, this.extraLongevity + this.timeTillStall * 1.5, this.azimuth, this.tilt, 0, 0, 0, false, this.trailLength);
+		shot.isComet = true;
 		shot.Light();
 		return undefined;
 	}

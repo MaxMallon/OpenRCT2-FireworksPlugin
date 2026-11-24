@@ -139,5 +139,6 @@ export function cloneShellBlueprint(shell: Shell): Shell
 		shell.trailLength
 	);
 	if (shell.positionOffset) clone.positionOffset = { x: shell.positionOffset.x, y: shell.positionOffset.y, z: shell.positionOffset.z };
+	clone.isComet = shell.isComet;
 	return clone;
 }

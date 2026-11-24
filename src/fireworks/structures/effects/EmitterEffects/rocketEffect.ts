@@ -277,7 +277,8 @@ export class RocketEffect extends EmitterEffect
 				: this.particle.acceleration;
 			const burstPosition = { x: this.posX, y: this.posY, z: this.posZ };
 			// Sounds like a shell's load holding just the payload
-			if (this.payload) fireworkAudio.playShellBurst(new Load([this.payload]).getSize(), burstPosition);
+			const payloadLoad = new Load(this.payload ? [this.payload] : []);
+			if (payloadLoad.hasBurst()) fireworkAudio.playShellBurst(payloadLoad.getSize(), burstPosition);
 			if (this.payload instanceof EmitterEffect) {
 				const emitter = cloneEffect(this.payload) as EmitterEffect;
 				emitter.position = burstPosition;

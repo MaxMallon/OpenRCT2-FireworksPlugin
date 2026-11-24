@@ -74,6 +74,12 @@ export function launchLevel(timeTillStall: number, loadSize: number): number {
 	return (tierLevel(timeTillStall, stallTierStarts) + tierLevel(loadSize, sizeTierStarts)) / 2;
 }
 
+/** How far a comet or spray being launched is through the tiers, by its height, kept within Small and Medium. */
+export function smallLaunchLevel(timeTillStall: number): number {
+	const small = tiers.indexOf(SoundTier.Small);
+	return Math.min(small + 1.999, Math.max(small, tierLevel(timeTillStall, stallTierStarts)));
+}
+
 /**
  * The playback rate of a sound of the tier, for a firework at the level: a firework at the small end of its tier
  * plays faster and higher, one at the big end slower and lower, and `random` (0 to 1) adds a little either way.
@@ -142,12 +148,32 @@ export class FireworkAudio {
 	private catalogue: Map<string, number[]> | undefined;
 	/** The tick a crackle sound was last played in. */
 	private lastCrackleTick: number | undefined;
+	/** Where small launch sounds were played in the tick of lastSmallLaunchTick. */
+	private smallLaunchesThisTick: string[] = [];
+	private lastSmallLaunchTick: number | undefined;
 
 	constructor(private readonly output: AudioOutput = gameAudioOutput) {}
 
 	/** Plays the sound of a shell leaving its launch site. */
 	playShellLaunch(timeTillStall: number, loadSize: number, position: CoordsXYZ): void {
 		this.play(FireworkSoundEvent.Launch, launchTier(timeTillStall, loadSize), launchLevel(timeTillStall, loadSize), position);
+	}
+
+	/**
+	 * Plays the launch of a comet or spray: Small or Medium, by how high it flies. Launches from the same spot in the
+	 * same tick, like the layers of a spray fan or the comets of a fan from one site, play one sound together.
+	 */
+	playSmallLaunch(timeTillStall: number, position: CoordsXYZ): void {
+		const tick = this.output.tick();
+		if (tick !== this.lastSmallLaunchTick) {
+			this.lastSmallLaunchTick = tick;
+			this.smallLaunchesThisTick = [];
+		}
+		const spot = `${Math.round(position.x)},${Math.round(position.y)},${Math.round(position.z)}`;
+		if (this.smallLaunchesThisTick.indexOf(spot) >= 0) return;
+		this.smallLaunchesThisTick.push(spot);
+		const level = smallLaunchLevel(timeTillStall);
+		this.play(FireworkSoundEvent.Launch, tiers[Math.floor(level)], level, position);
 	}
 
 	/** Plays the sound of a shell's load bursting. */

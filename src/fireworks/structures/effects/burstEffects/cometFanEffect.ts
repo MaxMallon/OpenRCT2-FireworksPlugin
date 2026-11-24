@@ -28,6 +28,7 @@ export class CometFanEffect extends FanEffect {
 	protected override createShot(index: number, shotCount: number, position: string | CoordsXYZ, offset: CoordsXYZ | undefined, azimuth: number, tilt: number, timeTillStall: number): Firework | undefined {
 		const shell = Shell.fromGround("", new ShellLoad("", ShellLoad.explodeAtEnd, undefined, new Load([])), [], ShotHeadType.Big, true, this.trailDensity, this.trailWidth, position, this.coloursForShot(index, shotCount), timeTillStall, this.extraLongevity + timeTillStall * 1.5, azimuth, tilt, 0, 0, 0, false, this.trailLength);
 		shell.positionOffset = offset;
+		shell.isComet = true;
 		return shell;
 	}
 

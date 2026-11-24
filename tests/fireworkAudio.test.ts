@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { AudioOutput, burstLevel, burstTier, FireworkAudio, FireworkSoundEvent, launchLevel, launchTier, playbackRate, SoundTier, ZoomBand, zoomBand } from "../src/audio/fireworkAudio";
+import { AudioOutput, burstLevel, burstTier, FireworkAudio, FireworkSoundEvent, launchLevel, launchTier, playbackRate, smallLaunchLevel, SoundTier, ZoomBand, zoomBand } from "../src/audio/fireworkAudio";
 import { base64ToBytes, readSamples, readWavLayout } from "../src/audio/wav";
 import { makeWav } from "./wavFixtures";
 
@@ -201,6 +201,25 @@ describe("playing", () => {
 		audio.playScreamer(at);
 
 		expect(game.played).toEqual([{ id: 2, position: at, rate: 0.96 }]);
+	});
+
+	it("launches comets and sprays as Small or Medium by their height, once per spot and tick", () => {
+		expect(smallLaunchLevel(10)).toBe(1);
+		expect(smallLaunchLevel(55)).toBeCloseTo(1.5);
+		expect(smallLaunchLevel(75)).toBeCloseTo(2.5);
+		expect(smallLaunchLevel(200)).toBeLessThan(3);
+
+		const game = output(["launchTiny1", "launchSmall1", "launchMedium1", "launchHuge1"]);
+		const audio = prepared(game);
+		const elsewhere = { x: 5, y: 6, z: 7 };
+
+		audio.playSmallLaunch(10, at);
+		audio.playSmallLaunch(10, at);
+		audio.playSmallLaunch(200, elsewhere);
+		game.ticks++;
+		audio.playSmallLaunch(10, at);
+
+		expect(game.played.map(sound => sound.id)).toEqual([2, 3, 2]);
 	});
 
 	it("is an error to play a sound before the sounds are loaded", () => {

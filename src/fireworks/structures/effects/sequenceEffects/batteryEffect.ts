@@ -239,6 +239,7 @@ export class BatteryEffect extends SequenceProducingEffect {
 		const load = new Load(this.hasCrackle ? [this.makeCrackle(shotColours.headColour.colour)] : []);
 		const shell = Shell.fromGround("", new ShellLoad("", ShellLoad.explodeAtEnd, undefined, load), [], ShotHeadType.Big, true, this.trailDensity, this.trailWidth, position, shotColours, this.timeTillStall, this.extraLongevity + this.timeTillStall * 1.5, azimuth, tilt, this.randomness, 0, 0, false, this.trailLength);
 		shell.positionOffset = offset;
+		shell.isComet = true;
 		return shell;
 	}
 
