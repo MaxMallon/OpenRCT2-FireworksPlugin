@@ -13,6 +13,6 @@ registerPlugin({
 	 * version.
 	 * @see https://github.com/OpenRCT2/OpenRCT2/blob/v0.5.0/src/openrct2/scripting/ScriptEngine.h#L45
 	 */
-	targetApiVersion: 122,
+	targetApiVersion: 127,
 	main: startup,
 });

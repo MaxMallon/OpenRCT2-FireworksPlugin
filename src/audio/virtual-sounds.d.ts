@@ -5,20 +5,30 @@ declare module "virtual:sounds" {
 }
 
 /**
- * Not in @openrct2/types (checked up to 0.5.7). Assumed signature: takes the base64 of an
- * 8 or 16 bit PCM .wav and returns the id of the loaded sound. Adjust this to the real API.
+ * The plugin audio API, which is not in @openrct2/types yet. Copied from the openrct2.d.ts of the OpenRCT2 build
+ * that has it; replace it with the types package once that has the API.
  */
 interface Audio {
-	loadSound(base64Wav: string): number;
-
 	/**
 	 * Plays a built-in sound effect, or a sound loaded with loadSound().
-	 * @param sound The name of a built-in sound (e.g. "scream_1"), or an id returned by loadSound().
+	 * @param sound The name of a built-in sound (e.g. "scream_1"), or a handle returned by loadSound().
 	 * @param position Optional world position. If given, the volume and pan are set from the position at the
 	 * moment the sound starts. They are not updated afterwards.
 	 * @param rate Optional playback rate, where 1 is normal speed. Defaults to 1. Cannot be changed once playing.
+	 * @param volume Optional volume multiplier from 0 to 4, where 1 is normal. Applied after any position-based
+	 * volume and capped at the maximum volume, so values above 1 only boost sounds that were attenuated.
 	 */
-	playSound(sound: string | number, position?: CoordsXYZ | null, rate?: number): void;
+	playSound(sound: string | number, position?: CoordsXYZ | null, rate?: number, volume?: number): void;
+
+	/**
+	 * Loads a sound effect from base64 encoded PCM WAV data (8 or 16 bit).
+	 * The sound is freed automatically when the plugin stops.
+	 * @returns A handle that can be passed to playSound().
+	 */
+	loadSound(base64Wav: string): number;
+
+	/** Frees a sound loaded with loadSound(). */
+	freeSound(handle: number): void;
 }
 
 declare var audio: Audio;

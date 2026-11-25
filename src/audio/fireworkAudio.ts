@@ -94,6 +94,15 @@ export function burstTier(loadSize: number): SoundTier {
 	return tiers[tierIndex(loadSize, sizeTierStarts)];
 }
 
+/** How many times the loudest sound (the top of the Huge tier) is played at once by default. */
+export const defaultMaxAmpCopies = 10;
+
+/** How many copies of a sound to play at once: 1 for the quietest, up to maxCopies for the biggest, by level. */
+export function ampCopies(level: number, maxCopies: number): number {
+	const share = Math.min(1, Math.max(0, level / tiers.length));
+	return Math.max(1, Math.round(1 + share * (Math.floor(maxCopies) - 1)));
+}
+
 /** The tier of a shell being launched: halfway between how high it flies and how big its load is. */
 export function launchTier(timeTillStall: number, loadSize: number): SoundTier {
 	const index = Math.round((tierIndex(timeTillStall, stallTierStarts) + tierIndex(loadSize, sizeTierStarts)) / 2);
@@ -114,7 +123,8 @@ export interface AudioOutput {
 	loadSound(base64Wav: string): number;
 	/** Zoom level of the main view, or undefined without one (a headless server), when nothing is played. */
 	zoom(): number | undefined;
-	play(id: number, position: CoordsXYZ, rate: number): void;
+	/** Plays the sound `copies` times at once, which makes it louder. */
+	play(id: number, position: CoordsXYZ, rate: number, copies: number): void;
 	random(): number;
 	/** The game tick, to tell which crackles start together. */
 	tick(): number;
@@ -126,8 +136,7 @@ const gameAudioOutput: AudioOutput = {
 	sounds: () => { loadCustomSounds(); return customSounds(); },
 	loadSound: base64Wav => audio.loadSound(base64Wav),
 	zoom: () => typeof ui === "undefined" ? undefined : ui.mainViewport.zoom,
-	// The audio API is newer than some OpenRCT2 versions the plugin runs on.
-	play: (id, position, rate) => { if (typeof audio !== "undefined") audio.playSound(id, position, rate); },
+	play: (id, position, rate, copies) => { for (let i = 0; i < copies; i++) { audio.playSound(id, position, rate, 4); } },
 	random: Math.random,
 	tick: () => date.ticksElapsed,
 	now: () => Date.now(),
@@ -152,7 +161,8 @@ export class FireworkAudio {
 	private smallLaunchesThisTick: string[] = [];
 	private lastSmallLaunchTick: number | undefined;
 
-	constructor(private readonly output: AudioOutput = gameAudioOutput) {}
+	/** maxCopies is how many times the biggest sounds are played at once; smaller ones are played fewer times. */
+	constructor(private readonly output: AudioOutput = gameAudioOutput, private readonly maxCopies: number = defaultMaxAmpCopies) {}
 
 	/** Plays the sound of a shell leaving its launch site. */
 	playShellLaunch(timeTillStall: number, loadSize: number, position: CoordsXYZ): void {
@@ -269,7 +279,7 @@ export class FireworkAudio {
 		const zoom = this.output.zoom();
 		if (zoom === undefined) return;
 		const id = this.pickSound(event, tier, zoomBand(zoom));
-		if (id !== undefined) this.output.play(id, position, playbackRate(level, tier, this.output.random()));
+		if (id !== undefined) this.output.play(id, position, playbackRate(level, tier, this.output.random()), ampCopies(level, this.maxCopies));
 	}
 
 	private getCatalogue(): Map<string, number[]> {
