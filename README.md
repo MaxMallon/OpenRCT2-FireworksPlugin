@@ -28,7 +28,7 @@ The plugin is currently single-player only. Multiplayer support is not technical
 
 ## Download
 ### Plugin
-Download the plugin from here: [Fireworks_Plugin.js](/dist/Fireworks_Plugin.js)
+Download the plugin from here: [Fireworks_Plugin.js](/dist/Fireworks_Plugin.js), and its sounds from here: [Fireworks_Sounds.js](/dist/Fireworks_Sounds.js)
 
 ### Showcase Park
 I made a little park to showcase some of the plugin's capabilities. Use it as inspiration!
@@ -40,8 +40,8 @@ Download the showcase park here: [Fireworks_Plugin_Showcase.park](/dist/Firework
 ## Installation
 
 1. Make sure OpenRCT2 is up to date. The plugin requires the minimum OpenRCT2 version of 0.5.6 (which at the time of writing this isn't released yet, so the latest development version).
-2. Download the `Fireworks_Plugin.js` plugin file from the [latest release](https://github.com/MaxMallon/OpenRCT2-FireworksPlugin/releases).
-3. Copy `Fireworks_Plugin.js` into the `plugin` folder in your [OpenRCT2 user directory](#openrct2-user-directory).
+2. Download the `Fireworks_Plugin.js` and `Fireworks_Sounds.js` plugin files from the [latest release](https://github.com/MaxMallon/OpenRCT2-FireworksPlugin/releases). `Fireworks_Sounds.js` holds the sounds; without it the fireworks are silent.
+3. Copy both files into the `plugin` folder in your [OpenRCT2 user directory](#openrct2-user-directory).
 4. Start OpenRCT2 and open a scenario or saved park.
 5. Long-click the map icon to open the plugin list, then select **Fireworks**.
 
@@ -224,7 +224,7 @@ The crashed vehicle particles were never meant for fireworks and use wonky integ
 	npm run build:dev
 	```
 
-The development build is readable and is written directly to the OpenRCT2 plugin folder as `Fireworks_Plugin.js`.
+The development build is readable and is written directly to the OpenRCT2 plugin folder as `Fireworks_Plugin.js` and `Fireworks_Sounds.js`.
 
 ### Build Commands
 

@@ -6,7 +6,7 @@ import { initShowPlayerCallbacks, isShowProgrammeRunning } from "./fireworks/sho
 import { UpdateLaunchSiteMapResize } from "./fireworks/persistent";
 import { openTutorialWindow } from "./ui/tutorialWindow";
 import { downloadURL } from "./pluginInfo";
-import { loadFireworkSounds } from "./audio/fireworkAudio";
+import { loadFireworkSounds, registerSoundReceiver } from "./audio/fireworkAudio";
 
 // The player's own setting of the cheat, captured while the plugin holds it switched on; undefined when not held.
 let specialColourSchemesBeforeHold: boolean | undefined = undefined;
@@ -122,7 +122,8 @@ export function startup()
 	
 	context.subscribe("map.resize", (e: MapChangeSizeArgs) => UpdateLaunchSiteMapResize(e.shiftX, e.shiftY));
 	loadParkState();
-	// Sounds are loaded when the editor first opens, unless the park is already playing fireworks.
+	registerSoundReceiver();
+	// Sounds are asked for when the editor first opens, unless the park is already playing fireworks.
 	if (isShowProgrammeRunning() || isFireworksActivityInProgress())
 	{
 		loadFireworkSounds();

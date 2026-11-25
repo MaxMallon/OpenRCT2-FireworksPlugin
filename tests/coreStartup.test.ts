@@ -9,12 +9,13 @@ const mocks = vi.hoisted(() => ({
 	removeNews: vi.fn(),
 	resumePalette: vi.fn(),
 	loadSounds: vi.fn(),
+	registerSoundReceiver: vi.fn(),
 	fireworksActive: false
 }));
 
 vi.mock("../src/ui/fireworksEditorWindow", () => ({ showFireworksWindow: () => {} }));
 vi.mock("../src/ui/tutorialWindow", () => ({ openTutorialWindow: () => {} }));
-vi.mock("../src/audio/fireworkAudio", () => ({ loadFireworkSounds: mocks.loadSounds }));
+vi.mock("../src/audio/fireworkAudio", () => ({ loadFireworkSounds: mocks.loadSounds, registerSoundReceiver: mocks.registerSoundReceiver }));
 vi.mock("../src/fireworks/fireworksEffectsPlayer", () => ({
 	initPlayerCallbacks: () => {},
 	isFireworksActivityInProgress: () => mocks.fireworksActive
@@ -83,6 +84,8 @@ describe("startup save handling and cheat toggle", () => {
 	it("loads the sounds at startup only when a show programme runs or fireworks are still going", async () => {
 		// beforeEach started with a show programme running
 		expect(mocks.loadSounds).toHaveBeenCalledTimes(1);
+		// The Fireworks Sounds plugin answers through an action that has to be there before the sounds are asked for
+		expect(mocks.registerSoundReceiver.mock.invocationCallOrder[0]).toBeLessThan(mocks.loadSounds.mock.invocationCallOrder[0]);
 
 		const cases: [boolean, boolean, number][] = [[false, false, 0], [false, true, 1], [true, false, 1]];
 		for (const [showRunning, fireworksActive, loads] of cases) {

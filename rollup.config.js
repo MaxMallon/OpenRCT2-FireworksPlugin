@@ -11,9 +11,11 @@ import { promisify } from "node:util";
 const options =
 {
 	/**
-	 * Change the file name of the output file here.
+	 * Change the file names of the output files here: the Fireworks plugin, and the Fireworks Sounds plugin that
+	 * holds the sounds and loads them once for as long as the game runs.
 	 */
 	filename: "Fireworks_Plugin.js",
+	soundsFilename: "Fireworks_Sounds.js",
 
 	/**
 	 * Determines in what build mode the plugin should be build. The default here takes
@@ -33,15 +35,15 @@ const options =
  * > git update-index --no-skip-worktree rollup.config.js
  * ```
  */
-async function getOutput()
+async function getOutput(filename)
 {
 	if (options.build !== "development")
 	{
-		return `./dist/${options.filename}`;
+		return `./dist/${filename}`;
 	}
 
 	const platform = process.platform;
-	const pluginPath = `OpenRCT2/plugin/${options.filename}`;
+	const pluginPath = `OpenRCT2/plugin/${filename}`;
 
 	if (platform === "win32") // Windows
 	{
@@ -168,35 +170,47 @@ function checkWav(data)
 
 
 /**
- * @type {import("rollup").RollupOptions}
+ * The build of one plugin file.
+ * @returns {Promise<import("rollup").RollupOptions>}
  */
-const config = {
-	input: "./src/plugin.ts",
-	output: {
-		file: await getOutput(),
-		format: "iife",
-		name: "FireworksPlugin",
-		compact: true
-	},
-	treeshake: "smallest",
-	plugins: [
-		assetMonikers({ moduleId: "virtual:images", folder: "src/img", enumFile: "images.ts", enumName: "ImageMoniker", extension: ".png" }),
-		assetMonikers({ moduleId: "virtual:sounds", folder: "src/audio", enumFile: "sounds.ts", enumName: "SoundMoniker", extension: ".wav", check: checkWav }),
-		resolve(),
-		typescript(),
-		terser({
-			compress: {
-				passes: 5,
-				toplevel: true,
-				unsafe: true
-			},
-			format: {
-				comments: false,
-				quote_style: 1,
-				wrap_iife: true,
-				beautify: (options.build === "development"),
-			}
-		})
-	]
-};
-export default config;
+async function pluginConfig(input, filename, name)
+{
+	return {
+		input,
+		output: {
+			file: await getOutput(filename),
+			format: "iife",
+			name,
+			compact: true
+		},
+		treeshake: "smallest",
+		plugins: [
+			assetMonikers({ moduleId: "virtual:images", folder: "src/img", enumFile: "images.ts", enumName: "ImageMoniker", extension: ".png" }),
+			assetMonikers({ moduleId: "virtual:sounds", folder: "src/audio", enumFile: "sounds.ts", enumName: "SoundMoniker", extension: ".wav", check: checkWav }),
+			resolve(),
+			typescript(),
+			terser({
+				compress: {
+					passes: 5,
+					toplevel: true,
+					unsafe: true
+				},
+				format: {
+					comments: false,
+					quote_style: 1,
+					wrap_iife: true,
+					beautify: (options.build === "development"),
+				}
+			})
+		]
+	};
+}
+
+/**
+ * The Fireworks plugin, which runs in the park, and the Fireworks Sounds plugin with the sounds.
+ * @type {import("rollup").RollupOptions[]}
+ */
+export default [
+	await pluginConfig("./src/plugin.ts", options.filename, "FireworksPlugin"),
+	await pluginConfig("./src/soundPack.ts", options.soundsFilename, "FireworksSounds")
+];

@@ -1,11 +1,12 @@
-import { lowpassWavVariants } from "./lowpass";
-import { customSounds, loadCustomSounds } from "./sounds";
+import { handlesPerSound, soundNames } from "./sounds";
+import { ReceiveSoundsArgs, receiveSoundsAction, sendSoundsAction } from "./soundPackLoader";
 
 // Sounds of shells being launched and bursting, of crackles starting and of rockets and screamers taking off. A sound is chosen by how big the firework is (its tier)
 // and how far the view is zoomed out (its band), from the loaded sounds named <event><Tier><number>,
 // ex. launchSmall1.wav, burstHuge2.wav or crackleMedium1.wav, and rocketLaunch<number> for a rocket and
 // screamer<number> for a screamer, which have no tiers: see sounds.ts for adding one. The file is the Near variant;
-// the muffled Mid and Far variants are made from it with a lowpass filter when the plugin starts.
+// the muffled Mid and Far variants are made from it with a lowpass filter. The sounds are loaded by the separate
+// Fireworks Sounds plugin, once for as long as the game runs; this plugin asks it for their handles.
 
 /** How big a firework sounds, smallest first. */
 export enum SoundTier {
@@ -35,11 +36,6 @@ export enum FireworkSoundEvent {
 const tiers = [SoundTier.Tiny, SoundTier.Small, SoundTier.Medium, SoundTier.Large, SoundTier.Huge];
 const bands = [ZoomBand.Near, ZoomBand.Mid, ZoomBand.Far];
 
-/** Cutoff frequencies in Hz of the lowpass that makes the Mid and Far variants: the further away, the more muffled. */
-const bandCutoffs: { band: ZoomBand; cutoff: number }[] = [
-	{ band: ZoomBand.Mid, cutoff: 4000 },
-	{ band: ZoomBand.Far, cutoff: 1500 }
-];
 
 /** Where each tier above Tiny starts, by load size: the S, M, L and XL presets (1.5, 2.5, 4, 5) fall in Small to Huge. */
 const sizeTierStarts = [1, 2, 3.25, 4.5];
@@ -122,10 +118,10 @@ export function zoomBand(zoom: number): ZoomBand {
 
 /** What the audio needs from the game; tests replace it. */
 export interface AudioOutput {
-	/** Every loaded sound by name, with its base64 .wav. */
-	sounds(): { name: string; id: number; data: string }[];
-	/** Loads a base64 .wav and returns its id. */
-	loadSound(base64Wav: string): number;
+	/** The names of the sounds, in the order the Fireworks Sounds plugin loads them. */
+	soundNames(): string[];
+	/** Asks the Fireworks Sounds plugin for the handles of the sounds, which come back through receiveSounds(). */
+	requestSounds(): void;
 	/** Zoom level of the main view, or undefined without one (a headless server), when nothing is played. */
 	zoom(): number | undefined;
 	/** Plays the sound `copies` times at once, which makes it louder, at the volume (0 to 4, 1 is normal). */
@@ -138,8 +134,12 @@ export interface AudioOutput {
 }
 
 const gameAudioOutput: AudioOutput = {
-	sounds: () => { loadCustomSounds(); return customSounds(); },
-	loadSound: base64Wav => audio.loadSound(base64Wav),
+	soundNames: () => soundNames,
+	requestSounds: () => context.executeAction(sendSoundsAction, {}, result => {
+		if (result.error) {
+			console.log(`Fireworks: no firework sounds, as the Fireworks Sounds plugin did not answer (${result.errorMessage ?? result.error}). Install Fireworks_Sounds.js next to Fireworks_Plugin.js.`);
+		}
+	}),
 	zoom: () => typeof ui === "undefined" ? undefined : ui.mainViewport.zoom,
 	play: (id, position, rate, copies, volume) => { for (let i = 0; i < copies; i++) { audio.playSound(id, position, rate, volume); } },
 	random: Math.random,
@@ -167,8 +167,10 @@ function catalogueKey(event: FireworkSoundEvent, tier: SoundTier, band: ZoomBand
 }
 
 export class FireworkAudio {
-	/** Ids of the loaded sounds by event, tier and band; made by prepare(). */
+	/** Ids of the loaded sounds by event, tier and band; made by receiveSounds(). */
 	private catalogue: Map<string, number[]> | undefined;
+	/** Whether the sounds were asked for; until they arrive, nothing is played. */
+	private requested = false;
 	/** The tick a crackle sound was last played in. */
 	private lastCrackleTick: number | undefined;
 	/** Where small launch sounds were played in the tick of lastSmallLaunchTick. */
@@ -268,35 +270,36 @@ export class FireworkAudio {
 	}
 
 	/**
-	 * Loads the sounds, sorts the firework sounds by event, tier and band, and makes their Mid and Far variants;
-	 * only the first time. Done before any show (see loadFireworkSounds()), so the filtering never happens during
-	 * one; a sound played before then is an error. Logs how long it took.
-	 * Does nothing without a main view (a headless server), where no sound is played.
+	 * Asks the Fireworks Sounds plugin for the sounds, the first time; they arrive through receiveSounds(), and until
+	 * then nothing is played. Done before any show (see loadFireworkSounds()); a sound played before it is asked for is
+	 * an error. Does nothing without a main view (a headless server), where no sound is played.
 	 */
-	prepare(): void {
-		if (this.catalogue || this.output.zoom() === undefined) return;
+	requestSounds(): void {
+		if (this.requested || this.output.zoom() === undefined) return;
+		this.requested = true;
+		this.output.requestSounds();
+	}
+
+	/**
+	 * Takes the handles of the sounds from the Fireworks Sounds plugin, which loads them one after the other: for every
+	 * sound the Near one, then its Mid and Far variants. Sorts the firework sounds by event, tier and band.
+	 */
+	receiveSounds(firstHandle: number, count: number): void {
+		const names = this.output.soundNames();
+		if (count !== names.length * handlesPerSound) {
+			throw new Error(`Fireworks: got ${count} sound handles for ${names.length} sounds; install the Fireworks Sounds plugin of the same version`);
+		}
 		const catalogue = new Map<string, number[]>();
 		const add = (key: string, id: number): void => { catalogue.set(key, [...(catalogue.get(key) ?? []), id]); };
-		const started = this.output.now();
-		let count = 0;
-		for (const sound of this.output.sounds()) {
-			const match = soundNamePattern.exec(sound.name);
-			const untiered = untieredSoundPattern.exec(sound.name);
-			if (!match && !untiered) continue;
+		names.forEach((name, index) => {
+			const match = soundNamePattern.exec(name);
+			const untiered = untieredSoundPattern.exec(name);
+			if (!match && !untiered) return;
 			const event = (match ? match[1] : untiered![1]) as FireworkSoundEvent;
 			const tier = match ? match[2] as SoundTier : untieredTier;
-			add(catalogueKey(event, tier, ZoomBand.Near), sound.id);
-			// A file that cannot be filtered only plays as itself; the bands fall back to Near.
-			const variants = lowpassWavVariants(sound.data, bandCutoffs.map(entry => entry.cutoff));
-			if (variants) {
-				variants.forEach((variant, index) => add(catalogueKey(event, tier, bandCutoffs[index].band), this.output.loadSound(variant)));
-			}
-			count++;
-		}
+			bands.forEach((band, variant) => add(catalogueKey(event, tier, band), firstHandle + index * handlesPerSound + variant));
+		});
 		this.catalogue = catalogue;
-		if (count > 0) {
-			this.output.log(`Fireworks: made the far away variants of ${count} sound${count === 1 ? "" : "s"} in ${this.output.now() - started} ms`);
-		}
 	}
 
 	/** Plays a sound without tiers in the middle of its tier, so only the random change of rate applies. */
@@ -308,6 +311,8 @@ export class FireworkAudio {
 	private play(event: FireworkSoundEvent, tier: SoundTier, level: number, position: CoordsXYZ, loudness: Loudness = { copies: ampCopies(level, this.maxCopies), volume: fullVolume }): void {
 		const zoom = this.output.zoom();
 		if (zoom === undefined) return;
+		// Asked for but not arrived yet: the Fireworks Sounds plugin is still loading them
+		if (!this.catalogue && this.requested) return;
 		const id = this.pickSound(event, tier, zoomBand(zoom));
 		if (id !== undefined) this.output.play(id, position, playbackRate(level, tier, this.output.random()), loudness.copies, loudness.volume);
 	}
@@ -324,9 +329,17 @@ export class FireworkAudio {
 export const fireworkAudio = new FireworkAudio();
 
 /**
- * Loads the sounds and makes the far away variants of the firework sounds, the first time it is called.
+ * Asks the Fireworks Sounds plugin for the sounds, the first time it is called.
  * Called when the plugin starts with a show or fireworks still going, and otherwise when the editor first opens.
  */
 export function loadFireworkSounds(): void {
-	fireworkAudio.prepare();
+	fireworkAudio.requestSounds();
+}
+
+/** Registers the action the Fireworks Sounds plugin answers with; called when the plugin starts, before any sound is asked for. */
+export function registerSoundReceiver(): void {
+	context.registerAction<ReceiveSoundsArgs>(receiveSoundsAction, () => ({}), event => {
+		fireworkAudio.receiveSounds(event.args.firstHandle, event.args.count);
+		return {};
+	});
 }

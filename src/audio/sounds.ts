@@ -1,11 +1,12 @@
-// The base64 of src/audio/**/<name>.wav for every name in SoundMoniker, made at build time
-// by the assetMonikers plugin in rollup.config.js. Add a sound by dropping in the file
-// (uncompressed PCM, 8 or 16 bit) and adding its name to the enum.
+// The sounds of the fireworks, in the order the Fireworks Sounds plugin loads them. Its build bundles the base64 of
+// src/audio/**/<name>.wav for every name in SoundMoniker, by the assetMonikers plugin in rollup.config.js; this plugin
+// only knows the names. Add a sound by dropping in the file (uncompressed PCM, 8 or 16 bit) and adding its name to the
+// enum, and install both plugins built from the same source, as the handles are found by their place in this list.
 // Firework sounds are found by their name, <launch|burst|crackle><Tiny|Small|Medium|Large|Huge><number>, ex. launchSmall1,
-// burstHuge2 or crackleMedium1, rocketLaunch<number> for a rocket taking off and screamer<number> for a screamer's whistle; their muffled far away variants are made from them when the plugin starts: see fireworkAudio.ts.
-import soundData from "virtual:sounds";
+// burstHuge2 or crackleMedium1, rocketLaunch<number> for a rocket taking off, screamer<number> for a screamer's whistle
+// and fountain<number> for a fountain; see fireworkAudio.ts.
 
-enum SoundMoniker {
+export enum SoundMoniker {
     "launchTiny1",
     "launchSmall1",
     "launchSmall2",
@@ -49,43 +50,14 @@ enum SoundMoniker {
     "screamer3"
 }
 
-type SoundStringNames = keyof typeof SoundMoniker;
-
-const wavToBase64 = soundData as Record<SoundStringNames, string>;
-
-const soundMap: number[] = [];
-let soundsLoaded = false;
-
-/**
- * Loads the custom sounds into the game, the first time it is called; later calls do nothing.
- * Does nothing when this OpenRCT2 has no audio API.
- */
-export const loadCustomSounds = (): void => {
-    if (soundsLoaded || typeof audio === "undefined") {
-        return;
-    }
-    soundsLoaded = true;
-    // In SoundMoniker order, so customSoundFor() can index by the enum value.
-    for (let i = 0; SoundMoniker[i] !== undefined; i++) {
-        soundMap[i] = audio.loadSound(wavToBase64[SoundMoniker[i] as SoundStringNames]);
-    }
-};
-
-/** Every loaded sound with the id audio.loadSound() gave it and its base64 .wav, for code that picks sounds by name. */
-export const customSounds = (): { name: string; id: number; data: string }[] => {
-    const sounds: { name: string; id: number; data: string }[] = [];
-    for (let i = 0; SoundMoniker[i] !== undefined; i++) {
-        if (soundMap[i] !== undefined) {
-            sounds.push({ name: SoundMoniker[i], id: soundMap[i], data: wavToBase64[SoundMoniker[i] as SoundStringNames] });
-        }
-    }
-    return sounds;
-};
+/** The names of the sounds, in the order the Fireworks Sounds plugin loads them. */
+export const soundNames: string[] = [];
+for (let i = 0; SoundMoniker[i] !== undefined; i++) {
+    soundNames.push(SoundMoniker[i]);
+}
 
 /**
- * The id audio.loadSound() gave for a sound, ex. customSoundFor("launch").
+ * How many handles each sound has: the sound as it is (Near), and the muffled variants for zooming out (Mid, Far),
+ * loaded one after the other, so the handle of a variant is first + index * handlesPerSound + variant.
  */
-export const customSoundFor = (sound: SoundStringNames): number => {
-    // The cast keeps this compiling while the enum is still empty.
-    return soundMap[(SoundMoniker as unknown as Record<SoundStringNames, number>)[sound]];
-};
+export const handlesPerSound = 3;

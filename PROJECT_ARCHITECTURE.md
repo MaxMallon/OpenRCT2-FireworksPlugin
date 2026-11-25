@@ -381,9 +381,10 @@ Important runtime boundaries:
 
 - **Tier.** A burst's tier (Tiny, Small, Medium, Large, Huge) follows the load size, and a crackle's its own size, both with the S, M, L and XL presets in Small to Huge. A launch's tier is halfway between the load size and the time till stall, with the shell presets 55, 75, 95 and 115 in Small to Huge.
 - **Band.** The main view's zoom picks Near (zoom 0 or closer), Mid (1) or Far (2 and further).
-- **Sound.** Sounds are found by name among the loaded sounds: `<launch|burst|crackle><Tier><number>`, such as `launchSmall1`, `burstHuge2` or `crackleMedium1`, and `rocketLaunch<number>` for rockets, `screamer<number>` for screamers and `fountain<number>` for fountains, which have no tiers. The file itself is the Near variant. `loadFireworkSounds()` loads the sounds and makes the Mid and Far variants from it with a lowpass filter (cutoffs 4000 Hz and 1500 Hz, two passes each), so a far away firework sounds muffled without needing files of its own, and logs how long that took. It runs once: at startup when a show programme is running or fireworks are still going, otherwise when the editor first opens; playing a firework sound before then is an error. One of the matching sounds is picked at random and played at the position. Without a sound for that tier and band, the nearest band of the same tier is used, then the nearest tier, so a partial set still plays. Without any, or without a main view (a headless server), nothing is played.
+- **Sound.** Sounds are found by name among the loaded sounds: `<launch|burst|crackle><Tier><number>`, such as `launchSmall1`, `burstHuge2` or `crackleMedium1`, and `rocketLaunch<number>` for rockets, `screamer<number>` for screamers and `fountain<number>` for fountains, which have no tiers. The file itself is the Near variant; the Mid and Far variants are made from it with a lowpass filter (cutoffs 4000 Hz and 1500 Hz, two passes each), so a far away firework sounds muffled without needing files of its own. The sounds are held and loaded by the separate Fireworks Sounds plugin, see [Sound pack](#sound-pack). `loadFireworkSounds()` asks it for them once: at startup when a show programme is running or fireworks are still going, otherwise when the editor first opens; until they arrive nothing is played, and playing a firework sound before they are asked for is an error. One of the matching sounds is picked at random and played at the position. Without a sound for that tier and band, the nearest band of the same tier is used, then the nearest tier, so a partial set still plays. Without any, or without a main view (a headless server), nothing is played.
 - **Loudness.** The game's volume only boosts sounds it made quieter by distance, up to 4 times normal, so a sound is also played several times at once: once for the smallest fireworks, up to 10 times for the biggest, all at volume 4. Crackles are played once, at volume 4 but without the copies, so they do not drown the bursts, and fountains once at a volume by their height.
 - **Rate.** The sound is played faster or slower to fit the firework within its tier: from 1.08 at the tier's small end to 0.92 at its big end, plus up to 4% either way at random, so fireworks of the same size do not all sound alike. A launch takes its place halfway between its height and its load's size, like its tier.
+- <a id="sound-pack"></a>**Sound pack.** `Fireworks_Sounds.js`, built from [`src/soundPack.ts`](src/soundPack.ts), is an intransient plugin: it starts with the game and is not stopped when another park is opened, so the sounds it loads stay loaded for as long as the game runs. It holds the base64 of every sound and does nothing on its own. The Fireworks plugin registers the custom game action `ReceiveFireworkAudioID` when it starts and calls the pack's `SendFireworkAudioID` to ask for the sounds. The first time, [`SoundPackLoader`](src/audio/soundPackLoader.ts) pauses the game and shows a small window with its progress while it makes the variants, one sound per frame, then loads every sound followed by its Mid and Far variants in one go and calls `ReceiveFireworkAudioID` with the first handle and the number of handles. The handles follow one another, so the Fireworks plugin finds variant `v` of sound `i` in `SoundMoniker` at `first + 3i + v`; both plugins must be built from the same source, and a different number of handles is an error. Asked again, for another park, it sends the same handles without loading. Without the pack the action fails and the Fireworks plugin logs that the fireworks are silent.
 - **Filtering.** [`wav.ts`](src/audio/wav.ts) decodes and encodes base64, as the plugin API does not promise `atob()` and `btoa()`, and reads and replaces the samples of an 8 or 16 bit PCM `.wav`, keeping every other chunk. [`lowpass.ts`](src/audio/lowpass.ts) runs a second-order (biquad) lowpass over each channel. A sound is decoded once for all its variants, and the Far variant is raised back to the loudness of the Mid one, as far as it goes without clipping: further away sounds more muffled, while the game itself already makes it quieter. A file that cannot be read this way is only played as itself.
 
 ### Editing Palette
@@ -564,7 +565,7 @@ Tests live in [`tests/`](tests/) and run with `npm test` (Vitest). They exercise
 - `npm start`: watches `src/` with Nodemon and runs the development build again on changes
 - `npm test`: runs the Vitest suite
 
-[`rollup.config.js`](rollup.config.js) uses [`src/plugin.ts`](src/plugin.ts) as input, with node resolution, TypeScript compilation, tree shaking, and Terser. The output is an IIFE named `FireworksPlugin` in the file `Fireworks_Plugin.js`.
+[`rollup.config.js`](rollup.config.js) builds two plugins with node resolution, TypeScript compilation, tree shaking, and Terser: [`src/plugin.ts`](src/plugin.ts) into the IIFE `FireworksPlugin` in `Fireworks_Plugin.js`, and [`src/soundPack.ts`](src/soundPack.ts) into the IIFE `FireworksSounds` in `Fireworks_Sounds.js`, the [sound pack](#sound-pack). Only the sound pack bundles the sounds.
 
 Assets are embedded at build time by the `assetMonikers` Rollup plugin defined in the same file. For every name in an enum it finds exactly one matching file and exposes its base64 through a virtual module:
 
@@ -573,7 +574,7 @@ Assets are embedded at build time by the `assetMonikers` Rollup plugin defined i
 
 Adding an image or sound means dropping in the file and adding its name to the enum; the build fails when a name has no file or more than one.
 
-[`tsconfig.json`](tsconfig.json) includes only `src/**/*.ts`, targets ES2015, enables strict TypeScript checks, and supplies OpenRCT2 ambient types through `@openrct2/types`. [`src/plugin.ts`](src/plugin.ts) currently targets OpenRCT2 scripting API version `122`.
+[`tsconfig.json`](tsconfig.json) includes only `src/**/*.ts`, targets ES2015, enables strict TypeScript checks, and supplies OpenRCT2 ambient types through `@openrct2/types`; the audio API, which that package does not have yet, is declared in [`src/audio/virtual-sounds.d.ts`](src/audio/virtual-sounds.d.ts). Both plugins target OpenRCT2 scripting API version `127`.
 
 ```mermaid
 flowchart LR
@@ -582,8 +583,11 @@ flowchart LR
     monikers --> rollup
     rollup --> typescript[TypeScript plugin]
     typescript --> bundle[Fireworks_Plugin.js IIFE]
+    typescript --> sounds[Fireworks_Sounds.js IIFE]
     bundle --> dev[OpenRCT2 plugin directory\n development]
     bundle --> dist[dist/\n production]
+    sounds --> dev
+    sounds --> dist
 ```
 
 ## Authored Source Inventory
@@ -721,7 +725,9 @@ Effect editor windows:
 ### Assets
 
 - [`src/img/images.ts`](src/img/images.ts): the `ImageMoniker` enum, sprite allocation (once, when a plugin window first opens; asking for an image before that is an error), and coloured effect sprites used by the editor and effects. The PNG files sit beside it, with effect icons under `src/img/effects/`.
-- [`src/audio/sounds.ts`](src/audio/sounds.ts): the `SoundMoniker` enum and sound loading (once, through `loadFireworkSounds()`). No sounds are defined yet.
+- [`src/audio/sounds.ts`](src/audio/sounds.ts): the `SoundMoniker` enum, the order both plugins go by.
+- [`src/audio/soundPackLoader.ts`](src/audio/soundPackLoader.ts): the sound pack's loading and the names of the two actions. See [Sound pack](#sound-pack).
+- [`src/soundPack.ts`](src/soundPack.ts): the Fireworks Sounds plugin, with the game side of the loader: the progress window and pausing.
 - [`src/audio/fireworkAudio.ts`](src/audio/fireworkAudio.ts): picks and plays the launch, burst, crackle and rocket sounds. See [Firework Sounds](#firework-sounds).
 - [`src/audio/wav.ts`](src/audio/wav.ts) and [`src/audio/lowpass.ts`](src/audio/lowpass.ts): base64, `.wav` samples and the lowpass filter for the far away variants.
 
