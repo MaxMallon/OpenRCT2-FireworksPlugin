@@ -27,7 +27,7 @@ vi.mock("../src/fireworks/helpers", async importOriginal => {
 });
 
 vi.mock("../src/audio/fireworkAudio", () => ({
-	fireworkAudio: { playShellLaunch: () => {}, playSmallLaunch: () => {}, playShellBurst: () => {}, playCrackle: () => {}, playRocketLaunch: () => {}, playScreamer: () => {} }
+	fireworkAudio: { playShellLaunch: () => {}, playSmallLaunch: () => {}, playShellBurst: () => {}, playCrackle: () => {}, playRocketLaunch: () => {}, playScreamer: () => {}, playTinyLaunch: () => {}, playFountain: () => {} }
 }));
 
 vi.mock("../src/img/images", () => ({

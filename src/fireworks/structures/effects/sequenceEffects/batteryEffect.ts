@@ -54,9 +54,9 @@ export class BatteryEffect extends SequenceProducingEffect {
 		public burnTime: number = 60, // rocket flight
 		public coastTime: number = 40, // rocket flight
 		public fireOrder: BatteryFireOrder = BatteryFireOrder.RowByRowAlternating,
-		public screamerThrustBuildTime: number = 3, // screamer flight
-		public screamerBurnTime: number = 20, // screamer flight
-		public screamerCoastTime: number = 10 // screamer flight
+		public screamerThrustBuildTime: number = 2, // screamer flight
+		public screamerBurnTime: number = 30, // screamer flight
+		public screamerCoastTime: number = 15 // screamer flight
 	) {
 		super(EffectType.Battery, colours);
 	}
@@ -89,9 +89,9 @@ export class BatteryEffect extends SequenceProducingEffect {
 			effect?.burnTime ?? 60,
 			effect?.coastTime ?? 40,
 			BatteryEffect.parseFireOrder(effect?.fireOrder),
-			effect?.screamerThrustBuildTime ?? 3,
-			effect?.screamerBurnTime ?? 20,
-			effect?.screamerCoastTime ?? 10
+			effect?.screamerThrustBuildTime ?? 2,
+			effect?.screamerBurnTime ?? 30,
+			effect?.screamerCoastTime ?? 15
 		);
 	}
 

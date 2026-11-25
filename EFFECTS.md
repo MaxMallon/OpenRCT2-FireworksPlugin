@@ -1093,7 +1093,7 @@ See [Size limits](#size-limits) for what a limit does in the payload's window.
 <a id="screamer"></a>
 ## <img src="src/img/effects/effectScreamer.png" width="32" alt=""> Screamer
 
-A small rocket that whistles as it shoots up. It flies like a [Rocket](#rocket), but with twice the thrust (6g) and a shorter flight, and it burns out without a payload.
+A small rocket that whistles as it shoots up. It flies like a [Rocket](#rocket), but with more thrust (8g), a push at launch so it is off at once, and a shorter flight, and it burns out without a payload.
 
 **Used in:** Support effects, and as the projectile of a [Battery](#battery).
 
@@ -1107,9 +1107,9 @@ A small rocket that whistles as it shoots up. It flies like a [Rocket](#rocket),
 | Setting | Range | Default | What it does |
 | --- | --- | --- | --- |
 | Preset | S, M, L, XL | – | See [Size presets](#size-presets). |
-| Thrust Build Time | 1–10 | 3 | Ticks for the thrust to build up from nothing to its peak. |
-| Burn Time | 10–40 | 20 | Length of the burn phase in ticks, including the build-up. The trail is at full strength during the burn. |
-| Coast Time | 0–30 | 10 | Ticks of unpowered climb, slowing under gravity, before the screamer burns out. |
+| Thrust Build Time | 1–10 | 2 | Ticks for the thrust to build up from nothing to its peak. The launch push comes on top, on the first tick. |
+| Burn Time | 10–50 | 30 | Length of the burn phase in ticks, including the build-up. The trail is at full strength during the burn. |
+| Coast Time | 0–40 | 15 | Ticks of unpowered climb, slowing under gravity, before the screamer burns out. |
 | Trail Density | 0–1, step 0.05 | 0.6 | Controls the density of the trail. See [Trail settings](#trail-settings). |
 | Trail Width | 0–10, step 0.5 | 1 | Controls the width of the trail. |
 | Trail Length | 5–40 | 15 | Lifetime of the trail particles in ticks. |
@@ -1124,14 +1124,14 @@ A small rocket that whistles as it shoots up. It flies like a [Rocket](#rocket),
 
 | Preset | Thrust Build Time | Burn Time | Coast Time | Trail Density | Trail Width | Trail Length |
 | --- | --- | --- | --- | --- | --- | --- |
-| S | 2 | 12 | 5 | 0.4 | 1 | 10 |
-| M | 3 | 20 | 10 | 0.6 | 1 | 15 |
-| L | 4 | 28 | 15 | 0.75 | 1.5 | 20 |
-| XL | 5 | 35 | 20 | 0.9 | 2 | 25 |
+| S | 2 | 18 | 8 | 0.4 | 1 | 10 |
+| M | 2 | 30 | 15 | 0.6 | 1 | 15 |
+| L | 3 | 38 | 20 | 0.75 | 1.5 | 20 |
+| XL | 3 | 45 | 25 | 0.9 | 2 | 25 |
 
 ### Notes
 
-- It plays its own whistle as it takes off, instead of the rocket's launch sound.
+- It plays its own whistle as it takes off, instead of the rocket's launch sound. A rocket's launch sound waits until the rocket starts to rise.
 - While coasting, the trail is half as wide and half as long as during the burn.
 
 <a id="battery"></a>
@@ -1188,9 +1188,9 @@ With **Screamers**:
 
 | Setting | Range | Default | What it does |
 | --- | --- | --- | --- |
-| Thrust Build Time | 1–10 | 3 | Ticks for the thrust to build up to its peak. |
-| Burn Time | 10–40 | 20 | Ticks of thrust, with the trail emitting. |
-| Coast Time | 0–30 | 10 | Ticks of unpowered climb. |
+| Thrust Build Time | 1–10 | 2 | Ticks for the thrust to build up to its peak. |
+| Burn Time | 10–50 | 30 | Ticks of thrust, with the trail emitting. |
+| Coast Time | 0–40 | 15 | Ticks of unpowered climb. |
 | Randomness | 0–100 | 0 | Random deviation of each launch. |
 
 ### Fire orders

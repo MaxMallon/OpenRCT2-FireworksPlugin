@@ -74,9 +74,9 @@ export function openBatteryEffectWindow(effect: BatteryEffect | undefined, onSav
 	const thrustBuildTime = store(effect?.thrustBuildTime ?? 10);
 	const burnTime = store(effect?.burnTime ?? 60);
 	const coastTime = store(effect?.coastTime ?? 40);
-	const screamerThrustBuildTime = store(effect?.screamerThrustBuildTime ?? 3);
-	const screamerBurnTime = store(effect?.screamerBurnTime ?? 20);
-	const screamerCoastTime = store(effect?.screamerCoastTime ?? 10);
+	const screamerThrustBuildTime = store(effect?.screamerThrustBuildTime ?? 2);
+	const screamerBurnTime = store(effect?.screamerBurnTime ?? 30);
+	const screamerCoastTime = store(effect?.screamerCoastTime ?? 15);
 	const fireOrderIndex = store(Math.max(0, fireOrderOptions.indexOf(effect?.fireOrder ?? BatteryFireOrder.RowByRow)));
 	const projectile = effect?.projectile ?? BatteryProjectile.Comet;
 	const projectileIndex = store(projectiles.indexOf(projectile));

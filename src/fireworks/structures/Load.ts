@@ -15,8 +15,10 @@ export class Load extends PersistentDataObject {
 
 	/** The size of a load whose effects have no size of their own: the M preset. */
 	static readonly defaultSize = 2.5;
-	/** How much each micro burst adds to the size: one pops like the smallest burst, five together sound like S to M. */
-	static readonly microBurstSize = 0.4;
+	/** The size of a micro burst, which has no Size setting: one pops like the smallest burst, five together sound like S to M. */
+	static readonly microBurstSize = 0.67;
+	/** The share of its size each effect after the biggest adds to the load's: two L bursts together sound bigger than one. */
+	static readonly stackedSizeShare = 0.5;
 
 	constructor(public effects: Effect[] = [], public name: string = "") {
 		super();
@@ -63,22 +65,25 @@ export class Load extends PersistentDataObject {
 	}
 
 	/**
-	 * How big the load bursts: its largest effect, on the scale of the effects' Size setting (about 1 to 6).
-	 * Micro bursts add up, as several of them sound like one bigger burst.
+	 * How big the load bursts, on the scale of the effects' Size setting (about 1 to 6): its biggest bursting effect, plus
+	 * half the size of each other one, as effects bursting together sound bigger. Crackles have a sound of their own and
+	 * only count in a load of nothing else. The M preset when no effect has a size.
 	 */
 	getSize(): number {
-		const sizes: number[] = [];
-		let microBursts = 0;
+		const bursting: number[] = [];
+		const crackles: number[] = [];
 		for (const effect of this.effects) {
-			if (effect.type === EffectType.MicroBurst) {
-				microBursts++;
-				continue;
-			}
-			const size = effect.getSize();
-			if (size !== undefined) sizes.push(size);
+			const size = effect.type === EffectType.MicroBurst ? Load.microBurstSize : effect.getSize();
+			if (size === undefined) continue;
+			(effect.type === EffectType.Crackle ? crackles : bursting).push(size);
 		}
-		if (microBursts > 0) sizes.push(microBursts * Load.microBurstSize);
-		return sizes.length > 0 ? Math.max(...sizes) : Load.defaultSize;
+		if (bursting.length > 0) {
+			bursting.sort((a, b) => b - a);
+			let size = bursting[0];
+			for (let i = 1; i < bursting.length; i++) size += Load.stackedSizeShare * bursting[i];
+			return size;
+		}
+		return crackles.length > 0 ? Math.max(...crackles) : Load.defaultSize;
 	}
 
 	/** Whether the load bursts with a bang: not when it is empty, like a comet's, or holds only crackles. */

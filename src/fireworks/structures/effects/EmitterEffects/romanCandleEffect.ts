@@ -4,6 +4,7 @@ import { counterGravity1sec, DegreeToRad } from "../../../helpers";
 import { SpawnLightCluster } from "../../../particleSpawner";
 import { EmitterEffect, EffectType } from "../../Effect";
 import { GetColouredEffectSprite, sprite } from "../../../../img/images";
+import { fireworkAudio } from "../../../../audio/fireworkAudio";
 
 export class RomanCandleEffect extends EmitterEffect {
 	override readonly className: string = "RomanCandleEffect";
@@ -90,6 +91,7 @@ export class RomanCandleEffect extends EmitterEffect {
 				const velocity = { x: dx * speed, y: dy * speed, z: dz * speed };
 
 				SpawnLightCluster(posOri, velocity, colour, this.extraLongevity + this.timeTillStall + Math.random() * 20, 2);
+				fireworkAudio.playTinyLaunch(posOri);
 
 				this.shotsFired++;
 				this.ticksUntilNextShot = this.interval;

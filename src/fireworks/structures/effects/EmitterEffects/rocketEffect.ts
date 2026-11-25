@@ -171,6 +171,11 @@ export class RocketEffect extends EmitterEffect
 		return RocketEffect.PEAK_THRUST;
 	}
 
+	/** Speed given at once on the first tick of the burn, in ticks of gravity; a rocket has none and gets going as its thrust builds. */
+	protected launchImpulse(): number {
+		return 0;
+	}
+
 	protected playLaunchSound(position: CoordsXYZ): void {
 		fireworkAudio.playRocketLaunch(position);
 	}
@@ -209,7 +214,6 @@ export class RocketEffect extends EmitterEffect
 			const particle = SpawnLight(posOri, { x: 0, y: 0, z: 0 }, head, head, flight + 1, true);
 			if (particle) this.particle = particle;
 			if (!this.particle) { this.timeLeft = 0; return undefined; }
-			this.playLaunchSound(posOri);
 			this.posX = posOri.x;
 			this.posY = posOri.y;
 			this.posZ = posOri.z;
@@ -235,7 +239,9 @@ export class RocketEffect extends EmitterEffect
 			const azimuthRad = DegreeToRad(this.azimuth + this.devAzimuth * progress);
 			const build = Math.max(1, this.thrustBuildTime);
 			const level = Math.min(1, (tau + 1) / build);
-			const thrust = level * this.peakThrust() * g;
+			// The first tick of the burn also gets the launch impulse
+			const thrust = level * this.peakThrust() * g + (tau === 0 ? this.launchImpulse() * g : 0);
+			const wasStill = this.velX === 0 && this.velY === 0 && this.velZ === 0;
 			this.velX += Math.sin(azimuthRad) * Math.sin(tiltRad) * thrust;
 			this.velY += Math.cos(azimuthRad) * Math.sin(tiltRad) * thrust;
 			this.velZ += Math.cos(tiltRad) * thrust - g;
@@ -243,6 +249,10 @@ export class RocketEffect extends EmitterEffect
 			this.velY -= this.velY / 256;
 			this.velZ -= this.velZ / 256;
 			this.velZ = Math.max(0, this.velZ);
+			// The launch sound goes off as the rocket starts to move, once its thrust has overcome gravity
+			if (wasStill && (this.velX !== 0 || this.velY !== 0 || this.velZ !== 0)) {
+				this.playLaunchSound({ x: this.posX, y: this.posY, z: this.posZ });
+			}
 			this.posX += this.velX;
 			this.posY += this.velY;
 			this.posZ += this.velZ;
@@ -319,19 +329,20 @@ export class RocketEffect extends EmitterEffect
 /** A small rocket that whistles as it shoots up, faster and shorter than a rocket, and burns out without a payload. */
 export class ScreamerEffect extends RocketEffect
 {
-	static readonly SCREAMER_PEAK_THRUST = 6; // in multiples of gravity
+	static readonly SCREAMER_PEAK_THRUST = 8; // in multiples of gravity
+	static readonly LAUNCH_IMPULSE = 10; // speed given on the first tick, in ticks of gravity, so it is off at once
 	static readonly MAX_THRUST_BUILD_TIME = 10;
 	static readonly MIN_BURN_TIME = 10;
-	static readonly MAX_BURN_TIME = 40;
-	static readonly MAX_COAST_TIME = 30;
+	static readonly MAX_BURN_TIME = 50;
+	static readonly MAX_COAST_TIME = 40;
 
 	override readonly className: string = "ScreamerEffect";
 
 	constructor(
 		colours: LoadColours,
-		thrustBuildTime: number = 3,
-		burnTime: number = 20,
-		coastTime: number = 10,
+		thrustBuildTime: number = 2,
+		burnTime: number = 30,
+		coastTime: number = 15,
 		trailDensity: number = 0.6,
 		trailWidth: number = 1,
 		trailLength: number = 15,
@@ -350,9 +361,9 @@ export class ScreamerEffect extends RocketEffect
 	{
 		const screamer = new ScreamerEffect(
 			LoadColours.fromParkData(effect?.colours),
-			effect?.thrustBuildTime ?? 3,
-			effect?.burnTime ?? 20,
-			effect?.coastTime ?? 10,
+			effect?.thrustBuildTime ?? 2,
+			effect?.burnTime ?? 30,
+			effect?.coastTime ?? 15,
 			effect?.trailDensity ?? 0.6,
 			effect?.trailWidth ?? 1,
 			effect?.trailLength ?? 15,
@@ -369,6 +380,10 @@ export class ScreamerEffect extends RocketEffect
 
 	protected override peakThrust(): number {
 		return ScreamerEffect.SCREAMER_PEAK_THRUST;
+	}
+
+	protected override launchImpulse(): number {
+		return ScreamerEffect.LAUNCH_IMPULSE;
 	}
 
 	protected override playLaunchSound(position: CoordsXYZ): void {

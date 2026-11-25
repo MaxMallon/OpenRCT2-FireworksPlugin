@@ -5,7 +5,7 @@ import { Effect } from "../../fireworks/structures/Effect";
 
 const explanation: ExplanationParagraph[] = [
 	{ text: "A small rocket that whistles as it shoots up,\nfaster than a rocket, and burns out without a burst.", height: 28 },
-	{ term: "Thrust Build Time", description: "Ticks for thrust to build from 0 to 6g", height: 14 },
+	{ term: "Thrust Build Time", description: "Ticks for thrust to build from 0 to 8g", height: 14 },
 	{ term: "Burn Time", description: "Length of the burn phase.", height: 14 },
 	{ term: "Coast Time", description: "Ticks of unpowered climb, slowing under\ngravity, before the screamer burns out", height: 28 },
 	{ term: "Trail Density", description: "Controls the density of the trail", height: 14 },
@@ -20,9 +20,9 @@ const explanation: ExplanationParagraph[] = [
 
 export function openScreamerEffectWindow(effect: ScreamerEffect | undefined, onSave: (effect: Effect) => void, isEditing: boolean = effect !== undefined, onClose?: () => void): void
 {
-	const thrustBuildTime = store(effect?.thrustBuildTime ?? 3);
-	const burnTime = store(effect?.burnTime ?? 20);
-	const coastTime = store(effect?.coastTime ?? 10);
+	const thrustBuildTime = store(effect?.thrustBuildTime ?? 2);
+	const burnTime = store(effect?.burnTime ?? 30);
+	const coastTime = store(effect?.coastTime ?? 15);
 	const trailDensity = store(effect?.trailDensity ?? 0.6);
 	const trailWidth = store(effect?.trailWidth ?? 1);
 	const trailLength = store(effect?.trailLength ?? 15);
@@ -30,10 +30,10 @@ export function openScreamerEffectWindow(effect: ScreamerEffect | undefined, onS
 	const azimuth = store(effect?.azimuth ?? 0);
 	const randomness = store(effect?.randomness ?? 20);
 	const sizePresets = [
-		{ label: "S", thrustBuildTime: 2, burnTime: 12, coastTime: 5, trailDensity: 0.4, trailWidth: 1, trailLength: 10 },
-		{ label: "M", thrustBuildTime: 3, burnTime: 20, coastTime: 10, trailDensity: 0.6, trailWidth: 1, trailLength: 15 },
-		{ label: "L", thrustBuildTime: 4, burnTime: 28, coastTime: 15, trailDensity: 0.75, trailWidth: 1.5, trailLength: 20 },
-		{ label: "XL", thrustBuildTime: 5, burnTime: 35, coastTime: 20, trailDensity: 0.9, trailWidth: 2, trailLength: 25 }
+		{ label: "S", thrustBuildTime: 2, burnTime: 18, coastTime: 8, trailDensity: 0.4, trailWidth: 1, trailLength: 10 },
+		{ label: "M", thrustBuildTime: 2, burnTime: 30, coastTime: 15, trailDensity: 0.6, trailWidth: 1, trailLength: 15 },
+		{ label: "L", thrustBuildTime: 3, burnTime: 38, coastTime: 20, trailDensity: 0.75, trailWidth: 1.5, trailLength: 20 },
+		{ label: "XL", thrustBuildTime: 3, burnTime: 45, coastTime: 25, trailDensity: 0.9, trailWidth: 2, trailLength: 25 }
 	];
 	const colours = createLoadColoursEditor(effect?.colours, ["head", "trail1", "trail2"]);
 	const colourRows = createNamedColourPickerRows("solid", colours, [

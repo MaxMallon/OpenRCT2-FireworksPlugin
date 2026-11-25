@@ -34,7 +34,9 @@ const state = vi.hoisted(() => ({
 	rocketSound: vi.fn(),
 	burstSound: vi.fn(),
 	screamerSound: vi.fn(),
-	smallLaunchSound: vi.fn()
+	smallLaunchSound: vi.fn(),
+	tinyLaunchSound: vi.fn(),
+	fountainSound: vi.fn()
 }));
 
 vi.mock("../src/img/images", () => ({
@@ -55,7 +57,7 @@ vi.mock("../src/fireworks/particleSpawner", () => ({
 }));
 
 vi.mock("../src/audio/fireworkAudio", () => ({
-	fireworkAudio: { playCrackle: state.crackleSound, playRocketLaunch: state.rocketSound, playShellBurst: state.burstSound, playScreamer: state.screamerSound, playSmallLaunch: state.smallLaunchSound }
+	fireworkAudio: { playCrackle: state.crackleSound, playRocketLaunch: state.rocketSound, playShellBurst: state.burstSound, playScreamer: state.screamerSound, playSmallLaunch: state.smallLaunchSound, playTinyLaunch: state.tinyLaunchSound, playFountain: state.fountainSound }
 }));
 
 vi.mock("../src/fireworks/fireworksEffectsPlayer", () => ({
@@ -106,15 +108,24 @@ describe("rocket payload", () => {
 		expect(blueprint.payload!.colours.getColour("colour1")).toBe(5);
 	});
 
-	it("plays its sound as it takes off, once", () => {
+	it("plays its sound once, as it starts to rise when its thrust has overcome gravity", () => {
 		state.rocketSound.mockClear();
 		const effect = rocket();
+		let soundTick = -1;
+		let firstRiseTick = -1;
 
-		effect.Make(origin, still);
-		effect.Make(origin, still);
+		for (let tick = 0; tick < 40; tick++) {
+			const height = effect.posZ;
+			effect.Make(origin, still);
+			if (soundTick < 0 && state.rocketSound.mock.calls.length > 0) soundTick = tick;
+			if (firstRiseTick < 0 && tick > 0 && effect.posZ > height) firstRiseTick = tick;
+		}
 
 		expect(state.rocketSound).toHaveBeenCalledTimes(1);
 		expect(state.rocketSound).toHaveBeenCalledWith(origin);
+		// The thrust builds over 10 ticks to 3g, so it lifts off a few ticks after it is lit
+		expect(soundTick).toBeGreaterThan(1);
+		expect(soundTick).toBe(firstRiseTick);
 	});
 
 	it("bursts with the sound of a load holding just its payload", () => {
@@ -175,13 +186,36 @@ describe("screamer", () => {
 		expect(screamer).toBeInstanceOf(RocketEffect);
 		expect(screamer.type).toBe(EffectType.Screamer);
 		expect(screamer.payload).toBeUndefined();
-		expect(screamer.getDuration()).toBe(20 + 10);
+		expect(screamer.getDuration()).toBe(30 + 15);
 	});
 
 	it("climbs faster than a rocket with the same thrust build time", () => {
 		const rocket = new RocketEffect(colours(), 3, 20, 10);
 		const screamer = new ScreamerEffect(colours(), 3, 20, 10);
 		expect(heightAfter(screamer, 10)).toBeGreaterThan(heightAfter(rocket, 10) * 1.5);
+	});
+
+	it("is off at once, with its launch impulse", () => {
+		const screamer = new ScreamerEffect(colours());
+		screamer.Make(origin, still);
+		screamer.Make(origin, still);
+		expect(screamer.posZ).toBeGreaterThan(origin.z);
+	});
+
+	it("climbs at least half as high as a rocket, with the M presets of both", () => {
+		const peak = (effect: RocketEffect): number => {
+			let top = 0;
+			effect.Make(origin, still);
+			const flight = effect.timeLeft;
+			for (let tick = 0; tick < flight; tick++) {
+				effect.Make(origin, still);
+				top = Math.max(top, effect.posZ);
+			}
+			return top;
+		};
+		const rocket = peak(new RocketEffect(colours(), 10, 60, 40));
+		const screamer = peak(new ScreamerEffect(colours()));
+		expect(screamer).toBeGreaterThan(rocket / 2);
 	});
 
 	it("whistles as it takes off instead of the rocket sound, and bursts silently", () => {
@@ -347,6 +381,15 @@ describe("roman candle", () => {
 	const candle = (shots: number, interval: number, colours = new LoadColours([], "", false, "one-colour", { colour1: 1 })) =>
 		new RomanCandleEffect(shots, interval, 0, 0, 15, 0, colours);
 
+	it("pops once for every shot", () => {
+		state.tinyLaunchSound.mockClear();
+		const effect = candle(5, 3);
+		while (effect.timeLeft > 0) effect.Make(origin, still);
+
+		expect(state.tinyLaunchSound).toHaveBeenCalledTimes(5);
+		expect(state.tinyLaunchSound).toHaveBeenCalledWith(origin);
+	});
+
 	it("fires every shot, one per interval, within its duration", () => {
 		const effect = candle(120, 1);
 		const ticks: number[] = [];
@@ -450,6 +493,36 @@ describe("fountain", () => {
 		const fountain = new FountainEffect([new FountainEffectPhase(2, 20, 1, 2, 3, 4, false, 8, 0, 0, 40)], 40, "");
 		expect(fountain.isValid(context(), [], "Fountain")).toBe(true);
 	});
+
+	it("plays its sound every half second, with how high it sprays at that moment", () => {
+		state.fountainSound.mockClear();
+		const fountain = new FountainEffect([new FountainEffectPhase(2, 20, 1, 2, 3, 4, false, 8, 0, 0, 40), new FountainEffectPhase(2, 60, 1, 2, 3, 4, false, 8, 0, 0, 40)], 40, "");
+
+		for (let tick = 0; tick < 50; tick++) fountain.Make(origin, still);
+
+		const heights = state.fountainSound.mock.calls.map(call => call[0] as number);
+		expect(heights).toHaveLength(3);
+		expect(heights[0]).toBeCloseTo(20);
+		expect(heights[1]).toBeGreaterThan(heights[0]);
+		expect(state.fountainSound.mock.calls[0][1]).toBe(origin);
+	});
+
+	it("marks its crackles to play the crackle sound as they pop", () => {
+		const launched: Shell[] = [];
+		const light = vi.spyOn(Shell.prototype, "Light").mockImplementation(function (this: Shell) { launched.push(this); });
+		vi.spyOn(Math, "random").mockReturnValue(0.1);
+		new FountainEffect([new FountainEffectPhase(2, 20, 1, 2, 3, 4, true, 8, 0, 0, 40)], 40, "").Make(origin, still);
+		light.mockRestore();
+
+		const pop = launched[0].load.runtimeLoad!.effects[0] as MicroBurstEffect;
+		expect(pop.crackleSound).toBe(true);
+		state.crackleSound.mockClear();
+		pop.Make(origin, still);
+		expect(state.crackleSound).toHaveBeenCalledWith(Load.microBurstSize, origin);
+		state.crackleSound.mockClear();
+		new MicroBurstEffect(new LoadColours(), 3).Make(origin, still);
+		expect(state.crackleSound).not.toHaveBeenCalled();
+	});
 });
 
 describe("durations match what is fired", () => {
@@ -515,18 +588,30 @@ describe("precision burst nested loads", () => {
 describe("load size", () => {
 	it("is the size of its largest effect, and the M preset when no effect has a size", () => {
 		const colours = new LoadColours();
-		expect(new Load([new StarEffect(50, 1.5, 10, colours, 20), new StarEffect(50, 4, 10, colours, 20)]).getSize()).toBe(4);
+		expect(new Load([new StarEffect(50, 4, 10, colours, 20)]).getSize()).toBe(4);
 		expect(new Load([new CrackleEffect(20, 3, 3, 1, 1, 0)]).getSize()).toBe(3);
 		expect(new Load([new PrecisionBurstEffect([])]).getSize()).toBe(Load.defaultSize);
 		expect(new Load([]).getSize()).toBe(Load.defaultSize);
 	});
 
-	it("adds up micro bursts, as several sound like one bigger burst", () => {
+	it("adds half the size of every other bursting effect to the biggest", () => {
+		const colours = new LoadColours();
+		const star = (size: number) => new StarEffect(50, size, 10, colours, 20);
+		expect(new Load([star(1.5), star(4)]).getSize()).toBeCloseTo(4.75);
+		expect(new Load([star(2.5), star(2.5), star(2.5)]).getSize()).toBeCloseTo(5);
+	});
+
+	it("adds up micro bursts the same way, five sounding like S to M", () => {
 		const colours = new LoadColours();
 		const microBursts = (count: number) => Array.from({ length: count }, () => new MicroBurstEffect(colours, 3));
-		expect(new Load(microBursts(1)).getSize()).toBeCloseTo(0.4);
-		expect(new Load(microBursts(5)).getSize()).toBeCloseTo(2);
-		expect(new Load([...microBursts(5), new StarEffect(50, 4, 10, colours, 20)]).getSize()).toBe(4);
+		expect(new Load(microBursts(1)).getSize()).toBeCloseTo(0.67);
+		expect(new Load(microBursts(5)).getSize()).toBeCloseTo(2.01);
+	});
+
+	it("leaves crackles out next to bursting effects, as they have a sound of their own", () => {
+		const colours = new LoadColours();
+		expect(new Load([new StarEffect(50, 2, 10, colours, 20), new CrackleEffect(20, 3, 3, 1, 1, 0)]).getSize()).toBe(2);
+		expect(new Load([new CrackleEffect(20, 3, 3, 1, 1, 0), new CrackleEffect(20, 2, 3, 1, 1, 0)]).getSize()).toBe(3);
 	});
 });
 

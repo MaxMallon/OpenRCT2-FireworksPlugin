@@ -28,7 +28,8 @@ export enum FireworkSoundEvent {
 	Burst = "burst",
 	Crackle = "crackle",
 	RocketLaunch = "rocketLaunch",
-	Screamer = "screamer"
+	Screamer = "screamer",
+	Fountain = "fountain"
 }
 
 const tiers = [SoundTier.Tiny, SoundTier.Small, SoundTier.Medium, SoundTier.Large, SoundTier.Huge];
@@ -96,6 +97,10 @@ export function burstTier(loadSize: number): SoundTier {
 
 /** How many times the loudest sound (the top of the Huge tier) is played at once by default. */
 export const defaultMaxAmpCopies = 10;
+/** The highest volume the game takes: 4 times normal, which only boosts sounds the game made quieter by distance. */
+export const fullVolume = 4;
+/** The Max Height of a fountain that plays its sound at full volume: the top of its range. */
+export const fountainFullHeight = 65;
 
 /** How many copies of a sound to play at once: 1 for the quietest, up to maxCopies for the biggest, by level. */
 export function ampCopies(level: number, maxCopies: number): number {
@@ -123,8 +128,8 @@ export interface AudioOutput {
 	loadSound(base64Wav: string): number;
 	/** Zoom level of the main view, or undefined without one (a headless server), when nothing is played. */
 	zoom(): number | undefined;
-	/** Plays the sound `copies` times at once, which makes it louder. */
-	play(id: number, position: CoordsXYZ, rate: number, copies: number): void;
+	/** Plays the sound `copies` times at once, which makes it louder, at the volume (0 to 4, 1 is normal). */
+	play(id: number, position: CoordsXYZ, rate: number, copies: number, volume: number): void;
 	random(): number;
 	/** The game tick, to tell which crackles start together. */
 	tick(): number;
@@ -136,7 +141,7 @@ const gameAudioOutput: AudioOutput = {
 	sounds: () => { loadCustomSounds(); return customSounds(); },
 	loadSound: base64Wav => audio.loadSound(base64Wav),
 	zoom: () => typeof ui === "undefined" ? undefined : ui.mainViewport.zoom,
-	play: (id, position, rate, copies) => { for (let i = 0; i < copies; i++) { audio.playSound(id, position, rate, 4); } },
+	play: (id, position, rate, copies, volume) => { for (let i = 0; i < copies; i++) { audio.playSound(id, position, rate, volume); } },
 	random: Math.random,
 	tick: () => date.ticksElapsed,
 	now: () => Date.now(),
@@ -144,9 +149,18 @@ const gameAudioOutput: AudioOutput = {
 };
 
 const soundNamePattern = /^(launch|burst|crackle)(Tiny|Small|Medium|Large|Huge)\d*$/;
-const untieredSoundPattern = /^(rocketLaunch|screamer)\d*$/;
-/** The tier the sounds without tiers, of rockets and screamers, are kept and played in. */
+const untieredSoundPattern = /^(rocketLaunch|screamer|fountain)\d*$/;
+/** The tier the sounds without tiers, of rockets, screamers and fountains, are kept and played in. */
 const untieredTier = SoundTier.Medium;
+
+/** How loud a sound is played: how many copies at once, at which volume. */
+interface Loudness {
+	copies: number;
+	volume: number;
+}
+
+/** Played once at normal volume, for sounds that should not stand out, like crackles. */
+const unamplified: Loudness = { copies: 1, volume: 1 };
 
 function catalogueKey(event: FireworkSoundEvent, tier: SoundTier, band: ZoomBand): string {
 	return `${event}${tier}${band}`;
@@ -199,7 +213,22 @@ export class FireworkAudio {
 		const tick = this.output.tick();
 		if (tick === this.lastCrackleTick) return;
 		this.lastCrackleTick = tick;
-		this.play(FireworkSoundEvent.Crackle, burstTier(size), burstLevel(size), position);
+		this.play(FireworkSoundEvent.Crackle, burstTier(size), burstLevel(size), position, unamplified);
+	}
+
+	/** Plays the tiny pop of a roman candle firing a star. */
+	playTinyLaunch(position: CoordsXYZ): void {
+		this.play(FireworkSoundEvent.Launch, SoundTier.Tiny, tiers.indexOf(SoundTier.Tiny) + 0.5, position);
+	}
+
+	/**
+	 * Plays the rush of a fountain, at a volume by how high it sprays right now. The sound is meant to loop and is
+	 * played again every half second, so the plays overlap. A fountain that sprays nothing plays nothing.
+	 */
+	playFountain(maxHeight: number, position: CoordsXYZ): void {
+		const volume = fullVolume * Math.min(1, Math.max(0, maxHeight / fountainFullHeight));
+		if (volume <= 0) return;
+		this.playUntiered(FireworkSoundEvent.Fountain, position, { copies: 1, volume });
 	}
 
 	/** Plays the sound of a rocket taking off; every rocket sounds the same size, with only the random change of rate. */
@@ -271,15 +300,16 @@ export class FireworkAudio {
 	}
 
 	/** Plays a sound without tiers in the middle of its tier, so only the random change of rate applies. */
-	private playUntiered(event: FireworkSoundEvent, position: CoordsXYZ): void {
-		this.play(event, untieredTier, tiers.indexOf(untieredTier) + 0.5, position);
+	private playUntiered(event: FireworkSoundEvent, position: CoordsXYZ, loudness?: Loudness): void {
+		this.play(event, untieredTier, tiers.indexOf(untieredTier) + 0.5, position, loudness);
 	}
 
-	private play(event: FireworkSoundEvent, tier: SoundTier, level: number, position: CoordsXYZ): void {
+	/** Plays a sound of the event and tier; unless told otherwise amplified by its level, more copies for bigger fireworks. */
+	private play(event: FireworkSoundEvent, tier: SoundTier, level: number, position: CoordsXYZ, loudness: Loudness = { copies: ampCopies(level, this.maxCopies), volume: fullVolume }): void {
 		const zoom = this.output.zoom();
 		if (zoom === undefined) return;
 		const id = this.pickSound(event, tier, zoomBand(zoom));
-		if (id !== undefined) this.output.play(id, position, playbackRate(level, tier, this.output.random()), ampCopies(level, this.maxCopies));
+		if (id !== undefined) this.output.play(id, position, playbackRate(level, tier, this.output.random()), loudness.copies, loudness.volume);
 	}
 
 	private getCatalogue(): Map<string, number[]> {

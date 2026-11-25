@@ -9,6 +9,7 @@ import { ShellLoad } from "../../ShellLoad";
 import { Load } from "../../Load";
 import { GetColouredEffectSprite, sprite } from "../../../../img/images";
 import type { ValidationContext, ValidationIssue } from "../../../usageChecker";
+import { fireworkAudio } from "../../../../audio/fireworkAudio";
 export class FountainEffectPhase{
 	public colour1: ColourOverridable;
 	public colour2: ColourOverridable;
@@ -38,12 +39,18 @@ export class FountainEffectPhase{
 export class FountainEffect extends EmitterEffect {
 	override readonly className: string = "FountainEffect";
 
+	/** Ticks between plays of the fountain's looping sound: half a second, so the one second plays overlap. */
+	static readonly SOUND_INTERVAL = 20;
+
+	/** Ticks until the fountain's sound is played again. */
+	public ticksUntilSound: number = 0;
+
 	constructor(public phases: FountainEffectPhase[] = [], timeLeft: number, position: string | CoordsXYZ, public currentPhaseIndex: number = -1) {
 		super(EffectType.Fountain, phases[0]?.duration ?? 0, timeLeft,  0 as unknown as LoadColours, position);
 	}
 
 	protected override getDirtyCheckExcludedFields(): readonly string[] {
-		return ["position"];
+		return ["position", "ticksUntilSound"];
 	}
 
 	override isValid(ctx: ValidationContext, issues: ValidationIssue[], path: string): boolean {
@@ -150,6 +157,12 @@ export class FountainEffect extends EmitterEffect {
 			const cosAz = Math.cos(azimuthRad);
 			const speed = interpolatedPhase.maxHeight / 20 * counterGravity1sec;
 
+			if (this.ticksUntilSound <= 0) {
+				if (interpolatedPhase.density > 0) fireworkAudio.playFountain(interpolatedPhase.maxHeight, _posOri);
+				this.ticksUntilSound = FountainEffect.SOUND_INTERVAL;
+			}
+			this.ticksUntilSound--;
+
 			for (let i = 0; i < interpolatedPhase.density; i++) {
 				// Sample a random deviation within the cone in local frame (+Z = spray axis)
 				const devTilt = Math.random() * spreadRad;
@@ -171,7 +184,9 @@ export class FountainEffect extends EmitterEffect {
 
 				if (interpolatedPhase.crackle && Math.random() < 0.2) {
 					const loadColours = new LoadColours([interpolatedPhase.crackleColour, interpolatedPhase.crackleColour, interpolatedPhase.crackleColour], "", false, "");
-					const load = new ShellLoad("", ShellLoad.explodeAtEnd, undefined, new Load([new MicroBurstEffect(loadColours, 3)]));
+					const pop = new MicroBurstEffect(loadColours, 3);
+					pop.crackleSound = true;
+					const load = new ShellLoad("", ShellLoad.explodeAtEnd, undefined, new Load([pop]));
 					// Floor and clamp at 1 — the engine stores timeToLive as an int and only despawns at
 					// exactly 0, so a fractional value here would leave an immortal particle behind.
 					const crackleLife = Math.max(1, Math.floor((interpolatedPhase.maxHeight + Math.random() * 30) * (Math.random() * 0.75 + 0.25)));

@@ -1,24 +1,25 @@
 import { describe, expect, it, vi } from "vitest";
-import { AudioOutput, burstLevel, burstTier, FireworkAudio, FireworkSoundEvent, launchLevel, launchTier, playbackRate, smallLaunchLevel, SoundTier, ZoomBand, zoomBand } from "../src/audio/fireworkAudio";
+import { AudioOutput, burstLevel, burstTier, FireworkAudio, FireworkSoundEvent, fountainFullHeight, fullVolume, launchLevel, launchTier, playbackRate, smallLaunchLevel, SoundTier, ZoomBand, zoomBand } from "../src/audio/fireworkAudio";
 import { base64ToBytes, readSamples, readWavLayout } from "../src/audio/wav";
 import { makeWav } from "./wavFixtures";
 
 /** A short .wav with a lot of high frequencies, so its muffled variants are clearly quieter. */
 const wav = makeWav(Array.from({ length: 2000 }, (_, index) => (index % 2 === 0 ? 10000 : -10000))).toString("base64");
 
-type TestOutput = AudioOutput & { played: { id: number; position: CoordsXYZ; rate: number }[]; loaded: string[]; logged: string[]; ticks: number };
+type TestOutput = AudioOutput & { played: { id: number; position: CoordsXYZ; rate: number }[]; loudness: { copies: number; volume: number }[]; loaded: string[]; logged: string[]; ticks: number };
 
 /** Sounds get ids 1, 2, 3...; sounds loaded by the audio class get 101, 102, 103... */
 function output(names: string[], zoom = 0, random = 0, data = wav): TestOutput {
 	const played: { id: number; position: CoordsXYZ; rate: number }[] = [];
 	const loaded: string[] = [];
 	const logged: string[] = [];
+	const loudness: { copies: number; volume: number }[] = [];
 	return {
-		played, loaded, logged, ticks: 0,
+		played, loudness, loaded, logged, ticks: 0,
 		sounds: () => names.map((name, index) => ({ name, id: index + 1, data })),
 		loadSound: base64 => { loaded.push(base64); return 100 + loaded.length; },
 		zoom: () => zoom,
-		play: (id, position, rate) => { played.push({ id, position, rate }); },
+		play: (id, position, rate, copies, volume) => { played.push({ id, position, rate }); loudness.push({ copies, volume }); },
 		random: () => random,
 		tick() { return this.ticks; },
 		now: () => 0,
@@ -220,6 +221,38 @@ describe("playing", () => {
 		audio.playSmallLaunch(10, at);
 
 		expect(game.played.map(sound => sound.id)).toEqual([2, 3, 2]);
+	});
+
+	it("amplifies bigger fireworks with more copies at full volume, but plays crackles once at normal volume", () => {
+		const game = output(["burstTiny1", "burstHuge1", "crackleLarge1"]);
+		const audio = prepared(game);
+
+		audio.playShellBurst(0.5, at);
+		audio.playShellBurst(8, at);
+		audio.playCrackle(4, at);
+
+		expect(game.loudness[0].volume).toBe(fullVolume);
+		expect(game.loudness[1].volume).toBe(fullVolume);
+		expect(game.loudness[1].copies).toBeGreaterThan(game.loudness[0].copies);
+		expect(game.loudness[2]).toEqual({ copies: 1, volume: 1 });
+	});
+
+	it("plays a roman candle's pop as a Tiny launch", () => {
+		const game = output(["launchTiny1", "launchSmall1"]);
+		prepared(game).playTinyLaunch(at);
+		expect(game.played.map(sound => sound.id)).toEqual([1]);
+	});
+
+	it("plays a fountain once, louder the higher it sprays, and not at all when it sprays nothing", () => {
+		const game = output(["fountain1"]);
+		const audio = prepared(game);
+
+		audio.playFountain(fountainFullHeight / 2, at);
+		audio.playFountain(fountainFullHeight * 2, at);
+		audio.playFountain(0, at);
+
+		expect(game.played.map(sound => sound.id)).toEqual([1, 1]);
+		expect(game.loudness).toEqual([{ copies: 1, volume: fullVolume / 2 }, { copies: 1, volume: fullVolume }]);
 	});
 
 	it("is an error to play a sound before the sounds are loaded", () => {
