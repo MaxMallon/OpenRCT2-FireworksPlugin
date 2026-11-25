@@ -36,14 +36,50 @@ export function lowpass(samples: Float32Array, channels: number, sampleRate: num
 	return result;
 }
 
+/** The highest sample value a variant is scaled up to, just under full scale on the 16 bit scale of readSamples(). */
+const loudestSample = 32000;
+
+/** The root mean square of the samples: how loud they are. */
+export function rms(samples: Float32Array): number {
+	let sum = 0;
+	for (let index = 0; index < samples.length; index++) sum += samples[index] * samples[index];
+	return samples.length > 0 ? Math.sqrt(sum / samples.length) : 0;
+}
+
+/** Scales the samples up to the loudness, as far as the loudest sample allows without clipping; never down. */
+export function raiseToLoudness(samples: Float32Array, loudness: number): Float32Array {
+	let peak = 0;
+	for (let index = 0; index < samples.length; index++) peak = Math.max(peak, Math.abs(samples[index]));
+	const current = rms(samples);
+	if (current <= 0 || peak <= 0) return samples;
+	const gain = Math.min(loudness / current, loudestSample / peak);
+	if (gain <= 1) return samples;
+	const result = new Float32Array(samples.length);
+	for (let index = 0; index < samples.length; index++) result[index] = samples[index] * gain;
+	return result;
+}
+
 /**
- * A lowpassed copy of a base64 .wav, as base64; undefined when it is not an 8 or 16 bit PCM .wav.
- * Used to make the muffled, far away variants of a sound when the plugin starts, so they need no file of their own.
+ * Lowpassed copies of a base64 .wav, as base64, one for each cutoff from the least to the most muffled; undefined when
+ * it is not an 8 or 16 bit PCM .wav. Each copy after the first is raised back to the loudness of the one before, so
+ * further away sounds more muffled but not quieter: the game already makes a sound quieter the further out it is zoomed.
+ * Used to make the far away variants of a sound when the plugin starts, so they need no file of their own.
  */
-export function lowpassWavBase64(base64Wav: string, cutoff: number, passes: number = 2): string | undefined {
+export function lowpassWavVariants(base64Wav: string, cutoffs: number[], passes: number = 2): string[] | undefined {
 	const bytes = base64ToBytes(base64Wav);
 	const layout = readWavLayout(bytes);
 	if (!layout) return undefined;
-	const filtered = lowpass(readSamples(bytes, layout), layout.channels, layout.sampleRate, cutoff, passes);
-	return bytesToBase64(withSamples(bytes, layout, filtered));
+	const samples = readSamples(bytes, layout);
+	let previousLoudness: number | undefined;
+	return cutoffs.map(cutoff => {
+		let filtered = lowpass(samples, layout.channels, layout.sampleRate, cutoff, passes);
+		if (previousLoudness !== undefined) filtered = raiseToLoudness(filtered, previousLoudness);
+		previousLoudness = rms(filtered);
+		return bytesToBase64(withSamples(bytes, layout, filtered));
+	});
+}
+
+/** A lowpassed copy of a base64 .wav, as base64; undefined when it is not an 8 or 16 bit PCM .wav. */
+export function lowpassWavBase64(base64Wav: string, cutoff: number, passes: number = 2): string | undefined {
+	return lowpassWavVariants(base64Wav, [cutoff], passes)?.[0];
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lowpass, lowpassWavBase64 } from "../src/audio/lowpass";
+import { lowpass, lowpassWavBase64, lowpassWavVariants, raiseToLoudness } from "../src/audio/lowpass";
 import { base64ToBytes, bytesToBase64, readSamples, readWavLayout } from "../src/audio/wav";
 import { makeWav } from "./wavFixtures";
 
@@ -64,6 +64,25 @@ describe("lowpass", () => {
 	it("leaves the sound alone at or above half the sample rate", () => {
 		const samples = Float32Array.from(tone(8000, 100));
 		expect(Array.from(lowpass(samples, 1, 22050, 11025))).toEqual(Array.from(samples));
+	});
+
+	it("raises samples to a loudness, but never down and never past full scale", () => {
+		const quiet = Float32Array.from([100, -100, 100, -100]);
+		expect(Array.from(raiseToLoudness(quiet, 200))).toEqual([200, -200, 200, -200]);
+		expect(Array.from(raiseToLoudness(quiet, 50))).toEqual([100, -100, 100, -100]);
+		expect(Math.max(...Array.from(raiseToLoudness(Float32Array.from([30000, 0, 0, 0]), 32000)))).toBeLessThanOrEqual(32000);
+	});
+
+	it("makes each further variant more muffled, raised back to the loudness of the one before", () => {
+		const original = makeWav(tone(8000, 4000).map((value, index) => value + tone(200, 4000)[index]));
+		const [mid, far] = lowpassWavVariants(original.toString("base64"), [4000, 1500])!.map(base64 => {
+			const bytes = base64ToBytes(base64);
+			return readSamples(bytes, readWavLayout(bytes)!);
+		});
+		const highs = (samples: Float32Array) => rms(Float32Array.from(samples.map((value, index) => value - (samples[index - 1] ?? value))));
+
+		expect(rms(far)).toBeCloseTo(rms(mid), -1);
+		expect(highs(far) / rms(far)).toBeLessThan(highs(mid) / rms(mid));
 	});
 
 	it("makes a muffled .wav that keeps every other chunk", () => {

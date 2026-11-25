@@ -1,4 +1,4 @@
-import { lowpassWavBase64 } from "./lowpass";
+import { lowpassWavVariants } from "./lowpass";
 import { customSounds, loadCustomSounds } from "./sounds";
 
 // Sounds of shells being launched and bursting, of crackles starting and of rockets and screamers taking off. A sound is chosen by how big the firework is (its tier)
@@ -159,8 +159,8 @@ interface Loudness {
 	volume: number;
 }
 
-/** Played once at normal volume, for sounds that should not stand out, like crackles. */
-const unamplified: Loudness = { copies: 1, volume: 1 };
+/** Played once, at full volume but without the copies on top, for sounds that should not stand out, like crackles. */
+const singleCopy: Loudness = { copies: 1, volume: fullVolume };
 
 function catalogueKey(event: FireworkSoundEvent, tier: SoundTier, band: ZoomBand): string {
 	return `${event}${tier}${band}`;
@@ -213,7 +213,7 @@ export class FireworkAudio {
 		const tick = this.output.tick();
 		if (tick === this.lastCrackleTick) return;
 		this.lastCrackleTick = tick;
-		this.play(FireworkSoundEvent.Crackle, burstTier(size), burstLevel(size), position, unamplified);
+		this.play(FireworkSoundEvent.Crackle, burstTier(size), burstLevel(size), position, singleCopy);
 	}
 
 	/** Plays the tiny pop of a roman candle firing a star. */
@@ -286,10 +286,10 @@ export class FireworkAudio {
 			const event = (match ? match[1] : untiered![1]) as FireworkSoundEvent;
 			const tier = match ? match[2] as SoundTier : untieredTier;
 			add(catalogueKey(event, tier, ZoomBand.Near), sound.id);
-			for (const { band, cutoff } of bandCutoffs) {
-				// A file that cannot be filtered only plays as itself; the band falls back to Near.
-				const filtered = lowpassWavBase64(sound.data, cutoff);
-				if (filtered !== undefined) add(catalogueKey(event, tier, band), this.output.loadSound(filtered));
+			// A file that cannot be filtered only plays as itself; the bands fall back to Near.
+			const variants = lowpassWavVariants(sound.data, bandCutoffs.map(entry => entry.cutoff));
+			if (variants) {
+				variants.forEach((variant, index) => add(catalogueKey(event, tier, bandCutoffs[index].band), this.output.loadSound(variant)));
 			}
 			count++;
 		}

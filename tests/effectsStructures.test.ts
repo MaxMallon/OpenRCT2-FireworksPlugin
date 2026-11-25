@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Colour } from "openrct2-flexui";
 import { cloneEffect } from "../src/fireworks/cloneHelpers";
 import { ColourOverridable, LoadColours } from "../src/fireworks/structures/ColourStructures";
 import { GroundEffect, Shell, ShotHeadType } from "../src/fireworks/structures/Firework";
@@ -472,6 +473,18 @@ describe("crackle", () => {
 
 	it("counts its start delay in the duration", () => {
 		expect(new CrackleEffect(20, 3, 40, 40, 1, 0).getDuration()).toBe(40 + 24 + 5);
+	});
+});
+
+describe("one colour of a pair invisible", () => {
+	it("still spawns the particles of a sphere and a star, leaving only both invisible to the spawner", () => {
+		const pair = () => new LoadColours([], "", false, "one-pair", { colour1: Colour.BrightRed, colour2: Colour.Invisible });
+		for (const effect of [new SphereEffect(20, 2, 0, pair()), new StarEffect(50, 2, 0, pair(), 3)]) {
+			state.light.mockClear();
+			effect.Make(origin, still);
+			expect(state.light).toHaveBeenCalled();
+			expect(state.light.mock.calls.every(call => call[2] === Colour.BrightRed && call[3] === Colour.Invisible)).toBe(true);
+		}
 	});
 });
 

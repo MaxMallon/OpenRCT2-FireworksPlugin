@@ -1,4 +1,3 @@
-import { Colour } from "openrct2-flexui";
 import { LoadColours } from "../../ColourStructures";
 import { counterGravity1sec, DegreeToRad, tilePerSecond, zScaleOffset } from "../../../helpers";
 import { SpawnLight } from "../../../particleSpawner";
@@ -146,7 +145,8 @@ export class StarEffect extends BurstEffect {
 							c1 = c2 = this.colours.getColourList()[Math.floor(this.colours.colourList.length / this.spikeLength * k)];
 							break;
 					}
-					if (c1 !== undefined && c2 !== undefined && c1 != Colour.Invisible && c2 != Colour.Invisible)
+					// SpawnLight leaves out a particle whose colours are both invisible
+					if (c1 !== undefined && c2 !== undefined)
 						SpawnLight(posOri, { x: tilePerSecond * x * velo, y: tilePerSecond * y * velo, z: 1.5 * counterGravity1sec + tilePerSecond * z * velo },
 							c1, c2, this.extraLongevity + this.physicalSize * 18 + Math.random() * 15 + Math.random() * 5 * (this.spikeLength - k));
 				}

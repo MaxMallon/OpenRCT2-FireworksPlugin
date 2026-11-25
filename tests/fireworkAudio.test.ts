@@ -93,7 +93,7 @@ describe("playback rate", () => {
 });
 
 describe("preparing the sounds", () => {
-	it("makes a muffled Mid and a more muffled Far variant of every firework sound, once", () => {
+	it("makes a muffled Mid and a more muffled but not quieter Far variant of every firework sound, once", () => {
 		const game = output(["burstLarge1", "crowdCheer"]);
 		const audio = new FireworkAudio(game);
 
@@ -107,7 +107,7 @@ describe("preparing the sounds", () => {
 			return Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length);
 		};
 		expect(loudness(game.loaded[0])).toBeLessThan(loudness(wav) / 2);
-		expect(loudness(game.loaded[1])).toBeLessThan(loudness(game.loaded[0]));
+		expect(loudness(game.loaded[1])).toBeCloseTo(loudness(game.loaded[0]), 0);
 		expect(audio.pickSound(FireworkSoundEvent.Burst, SoundTier.Large, ZoomBand.Near)).toBe(1);
 		expect(audio.pickSound(FireworkSoundEvent.Burst, SoundTier.Large, ZoomBand.Mid)).toBe(101);
 		expect(audio.pickSound(FireworkSoundEvent.Burst, SoundTier.Large, ZoomBand.Far)).toBe(102);
@@ -223,7 +223,7 @@ describe("playing", () => {
 		expect(game.played.map(sound => sound.id)).toEqual([2, 3, 2]);
 	});
 
-	it("amplifies bigger fireworks with more copies at full volume, but plays crackles once at normal volume", () => {
+	it("amplifies bigger fireworks with more copies at full volume, but plays crackles once", () => {
 		const game = output(["burstTiny1", "burstHuge1", "crackleLarge1"]);
 		const audio = prepared(game);
 
@@ -234,7 +234,7 @@ describe("playing", () => {
 		expect(game.loudness[0].volume).toBe(fullVolume);
 		expect(game.loudness[1].volume).toBe(fullVolume);
 		expect(game.loudness[1].copies).toBeGreaterThan(game.loudness[0].copies);
-		expect(game.loudness[2]).toEqual({ copies: 1, volume: 1 });
+		expect(game.loudness[2]).toEqual({ copies: 1, volume: fullVolume });
 	});
 
 	it("plays a roman candle's pop as a Tiny launch", () => {
