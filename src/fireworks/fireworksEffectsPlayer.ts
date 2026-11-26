@@ -428,7 +428,10 @@ export function restorePlayersFromSnapshot(playback: PlaybackState): void {
 		for (const e of asArray(playback.pendingExplosions)) {
 			if (typeof e?.particleId !== "number" || e.particleId < 0) continue;
 			const entity = map.getEntity(e.particleId);
-			if (!entity) continue;
+			if (!entity) {
+				console.log(`Fireworks: the load "${e.loadName || "(inline)"}" of a shell saved in the air does not burst: its particle ${e.particleId} is not in the loaded park`);
+				continue;
+			}
 			const runtimeLoad = e.runtimeLoad ? Load.fromParkData(e.runtimeLoad, decodeEffect) : undefined;
 			FireworksToExplode.push(new ShellLoad(String(e.loadName ?? ""), e.timeTillExplode, entity as CrashedVehicleParticle, runtimeLoad, e.loadAzimuth, e.loadTilt, e.siteOrientation));
 		}
@@ -547,14 +550,29 @@ export function explodeLoad(load: Load, posOri: CoordsXYZ, velocity: CoordsXYZ, 
 	});
 }
 
+/** Says why a shell's load does not burst, which is never meant to happen. */
+function logDroppedBurst(shellLoad: ShellLoad, reason: string): void {
+	console.log(`Fireworks: the load "${shellLoad.loadName || "(inline)"}" of a shell in the air does not burst: ${reason}`);
+}
+
 function explodeShellLoad(shellLoad: ShellLoad): void {
 	// Without its head particle the shell has no position to burst at, so the load is dropped.
 	const particle = shellLoad.particle;
-	if (!isParticleInGame(particle)) return;
+	const particleId = particle?.id;
+	if (!isParticleInGame(particle)) {
+		logDroppedBurst(shellLoad, `its particle ${particleId ?? "(none)"} is gone`);
+		return;
+	}
 	const load = shellLoad.runtimeLoad ?? persistent.loadMap.get(shellLoad.loadName);
-	if (!load) return;
+	if (!load) {
+		logDroppedBurst(shellLoad, "there is no load of that name");
+		return;
+	}
 	const velocity = particle.acceleration;
-	if (!velocity) return;
+	if (!velocity) {
+		logDroppedBurst(shellLoad, `its particle ${particle.id} has no velocity`);
+		return;
+	}
 	const position = { x: particle.x, y: particle.y, z: particle.z };
 	if (load.hasBurst()) fireworkAudio.playShellBurst(load.getSize(), position);
 	explodeLoad(load, position, { x: velocity.x, y: velocity.y, z: velocity.z }, shellLoad.loadAzimuth, shellLoad.loadTilt, shellLoad.siteOrientation);
