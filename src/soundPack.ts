@@ -7,7 +7,10 @@ import { pluginAuthor, pluginVersion } from "./pluginInfo";
 import { soundNames } from "./audio/sounds";
 import { receiveSoundsAction, sendSoundsAction, SoundPackHost, SoundPackLoader } from "./audio/soundPackLoader";
 
-const loadingWindow = "fireworks-sounds-loading";
+const loadingWindowWidth = 220;
+const loadingWindowHeight = 40;
+/** The loading window while it is open; closed through itself, as ui.closeWindows() goes by the game's window classes. */
+let loadingWindow: Window | undefined;
 /** Milliseconds to wait after opening the loading window, so the game has drawn it before the long loading starts. */
 const drawDelay = 100;
 
@@ -19,15 +22,20 @@ const host: SoundPackHost = {
 	isPaused: () => context.paused,
 	setPaused: paused => { context.paused = paused; },
 	showLoading: () => {
-		ui.openWindow({
-			classification: loadingWindow,
+		loadingWindow = ui.openWindow({
+			classification: "fireworks-sounds-loading",
 			title: "Fireworks",
-			width: 220,
-			height: 40,
-			widgets: [{ type: "label", x: 10, y: 22, width: 200, height: 14, text: "Loading firework sounds..." }]
+			x: Math.floor((ui.width - loadingWindowWidth) / 2),
+			y: Math.floor((ui.height - loadingWindowHeight) / 2),
+			width: loadingWindowWidth,
+			height: loadingWindowHeight,
+			widgets: [{ type: "label", x: 10, y: 22, width: loadingWindowWidth - 20, height: 14, text: "Loading firework sounds...", textAlign: "centred" }]
 		});
 	},
-	closeLoading: () => ui.closeWindows(loadingWindow),
+	closeLoading: () => {
+		loadingWindow?.close();
+		loadingWindow = undefined;
+	},
 	send: args => context.executeAction(receiveSoundsAction, args),
 	now: () => Date.now(),
 	log: message => console.log(message)

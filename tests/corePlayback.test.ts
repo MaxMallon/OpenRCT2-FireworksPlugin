@@ -262,8 +262,43 @@ describe("fireworks playback robustness", () => {
 		expect(state.burstSound).toHaveBeenCalledWith(5, { x: 40, y: 0, z: 0 });
 	});
 
+	it("bursts a load at the end of the flight on its particle's last tick, however long the flight", () => {
+		const head = particle(8, 4);
+		head.timeToLive = 3;
+		AddFireworkToExplode(new ShellLoad("", ShellLoad.explodeAtEnd, head, new Load([new MarkerEffect("end")])));
+
+		MakeLaunchedFireworks();
+		head.timeToLive = 2;
+		MakeLaunchedFireworks();
+		expect(state.made).not.toHaveBeenCalled();
+
+		head.timeToLive = 1;
+		MakeLaunchedFireworks();
+		expect(state.made).toHaveBeenCalledWith("end", 4);
+	});
+
+	it("still bursts a shell saved in the air when the game ran ahead of the plugin after loading", () => {
+		// Saved by an older version: a countdown to the particle's last tick, from when it had 10 ticks to live
+		const head = particle(8, 4);
+		head.timeToLive = 8;
+		state.loads.set("main", new Load([new MarkerEffect("late")], "main"));
+		const saved = [{ loadName: "main", timeTillExplode: 9, particleId: head.id }];
+		restorePlayersFromSnapshot({ ticks: 0, fireworkEffectsActive: true, interruptWhenTooManyParticles: true, players: [], pendingExplosions: saved });
+
+		for (let ttl = 8; ttl > 1; ttl--) {
+			head.timeToLive = ttl;
+			MakeLaunchedFireworks();
+		}
+		expect(state.made).not.toHaveBeenCalled();
+		head.timeToLive = 1;
+		MakeLaunchedFireworks();
+		expect(state.made).toHaveBeenCalledWith("late", 4);
+	});
+
 	it("saves the inline load of a shell in flight and bursts it after a reload", () => {
-		AddFireworkToExplode(new ShellLoad("", 3, particle(8, 4), new Load([new MarkerEffect("inline")])));
+		const head = particle(8, 4);
+		head.timeToLive = 10;
+		AddFireworkToExplode(new ShellLoad("", 3, head, new Load([new MarkerEffect("inline")])));
 
 		const saved = JSON.parse(JSON.stringify(getExplosionsSnapshot()));
 		expect(saved[0].runtimeLoad.effects).toHaveLength(1);

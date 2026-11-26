@@ -181,7 +181,7 @@ describe("vehicle orientation playback", () => {
 		shell.Light();
 		const pendingExplosions = getExplosionsSnapshot();
 		expect(pendingExplosions[0].siteOrientation?.roll).toBe(90);
-		vi.stubGlobal("map", { getEntity: () => ({ id: 5, x: 0, y: 0, z: 0, acceleration: { x: 0, y: 0, z: 0 } }) });
+		vi.stubGlobal("map", { getEntity: () => ({ id: 5, timeToLive: 1, x: 0, y: 0, z: 0, acceleration: { x: 0, y: 0, z: 0 } }) });
 		restorePlayersFromSnapshot({ ticks: 0, fireworkEffectsActive: true, interruptWhenTooManyParticles: false, players: [], pendingExplosions });
 		MakeLaunchedFireworks();
 		expect(state.made.mock.calls[0][0]).toBeCloseTo(90);

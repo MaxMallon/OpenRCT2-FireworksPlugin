@@ -433,7 +433,10 @@ export function restorePlayersFromSnapshot(playback: PlaybackState): void {
 				continue;
 			}
 			const runtimeLoad = e.runtimeLoad ? Load.fromParkData(e.runtimeLoad, decodeEffect) : undefined;
-			FireworksToExplode.push(new ShellLoad(String(e.loadName ?? ""), e.timeTillExplode, entity as CrashedVehicleParticle, runtimeLoad, e.loadAzimuth, e.loadTilt, e.siteOrientation));
+			const particle = entity as CrashedVehicleParticle;
+			// Saves from before end bursts went by the particle hold a countdown to the particle's last tick instead
+			const timeTillExplode = e.timeTillExplode >= particle.timeToLive - 1 ? ShellLoad.explodeAtEnd : e.timeTillExplode;
+			FireworksToExplode.push(new ShellLoad(String(e.loadName ?? ""), timeTillExplode, particle, runtimeLoad, e.loadAzimuth, e.loadTilt, e.siteOrientation));
 		}
 	}
 
@@ -628,10 +631,7 @@ function tryLightShell(shell: Shell): ShotResult {
 	for (let i = 0; i < shell.ascendEffects.length; i++) {
 		const ascend = shell.ascendEffects[i];
 		let ascendTime = ascend.timeTillExplode;
-		if (ascendTime === ShellLoad.explodeAtEnd) {
-			ascendTime = particle.timeToLive - 1;
-		}
-		else if (shell.randomness > 0) {
+		if (ascendTime !== ShellLoad.explodeAtEnd && shell.randomness > 0) {
 			// Scale explicit ascend-load delays by the same height factor rolled for the
 			// launch, clamped so they still fire before the shell's own burst.
 			const factor = shell.lastHeightRandomnessFactor || 1;
@@ -639,17 +639,30 @@ function tryLightShell(shell: Shell): ShotResult {
 		}
 		AddFireworkToExplode(new ShellLoad(ascend.loadName, ascendTime, particle, ascend.runtimeLoad, loadAzimuth, loadTilt, loadSiteOrientation));
 	}
-	AddFireworkToExplode(new ShellLoad(shell.load.loadName, particle.timeToLive - 1, particle, shell.load.runtimeLoad, loadAzimuth, loadTilt, loadSiteOrientation));
+	AddFireworkToExplode(new ShellLoad(shell.load.loadName, ShellLoad.explodeAtEnd, particle, shell.load.runtimeLoad, loadAzimuth, loadTilt, loadSiteOrientation));
 	return ShotResult.Fired;
 }
 
 // ==================== Main loop ====================
 
+/**
+ * Whether a shell's load bursts this tick. A load that bursts at the end of the flight goes by its particle's own
+ * lifetime and bursts on the particle's last tick, so it cannot miss it when the game runs a tick or so without the
+ * plugin, as after loading a park; other loads count down their own time.
+ */
+function isDueToBurst(shellLoad: ShellLoad): boolean {
+	if (shellLoad.timeTillExplode === ShellLoad.explodeAtEnd) {
+		const particle = shellLoad.particle;
+		return !isParticleInGame(particle) || particle.timeToLive <= 1;
+	}
+	shellLoad.timeTillExplode--;
+	return shellLoad.timeTillExplode <= 0;
+}
+
 export function MakeLaunchedFireworks(): void {
 	for (let i = 0; i < FireworksToExplode.length; i++) {
 		const firework = FireworksToExplode[i];
-		firework.timeTillExplode--;
-		if (firework.timeTillExplode <= 0) {
+		if (isDueToBurst(firework)) {
 			explodeShellLoad(firework);
 			FireworksToExplode.splice(i, 1);
 			i--;
