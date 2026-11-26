@@ -7,34 +7,27 @@ import { pluginAuthor, pluginVersion } from "./pluginInfo";
 import { soundNames } from "./audio/sounds";
 import { receiveSoundsAction, sendSoundsAction, SoundPackHost, SoundPackLoader } from "./audio/soundPackLoader";
 
-const progressWindow = "fireworks-sounds-loading";
-const progressLabel = "progress";
-
-function progressText(done: number, total: number): string {
-	return `Loading firework sounds... ${done} / ${total}`;
-}
+const loadingWindow = "fireworks-sounds-loading";
+/** Milliseconds to wait after opening the loading window, so the game has drawn it before the long loading starts. */
+const drawDelay = 100;
 
 const host: SoundPackHost = {
 	sounds: () => soundNames.map(name => ({ name, data: soundData[name] })),
 	loadSound: base64Wav => audio.loadSound(base64Wav),
 	later: run => { context.setTimeout(run, 0); },
+	afterDraw: run => { context.setTimeout(run, drawDelay); },
 	isPaused: () => context.paused,
 	setPaused: paused => { context.paused = paused; },
-	showProgress: (done, total) => {
-		const open = ui.getWindow(progressWindow);
-		if (open) {
-			open.findWidget<LabelWidget>(progressLabel).text = progressText(done, total);
-			return;
-		}
+	showLoading: () => {
 		ui.openWindow({
-			classification: progressWindow,
+			classification: loadingWindow,
 			title: "Fireworks",
 			width: 220,
 			height: 40,
-			widgets: [{ type: "label", name: progressLabel, x: 10, y: 22, width: 200, height: 14, text: progressText(done, total) }]
+			widgets: [{ type: "label", x: 10, y: 22, width: 200, height: 14, text: "Loading firework sounds..." }]
 		});
 	},
-	closeProgress: () => ui.closeWindows(progressWindow),
+	closeLoading: () => ui.closeWindows(loadingWindow),
 	send: args => context.executeAction(receiveSoundsAction, args),
 	now: () => Date.now(),
 	log: message => console.log(message)

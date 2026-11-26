@@ -20,13 +20,15 @@ export interface SoundPackHost {
 	/** The names of the sounds with their base64 .wav, in the order they are loaded. */
 	sounds(): { name: string; data: string }[];
 	loadSound(base64Wav: string): number;
-	/** Runs the function on a later frame, so the game draws the progress in between. */
+	/** Runs the function on a later frame, outside whatever runs now. */
 	later(run: () => void): void;
+	/** Runs the function once the game has drawn what is on screen now, like a window just opened. */
+	afterDraw(run: () => void): void;
 	isPaused(): boolean;
 	setPaused(paused: boolean): void;
-	/** Shows or updates the window that tells how far the loading is. */
-	showProgress(done: number, total: number): void;
-	closeProgress(): void;
+	/** Shows the window that tells the sounds are being loaded. */
+	showLoading(): void;
+	closeLoading(): void;
 	/** Gives the handles to the Fireworks plugin. */
 	send(args: ReceiveSoundsArgs): void;
 	now(): number;
@@ -35,8 +37,9 @@ export interface SoundPackHost {
 
 /**
  * Loads the sounds once, for as long as the game runs, and hands them to the Fireworks plugin when it asks. The first
- * time it pauses the game and shows how far it is while it makes the muffled variants, one sound per frame, then loads
- * every sound and variant one after the other, so the Fireworks plugin can count on from the first handle.
+ * time it pauses the game and opens a window saying the sounds are loading, and once that is on screen makes the muffled
+ * variants, which takes seconds, then loads every sound and variant one after the other, so the Fireworks plugin can
+ * count on from the first handle.
  */
 export class SoundPackLoader {
 	private handles: ReceiveSoundsArgs | undefined;
@@ -58,32 +61,25 @@ export class SoundPackLoader {
 	}
 
 	private load(): void {
-		const sounds = this.host.sounds();
 		const wasPaused = this.host.isPaused();
-		const started = this.host.now();
-		const variants: string[][] = [];
 		this.host.setPaused(true);
-		this.host.showProgress(0, sounds.length);
-
-		const next = (): void => {
-			const index = variants.length;
-			if (index < sounds.length) {
-				const data = sounds[index].data;
+		this.host.showLoading();
+		// The game draws nothing while the variants are made, so the window has to be on screen first
+		this.host.afterDraw(() => {
+			const started = this.host.now();
+			const sounds = this.host.sounds();
+			const variants = sounds.map(sound => {
 				// A file that cannot be filtered is used as itself for its variants, so every sound has the same number of handles
-				const muffled = lowpassWavVariants(data, variantCutoffs) ?? variantCutoffs.map(() => data);
-				variants.push([data, ...muffled]);
-				this.host.showProgress(variants.length, sounds.length);
-				this.host.later(next);
-				return;
-			}
+				const muffled = lowpassWavVariants(sound.data, variantCutoffs) ?? variantCutoffs.map(() => sound.data);
+				return [sound.data, ...muffled];
+			});
 			this.handles = this.loadAll(variants);
 			this.loading = false;
-			this.host.closeProgress();
+			this.host.closeLoading();
 			this.host.setPaused(wasPaused);
 			this.host.log(`Fireworks Sounds: loaded ${sounds.length} sound${sounds.length === 1 ? "" : "s"} in ${this.host.now() - started} ms`);
 			this.host.send(this.handles);
-		};
-		this.host.later(next);
+		});
 	}
 
 	/** Loads all sounds and variants in one go, so their handles follow one another. */

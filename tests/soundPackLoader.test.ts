@@ -23,10 +23,11 @@ function host(sounds: { name: string; data: string }[], firstHandle = 10, step =
 		sounds: () => sounds,
 		loadSound: base64 => { test.loaded.push(base64); return firstHandle + (test.loaded.length - 1) * step; },
 		later: run => { test.pending.push(run); },
+		afterDraw: run => { test.progress.push("drawn"); test.pending.push(run); },
 		isPaused: () => test.paused,
 		setPaused: paused => { test.paused = paused; },
-		showProgress: (done, total) => { test.progress.push(`${done}/${total} paused:${test.paused}`); },
-		closeProgress: () => { test.progress.push("closed"); },
+		showLoading: () => { test.progress.push(`shown paused:${test.paused}`); },
+		closeLoading: () => { test.progress.push("closed"); },
 		send: args => { test.sent.push(args); },
 		now: () => 0,
 		log: () => {},
@@ -44,17 +45,17 @@ function loudness(base64: string): number {
 }
 
 describe("the Fireworks Sounds plugin", () => {
-	it("pauses the game and shows the progress while it makes the variants, one sound per frame", () => {
+	it("pauses the game and has the loading window drawn before it makes the variants", () => {
 		const game = host([{ name: "burstLarge1", data: wav }, { name: "launchSmall1", data: wav }]);
 		const loader = new SoundPackLoader(game);
 
 		loader.request();
-		expect(game.loaded).toEqual([]);
 		game.pending.shift()!();
-		expect(game.progress).toEqual(["0/2 paused:true"]);
+		expect(game.progress).toEqual(["shown paused:true", "drawn"]);
+		expect(game.loaded).toEqual([]);
 		game.runFrames();
 
-		expect(game.progress).toEqual(["0/2 paused:true", "1/2 paused:true", "2/2 paused:true", "closed"]);
+		expect(game.progress).toEqual(["shown paused:true", "drawn", "closed"]);
 		expect(game.paused).toBe(false);
 		expect(game.sent).toEqual([{ firstHandle: 10, count: 6 }]);
 	});
