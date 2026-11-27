@@ -74,20 +74,19 @@ describe("battery effect", () => {
 
 	it("fires screamers without a crackle, even when crackle was ticked for another projectile", () => {
 		const battery = new BatteryEffect(colours(), 1, 2, 2, 4, BatteryProjectile.Screamer, 0, 30, 0, 0, true);
-		battery.screamerBurnTime = 25;
-		battery.screamerCoastTime = 5;
+		battery.screamerHeight = 40;
+		const flight = ScreamerEffect.flightFor(40);
 
 		const shot = battery.buildRuntimeItem(0, { x: 0, y: 0, z: 0 }) as GroundEffect;
 		const screamer = shot.effects[0] as ScreamerEffect;
 
 		expect(screamer).toBeInstanceOf(ScreamerEffect);
 		expect(screamer.payload).toBeUndefined();
-		expect(screamer.burnTime).toBe(25);
-		expect(screamer.coastTime).toBe(5);
-		expect(battery.getDuration()).toBe(4 + 25 + 5);
+		expect(screamer.height).toBe(40);
+		expect(battery.getDuration()).toBe(4 + flight.burnTime + flight.coastTime);
 		const restored = BatteryEffect.fromParkData(JSON.parse(JSON.stringify(battery.toParkData())));
 		expect(restored.projectile).toBe(BatteryProjectile.Screamer);
-		expect(restored.screamerBurnTime).toBe(25);
+		expect(restored.screamerHeight).toBe(40);
 		expect(restored.burnTime).toBe(60);
 	});
 });

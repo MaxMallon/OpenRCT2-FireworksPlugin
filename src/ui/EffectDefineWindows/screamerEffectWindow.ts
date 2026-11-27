@@ -4,10 +4,8 @@ import { applyLoadColoursEditor, createEffectSizePresetRow, createLoadColoursEdi
 import { Effect } from "../../fireworks/structures/Effect";
 
 const explanation: ExplanationParagraph[] = [
-	{ text: "A small rocket that whistles as it shoots up,\nfaster than a rocket, and burns out without a burst.", height: 28 },
-	{ term: "Thrust Build Time", description: "Ticks for thrust to build from 0 to 8g", height: 14 },
-	{ term: "Burn Time", description: "Length of the burn phase.", height: 14 },
-	{ term: "Coast Time", description: "Ticks of unpowered climb, slowing under\ngravity, before the screamer burns out", height: 28 },
+	{ text: "A small rocket that whistles as it shoots up\nand burns out without a burst.", height: 28 },
+	{ term: "Height", description: "How high it flies: about as high as a shell\nwith this Time Till Stall", height: 28 },
 	{ term: "Trail Density", description: "Controls the density of the trail", height: 14 },
 	{ term: "Trail Width", description: "Controls the width of the trail", height: 14 },
 	{ term: "Trail Length", description: "Lifetime of trail particles (5-40 ticks)", height: 14 },
@@ -20,9 +18,7 @@ const explanation: ExplanationParagraph[] = [
 
 export function openScreamerEffectWindow(effect: ScreamerEffect | undefined, onSave: (effect: Effect) => void, isEditing: boolean = effect !== undefined, onClose?: () => void): void
 {
-	const thrustBuildTime = store(effect?.thrustBuildTime ?? 2);
-	const burnTime = store(effect?.burnTime ?? 30);
-	const coastTime = store(effect?.coastTime ?? 15);
+	const height = store(effect?.height ?? ScreamerEffect.DEFAULT_HEIGHT);
 	const trailDensity = store(effect?.trailDensity ?? 0.6);
 	const trailWidth = store(effect?.trailWidth ?? 1);
 	const trailLength = store(effect?.trailLength ?? 15);
@@ -30,10 +26,10 @@ export function openScreamerEffectWindow(effect: ScreamerEffect | undefined, onS
 	const azimuth = store(effect?.azimuth ?? 0);
 	const randomness = store(effect?.randomness ?? 20);
 	const sizePresets = [
-		{ label: "S", thrustBuildTime: 2, burnTime: 18, coastTime: 8, trailDensity: 0.4, trailWidth: 1, trailLength: 10 },
-		{ label: "M", thrustBuildTime: 2, burnTime: 30, coastTime: 15, trailDensity: 0.6, trailWidth: 1, trailLength: 15 },
-		{ label: "L", thrustBuildTime: 3, burnTime: 38, coastTime: 20, trailDensity: 0.75, trailWidth: 1.5, trailLength: 20 },
-		{ label: "XL", thrustBuildTime: 3, burnTime: 45, coastTime: 25, trailDensity: 0.9, trailWidth: 2, trailLength: 25 }
+		{ label: "S", height: 40, trailDensity: 0.4, trailWidth: 1, trailLength: 10 },
+		{ label: "M", height: 55, trailDensity: 0.6, trailWidth: 1, trailLength: 15 },
+		{ label: "L", height: 70, trailDensity: 0.75, trailWidth: 1.5, trailLength: 20 },
+		{ label: "XL", height: 85, trailDensity: 0.9, trailWidth: 2, trailLength: 25 }
 	];
 	const colours = createLoadColoursEditor(effect?.colours, ["head", "trail1", "trail2"]);
 	const colourRows = createNamedColourPickerRows("solid", colours, [
@@ -51,16 +47,12 @@ export function openScreamerEffectWindow(effect: ScreamerEffect | undefined, onS
 		onClose,
 		content: [
 			createEffectSizePresetRow(sizePresets, preset => {
-				thrustBuildTime.set(preset.thrustBuildTime);
-				burnTime.set(preset.burnTime);
-				coastTime.set(preset.coastTime);
+				height.set(preset.height);
 				trailDensity.set(preset.trailDensity);
 				trailWidth.set(preset.trailWidth);
 				trailLength.set(preset.trailLength);
 			}),
-			createNumberRow("Thrust Build Time", thrustBuildTime, 1, ScreamerEffect.MAX_THRUST_BUILD_TIME),
-			createNumberRow("Burn Time", burnTime, ScreamerEffect.MIN_BURN_TIME, ScreamerEffect.MAX_BURN_TIME),
-			createNumberRow("Coast Time", coastTime, 0, ScreamerEffect.MAX_COAST_TIME),
+			createNumberRow("Height", height, ScreamerEffect.MIN_HEIGHT, ScreamerEffect.MAX_HEIGHT),
 			createNumberRow("Trail Density", trailDensity, 0, 1, 0.05),
 			createNumberRow("Trail Width", trailWidth, 0, 10, 0.5),
 			createNumberRow("Trail Length", trailLength, 5, 40, 1),
@@ -71,7 +63,7 @@ export function openScreamerEffectWindow(effect: ScreamerEffect | undefined, onS
 		],
 		onSave: () => {
 			applyLoadColoursEditor(colours, false);
-			onSave(new ScreamerEffect(colours.colours, thrustBuildTime.get(), burnTime.get(), coastTime.get(), trailDensity.get(), trailWidth.get(), trailLength.get(), azimuth.get(), tilt.get(), randomness.get()));
+			onSave(new ScreamerEffect(colours.colours, height.get(), trailDensity.get(), trailWidth.get(), trailLength.get(), azimuth.get(), tilt.get(), randomness.get()));
 		}
 	});
 }

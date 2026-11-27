@@ -233,14 +233,14 @@ export class FireworkAudio {
 		this.playUntiered(FireworkSoundEvent.Fountain, position, { copies: 1, volume });
 	}
 
-	/** Plays the sound of a rocket taking off; every rocket sounds the same size, with only the random change of rate. */
+	/** Plays the sound of a rocket taking off, once; every rocket sounds the same size, with only the random change of rate. */
 	playRocketLaunch(position: CoordsXYZ): void {
-		this.playUntiered(FireworkSoundEvent.RocketLaunch, position);
+		this.playUntiered(FireworkSoundEvent.RocketLaunch, position, { copies: 1, volume: fullVolume });
 	}
 
-	/** Plays the whistle of a screamer taking off; like a rocket, without tiers. */
+	/** Plays the whistle of a screamer taking off, two copies at once; like a rocket, without tiers. */
 	playScreamer(position: CoordsXYZ): void {
-		this.playUntiered(FireworkSoundEvent.Screamer, position);
+		this.playUntiered(FireworkSoundEvent.Screamer, position, { copies: 2, volume: fullVolume });
 	}
 
 	/**

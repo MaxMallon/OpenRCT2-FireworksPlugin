@@ -230,6 +230,16 @@ describe("playing", () => {
 		expect(game.loudness[2]).toEqual({ copies: 1, volume: fullVolume });
 	});
 
+	it("plays a rocket's launch once and a screamer's whistle twice, at full volume", () => {
+		const game = output(["rocketLaunch1", "screamer1"]);
+		const audio = prepared(game);
+
+		audio.playRocketLaunch(at);
+		audio.playScreamer(at);
+
+		expect(game.loudness).toEqual([{ copies: 1, volume: fullVolume }, { copies: 2, volume: fullVolume }]);
+	});
+
 	it("plays a roman candle's pop as a Tiny launch", () => {
 		const game = output(["launchTiny1", "launchSmall1"]);
 		prepared(game).playTinyLaunch(at);

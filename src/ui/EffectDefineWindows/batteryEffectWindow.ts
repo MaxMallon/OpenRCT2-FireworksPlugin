@@ -19,9 +19,10 @@ const explanation: ExplanationParagraph[] = [
 	{ term: "Crackle", description: "Each comet or rocket ends with a crackle", height: 14 },
 	{ term: "Time Till Stall", description: "Comets: ticks before reaching max height", height: 14 },
 	{ term: "Extra Longevity", description: "Comets: additional persistence in ticks", height: 14 },
-	{ term: "Thrust Build Time", description: "Rockets, screamers: ticks to build thrust", height: 14 },
-	{ term: "Burn Time", description: "Rockets, screamers: ticks of thrust", height: 14 },
-	{ term: "Coast Time", description: "Rockets, screamers: ticks of unpowered climb", height: 14 },
+	{ term: "Thrust Build Time", description: "Rockets: ticks for thrust to build to its peak", height: 14 },
+	{ term: "Burn Time", description: "Rockets: ticks of thrust, trail emitting", height: 14 },
+	{ term: "Coast Time", description: "Rockets: ticks of unpowered climb", height: 14 },
+	{ term: "Height", description: "Screamers: how high they fly, like a shell's\nTime Till Stall", height: 28 },
 	{ term: "Trail Density", description: "Controls the density of the trails", height: 14 },
 	{ term: "Trail Width", description: "Controls the width of the trails", height: 14 },
 	{ term: "Trail Length", description: "Lifetime of trail particles (5-40 ticks)", height: 14 },
@@ -74,9 +75,7 @@ export function openBatteryEffectWindow(effect: BatteryEffect | undefined, onSav
 	const thrustBuildTime = store(effect?.thrustBuildTime ?? 10);
 	const burnTime = store(effect?.burnTime ?? 60);
 	const coastTime = store(effect?.coastTime ?? 40);
-	const screamerThrustBuildTime = store(effect?.screamerThrustBuildTime ?? 2);
-	const screamerBurnTime = store(effect?.screamerBurnTime ?? 30);
-	const screamerCoastTime = store(effect?.screamerCoastTime ?? 15);
+	const screamerHeight = store(effect?.screamerHeight ?? ScreamerEffect.DEFAULT_HEIGHT);
 	const fireOrderIndex = store(Math.max(0, fireOrderOptions.indexOf(effect?.fireOrder ?? BatteryFireOrder.RowByRow)));
 	const projectile = effect?.projectile ?? BatteryProjectile.Comet;
 	const projectileIndex = store(projectiles.indexOf(projectile));
@@ -106,7 +105,7 @@ export function openBatteryEffectWindow(effect: BatteryEffect | undefined, onSav
 		trailDensity.get(), trailWidth.get(), trailLength.get(),
 		timeTillStall.get(), extraLongevity.get(), thrustBuildTime.get(), burnTime.get(), coastTime.get(),
 		fireOrderOptions[fireOrderIndex.get()] as BatteryFireOrder,
-		screamerThrustBuildTime.get(), screamerBurnTime.get(), screamerCoastTime.get()
+		screamerHeight.get()
 	);
 
 	// Ranges differ per projectile, so the window is rebuilt with the new ranges and flight rows
@@ -128,9 +127,7 @@ export function openBatteryEffectWindow(effect: BatteryEffect | undefined, onSav
 		]
 		: projectile === BatteryProjectile.Screamer
 		? [
-			createNumberRow("Thrust Build Time", screamerThrustBuildTime, 1, ScreamerEffect.MAX_THRUST_BUILD_TIME),
-			createNumberRow("Burn Time", screamerBurnTime, ScreamerEffect.MIN_BURN_TIME, ScreamerEffect.MAX_BURN_TIME),
-			createNumberRow("Coast Time", screamerCoastTime, 0, ScreamerEffect.MAX_COAST_TIME),
+			createNumberRow("Height", screamerHeight, ScreamerEffect.MIN_HEIGHT, ScreamerEffect.MAX_HEIGHT),
 			createNumberRow("Randomness", randomness, 0, 100)
 		]
 		: [

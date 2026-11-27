@@ -54,9 +54,7 @@ export class BatteryEffect extends SequenceProducingEffect {
 		public burnTime: number = 60, // rocket flight
 		public coastTime: number = 40, // rocket flight
 		public fireOrder: BatteryFireOrder = BatteryFireOrder.RowByRowAlternating,
-		public screamerThrustBuildTime: number = 2, // screamer flight
-		public screamerBurnTime: number = 30, // screamer flight
-		public screamerCoastTime: number = 15 // screamer flight
+		public screamerHeight: number = ScreamerEffect.DEFAULT_HEIGHT // screamer flight
 	) {
 		super(EffectType.Battery, colours);
 	}
@@ -89,9 +87,7 @@ export class BatteryEffect extends SequenceProducingEffect {
 			effect?.burnTime ?? 60,
 			effect?.coastTime ?? 40,
 			BatteryEffect.parseFireOrder(effect?.fireOrder),
-			effect?.screamerThrustBuildTime ?? 2,
-			effect?.screamerBurnTime ?? 30,
-			effect?.screamerCoastTime ?? 15
+			effect?.screamerHeight ?? ScreamerEffect.DEFAULT_HEIGHT
 		);
 	}
 
@@ -114,7 +110,7 @@ export class BatteryEffect extends SequenceProducingEffect {
 
 	private get shotDuration(): number {
 		const flight = this.projectile === BatteryProjectile.Comet ? this.extraLongevity + this.timeTillStall * 1.5 + 20
-			: this.projectile === BatteryProjectile.Screamer ? this.screamerBurnTime + this.screamerCoastTime
+			: this.projectile === BatteryProjectile.Screamer ? ScreamerEffect.flightFor(this.screamerHeight).burnTime + ScreamerEffect.flightFor(this.screamerHeight).coastTime
 			: this.burnTime + this.coastTime;
 		return flight + (this.hasCrackle ? BatteryEffect.CRACKLE_DURATION : 0);
 	}
@@ -231,7 +227,7 @@ export class BatteryEffect extends SequenceProducingEffect {
 			});
 			const payload = this.hasCrackle ? this.makeCrackle(shotColours.headColour.colour) : undefined;
 			const rocket = this.projectile === BatteryProjectile.Screamer
-				? new ScreamerEffect(rocketColours, this.screamerThrustBuildTime, this.screamerBurnTime, this.screamerCoastTime, this.trailDensity, this.trailWidth, this.trailLength, azimuth, tilt, this.randomness)
+				? new ScreamerEffect(rocketColours, this.screamerHeight, this.trailDensity, this.trailWidth, this.trailLength, azimuth, tilt, this.randomness)
 				: new RocketEffect(rocketColours, this.thrustBuildTime, this.burnTime, this.coastTime, payload, this.trailDensity, this.trailWidth, this.trailLength, azimuth, tilt, this.randomness);
 			return typeof position === "string" ? new GroundEffect([rocket], "", position, undefined, offset) : new GroundEffect([rocket], "", "", position, offset);
 		}

@@ -171,10 +171,6 @@ export class RocketEffect extends EmitterEffect
 		return RocketEffect.PEAK_THRUST;
 	}
 
-	/** Speed given at once on the first tick of the burn, in ticks of gravity; a rocket has none and gets going as its thrust builds. */
-	protected launchImpulse(): number {
-		return 0;
-	}
 
 	protected playLaunchSound(position: CoordsXYZ): void {
 		fireworkAudio.playRocketLaunch(position);
@@ -239,8 +235,7 @@ export class RocketEffect extends EmitterEffect
 			const azimuthRad = DegreeToRad(this.azimuth + this.devAzimuth * progress);
 			const build = Math.max(1, this.thrustBuildTime);
 			const level = Math.min(1, (tau + 1) / build);
-			// The first tick of the burn also gets the launch impulse
-			const thrust = level * this.peakThrust() * g + (tau === 0 ? this.launchImpulse() * g : 0);
+			const thrust = level * this.peakThrust() * g;
 			const wasStill = this.velX === 0 && this.velY === 0 && this.velZ === 0;
 			this.velX += Math.sin(azimuthRad) * Math.sin(tiltRad) * thrust;
 			this.velY += Math.cos(azimuthRad) * Math.sin(tiltRad) * thrust;
@@ -326,23 +321,37 @@ export class RocketEffect extends EmitterEffect
 }
 
 // Kept in this file so it is defined right after RocketEffect, which other modules reach through import cycles.
-/** A small rocket that whistles as it shoots up, faster and shorter than a rocket, and burns out without a payload. */
+/** Burn and coast ticks of a screamer per tick of shell height, fitted so a screamer climbs as high as a shell of that height. */
+const screamerBurnPerHeight = 0.38;
+const screamerCoastPerHeight = 1.35;
+
+/**
+ * A small rocket that whistles as it shoots up and burns out without a payload. It has one setting for its flight, its
+ * height, on the scale of a shell's Time Till Stall: it climbs about as high as a shell of that height, up to 85.
+ */
 export class ScreamerEffect extends RocketEffect
 {
-	static readonly SCREAMER_PEAK_THRUST = 8; // in multiples of gravity
-	static readonly LAUNCH_IMPULSE = 10; // speed given on the first tick, in ticks of gravity, so it is off at once
-	static readonly MAX_THRUST_BUILD_TIME = 10;
-	static readonly MIN_BURN_TIME = 10;
-	static readonly MAX_BURN_TIME = 50;
-	static readonly MAX_COAST_TIME = 40;
+	static readonly SCREAMER_PEAK_THRUST = 6; // in multiples of gravity
+	static readonly MIN_HEIGHT = 10;
+	static readonly MAX_HEIGHT = 85;
+	static readonly DEFAULT_HEIGHT = 55;
 
 	override readonly className: string = "ScreamerEffect";
 
+	/** The thrust build, burn and coast ticks that take a screamer to the height. */
+	static flightFor(height: number): { thrustBuildTime: number; burnTime: number; coastTime: number } {
+		const clamped = Math.min(ScreamerEffect.MAX_HEIGHT, Math.max(ScreamerEffect.MIN_HEIGHT, height));
+		const burnTime = Math.max(1, Math.round(screamerBurnPerHeight * clamped));
+		return {
+			thrustBuildTime: Math.max(1, Math.round(burnTime / 10)),
+			burnTime,
+			coastTime: Math.round(screamerCoastPerHeight * clamped)
+		};
+	}
+
 	constructor(
 		colours: LoadColours,
-		thrustBuildTime: number = 2,
-		burnTime: number = 30,
-		coastTime: number = 15,
+		public height: number = ScreamerEffect.DEFAULT_HEIGHT,
 		trailDensity: number = 0.6,
 		trailWidth: number = 1,
 		trailLength: number = 15,
@@ -350,10 +359,11 @@ export class ScreamerEffect extends RocketEffect
 		tilt: number = 0,
 		randomness: number = 0,
 		particle: CrashedVehicleParticle | null = null,
-		timeLeft: number = burnTime + coastTime,
+		timeLeft?: number,
 		position: string | CoordsXYZ = { x: 0, y: 0, z: 0 }
 	) {
-		super(colours, thrustBuildTime, burnTime, coastTime, undefined, trailDensity, trailWidth, trailLength, azimuth, tilt, randomness, particle, timeLeft, position);
+		const flight = ScreamerEffect.flightFor(height);
+		super(colours, flight.thrustBuildTime, flight.burnTime, flight.coastTime, undefined, trailDensity, trailWidth, trailLength, azimuth, tilt, randomness, particle, timeLeft ?? flight.burnTime + flight.coastTime, position);
 		this.type = EffectType.Screamer;
 	}
 
@@ -361,9 +371,7 @@ export class ScreamerEffect extends RocketEffect
 	{
 		const screamer = new ScreamerEffect(
 			LoadColours.fromParkData(effect?.colours),
-			effect?.thrustBuildTime ?? 2,
-			effect?.burnTime ?? 30,
-			effect?.coastTime ?? 15,
+			effect?.height ?? ScreamerEffect.DEFAULT_HEIGHT,
 			effect?.trailDensity ?? 0.6,
 			effect?.trailWidth ?? 1,
 			effect?.trailLength ?? 15,
@@ -380,10 +388,6 @@ export class ScreamerEffect extends RocketEffect
 
 	protected override peakThrust(): number {
 		return ScreamerEffect.SCREAMER_PEAK_THRUST;
-	}
-
-	protected override launchImpulse(): number {
-		return ScreamerEffect.LAUNCH_IMPULSE;
 	}
 
 	protected override playLaunchSound(position: CoordsXYZ): void {

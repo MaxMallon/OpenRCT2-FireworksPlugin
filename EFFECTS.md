@@ -1093,7 +1093,7 @@ See [Size limits](#size-limits) for what a limit does in the payload's window.
 <a id="screamer"></a>
 ## <img src="src/img/effects/effectScreamer.png" width="32" alt=""> Screamer
 
-A small rocket that whistles as it shoots up. It flies like a [Rocket](#rocket), but with more thrust (8g), a push at launch so it is off at once, and a shorter flight, and it burns out without a payload.
+A small rocket that whistles as it shoots up. It flies like a [Rocket](#rocket), with twice the thrust (6g), and burns out without a payload. Instead of the rocket's flight settings it has one, **Height**, on the scale of a shell's [Time Till Stall](#time-till-stall): it climbs about as high as a shell of that height.
 
 **Used in:** Support effects, and as the projectile of a [Battery](#battery).
 
@@ -1107,27 +1107,25 @@ A small rocket that whistles as it shoots up. It flies like a [Rocket](#rocket),
 | Setting | Range | Default | What it does |
 | --- | --- | --- | --- |
 | Preset | S, M, L, XL | – | See [Size presets](#size-presets). |
-| Thrust Build Time | 1–10 | 2 | Ticks for the thrust to build up from nothing to its peak. The launch push comes on top, on the first tick. |
-| Burn Time | 10–50 | 30 | Length of the burn phase in ticks, including the build-up. The trail is at full strength during the burn. |
-| Coast Time | 0–40 | 15 | Ticks of unpowered climb, slowing under gravity, before the screamer burns out. |
+| Height | 10–85 | 55 | How high it flies: about as high as a shell with this Time Till Stall. At 85 it stays just under such a shell. The burn takes 0.38 ticks and the coast 1.35 ticks per point of height, and the thrust builds up over a tenth of the burn. |
 | Trail Density | 0–1, step 0.05 | 0.6 | Controls the density of the trail. See [Trail settings](#trail-settings). |
 | Trail Width | 0–10, step 0.5 | 1 | Controls the width of the trail. |
 | Trail Length | 5–40 | 15 | Lifetime of the trail particles in ticks. |
 | Tilt (0=up, 90=horiz) | 0–180, step 2 | 0 | The angle in the vertical plane the screamer is fired towards. See [Azimuth and Tilt](#angles). |
 | Azimuth (0=Y, 90=X) | −360–360, step 5 | 0 | The angle in the horizontal plane the screamer is fired towards. |
-| Randomness | 0–100 | 20 | Steers the thrust off course in a random direction, and slightly varies the burn and coast times. |
+| Randomness | 0–100 | 20 | Steers the thrust off course in a random direction, and slightly varies the burn and coast times, and so the height. |
 | Head | colour | invisible | Colour of the screamer's head. See [Colour pickers](#colour-pickers). |
 | Trail 1 | colour | invisible | First colour of the screamer's trail. |
 | Trail 2 | colour | invisible | Second colour of the screamer's trail. |
 
 ### Size presets
 
-| Preset | Thrust Build Time | Burn Time | Coast Time | Trail Density | Trail Width | Trail Length |
-| --- | --- | --- | --- | --- | --- | --- |
-| S | 2 | 18 | 8 | 0.4 | 1 | 10 |
-| M | 2 | 30 | 15 | 0.6 | 1 | 15 |
-| L | 3 | 38 | 20 | 0.75 | 1.5 | 20 |
-| XL | 3 | 45 | 25 | 0.9 | 2 | 25 |
+| Preset | Height | Trail Density | Trail Width | Trail Length |
+| --- | --- | --- | --- | --- |
+| S | 40 | 0.4 | 1 | 10 |
+| M | 55 | 0.6 | 1 | 15 |
+| L | 70 | 0.75 | 1.5 | 20 |
+| XL | 85 | 0.9 | 2 | 25 |
 
 ### Notes
 
@@ -1188,9 +1186,7 @@ With **Screamers**:
 
 | Setting | Range | Default | What it does |
 | --- | --- | --- | --- |
-| Thrust Build Time | 1–10 | 2 | Ticks for the thrust to build up to its peak. |
-| Burn Time | 10–50 | 30 | Ticks of thrust, with the trail emitting. |
-| Coast Time | 0–40 | 15 | Ticks of unpowered climb. |
+| Height | 10–85 | 55 | How high they fly, like a [Screamer](#screamer)'s Height. |
 | Randomness | 0–100 | 0 | Random deviation of each launch. |
 
 ### Fire orders

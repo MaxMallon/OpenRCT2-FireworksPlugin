@@ -176,47 +176,49 @@ describe("rocket payload", () => {
 
 describe("screamer", () => {
 	const colours = () => new LoadColours([], "", false, "solid", { head: 1, trail1: 2, trail2: 3 });
-	/** Height after the given ticks of flight, flown straight up without randomness. */
-	const heightAfter = (effect: RocketEffect, ticks: number): number => {
-		for (let tick = 0; tick <= ticks; tick++) effect.Make(origin, still);
-		return effect.posZ;
+	const gravity = 5041;
+
+	/** The highest a particle climbs from the velocity, moved as the game moves it: gravity, then air resistance. */
+	const climb = (velocity: number, from: number): number => {
+		let z = from;
+		for (let v = velocity - gravity; v > 0; v -= gravity) {
+			v -= Math.trunc(v / 256);
+			z += v / 65536;
+		}
+		return z;
+	};
+	/** How high a shell of the height climbs, straight up. */
+	const shellHeight = (height: number): number => climb(height / 20 * 40 * gravity, 0);
+	/** How high a screamer of the height climbs straight up: its own burn, then the game's physics from the speed it hands over. */
+	const screamerHeight = (height: number): number => {
+		const screamer = new ScreamerEffect(colours(), height);
+		screamer.Make(origin, still);
+		while (screamer.age <= screamer.burnActual) screamer.Make(origin, still);
+		return climb(screamer.particle!.acceleration.z, screamer.posZ - origin.z);
 	};
 
-	it("is a rocket of its own type, without a payload", () => {
+	it("is a rocket of its own type, without a payload, flying for its height", () => {
 		const screamer = new ScreamerEffect(colours());
+		const flight = ScreamerEffect.flightFor(ScreamerEffect.DEFAULT_HEIGHT);
 		expect(screamer).toBeInstanceOf(RocketEffect);
 		expect(screamer.type).toBe(EffectType.Screamer);
 		expect(screamer.payload).toBeUndefined();
-		expect(screamer.getDuration()).toBe(30 + 15);
+		expect(screamer.getDuration()).toBe(flight.burnTime + flight.coastTime);
 	});
 
-	it("climbs faster than a rocket with the same thrust build time", () => {
-		const rocket = new RocketEffect(colours(), 3, 20, 10);
-		const screamer = new ScreamerEffect(colours(), 3, 20, 10);
-		expect(heightAfter(screamer, 10)).toBeGreaterThan(heightAfter(rocket, 10) * 1.5);
+	it("works out its thrust build, burn and coast from its height, within its range", () => {
+		expect(ScreamerEffect.flightFor(85)).toEqual({ thrustBuildTime: 3, burnTime: 32, coastTime: 115 });
+		expect(ScreamerEffect.flightFor(200)).toEqual(ScreamerEffect.flightFor(85));
+		expect(ScreamerEffect.flightFor(0)).toEqual(ScreamerEffect.flightFor(10));
+		expect(ScreamerEffect.flightFor(40).burnTime).toBeLessThan(ScreamerEffect.flightFor(70).burnTime);
 	});
 
-	it("is off at once, with its launch impulse", () => {
-		const screamer = new ScreamerEffect(colours());
-		screamer.Make(origin, still);
-		screamer.Make(origin, still);
-		expect(screamer.posZ).toBeGreaterThan(origin.z);
-	});
-
-	it("climbs at least half as high as a rocket, with the M presets of both", () => {
-		const peak = (effect: RocketEffect): number => {
-			let top = 0;
-			effect.Make(origin, still);
-			const flight = effect.timeLeft;
-			for (let tick = 0; tick < flight; tick++) {
-				effect.Make(origin, still);
-				top = Math.max(top, effect.posZ);
-			}
-			return top;
-		};
-		const rocket = peak(new RocketEffect(colours(), 10, 60, 40));
-		const screamer = peak(new ScreamerEffect(colours()));
-		expect(screamer).toBeGreaterThan(rocket / 2);
+	it("climbs about as high as a shell of its height, and never higher than a shell of 85", () => {
+		for (const height of [30, 45, 55, 70, 85]) {
+			expect(screamerHeight(height) / shellHeight(height)).toBeGreaterThan(0.9);
+			expect(screamerHeight(height) / shellHeight(height)).toBeLessThan(1.1);
+		}
+		expect(screamerHeight(85)).toBeLessThanOrEqual(shellHeight(85));
 	});
 
 	it("whistles as it takes off instead of the rocket sound, and bursts silently", () => {
@@ -235,20 +237,20 @@ describe("screamer", () => {
 		expect(state.burstSound).not.toHaveBeenCalled();
 	});
 
-	it("restores mid-flight as a screamer", () => {
-		const running = new ScreamerEffect(colours(), 2, 15, 5);
+	it("restores mid-flight as a screamer of its height", () => {
+		const running = new ScreamerEffect(colours(), 40);
 		running.Make(origin, still);
 		running.Make(origin, still);
 		const restored = ScreamerEffect.fromParkData(JSON.parse(JSON.stringify(running.toParkData())));
 
 		expect(restored).toBeInstanceOf(ScreamerEffect);
 		expect(restored.type).toBe(EffectType.Screamer);
-		expect(restored.burnTime).toBe(15);
+		expect(restored.height).toBe(40);
+		expect(restored.burnTime).toBe(ScreamerEffect.flightFor(40).burnTime);
 		expect(restored.age).toBe(2);
 		expect(restored.posZ).toBe(running.posZ);
 	});
 });
-
 describe("shell of shells with custom loads", () => {
 	const empty = () => new ShellOfShellsEffect(20, 2, 5, 5, 0, new LoadColours([], "", false, "custom-load", { heads: 1 }), []);
 
