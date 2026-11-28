@@ -47,7 +47,8 @@ export enum SoundMoniker {
     "rocketLaunch2",
     "screamer1",
     "screamer2",
-    "screamer3"
+    "screamer3",
+    "fountain1"
 }
 
 /** The names of the sounds, in the order the Fireworks Sounds plugin loads them. */
