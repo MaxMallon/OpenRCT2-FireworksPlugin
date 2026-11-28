@@ -99,14 +99,47 @@ export const fullVolume = 4;
 /** The Max Height of a fountain that plays its sound at full volume: the top of its range. */
 export const fountainFullHeight = 65;
 
-/** In tiles: ducks this close to any firework sound fly away, plus duckRangePerCopy for every copy at full volume. */
-const duckBaseRange = 3;
-const duckRangePerCopy = 1.2;
 const tileSize = 32;
 
-/** How far away, in world units across the map, ducks hear a sound of the loudness and fly away. */
-export function duckRange(copies: number, volume: number): number {
-	return (duckBaseRange + duckRangePerCopy * copies * volume / fullVolume) * tileSize;
+/** In tiles, how far away ducks hear a sound, from the bottom of Tiny to the top of Huge: a burst high up carries far. */
+const burstDuckRange = { smallest: 8, biggest: 100 };
+/** Launches, comets, sprays and crackles carry less far than bursts. */
+const launchDuckRange = { smallest: 4, biggest: 30 };
+/** Rockets and screamers have no tiers; screamers are loud by nature. */
+const rocketDuckRange = 4;
+const screamerDuckRange = 10;
+/** A fountain from no height to its full height. */
+const fountainDuckRange = { smallest: 3, biggest: 8 };
+
+/** From the smallest to the biggest range by level (0 to 5 across the tiers), growing by the same factor per tier. */
+function rangeByLevel(range: { smallest: number; biggest: number }, level: number): number {
+	const share = Math.min(1, Math.max(0, level / tiers.length));
+	return range.smallest * Math.pow(range.biggest / range.smallest, share);
+}
+
+/**
+ * How far away, in tiles across the map, ducks hear a sound of the event at the level and fly away: by the tiers
+ * from Tiny to Huge for bursts, launches and crackles, fixed for rockets and screamers.
+ */
+export function duckRangeTiles(event: FireworkSoundEvent, level: number): number {
+	switch (event) {
+		case FireworkSoundEvent.Burst:
+			return rangeByLevel(burstDuckRange, level);
+		case FireworkSoundEvent.RocketLaunch:
+			return rocketDuckRange;
+		case FireworkSoundEvent.Screamer:
+			return screamerDuckRange;
+		case FireworkSoundEvent.Fountain:
+			return fountainDuckRange.biggest;
+		default:
+			return rangeByLevel(launchDuckRange, level);
+	}
+}
+
+/** How far away, in tiles, ducks hear a fountain spraying to the height. */
+export function fountainDuckRangeTiles(maxHeight: number): number {
+	const share = Math.min(1, Math.max(0, maxHeight / fountainFullHeight));
+	return fountainDuckRange.smallest + share * (fountainDuckRange.biggest - fountainDuckRange.smallest);
 }
 
 /**
@@ -261,7 +294,7 @@ export class FireworkAudio {
 	playFountain(maxHeight: number, position: CoordsXYZ): void {
 		const volume = fullVolume * Math.min(1, Math.max(0, maxHeight / fountainFullHeight));
 		if (volume <= 0) return;
-		this.playUntiered(FireworkSoundEvent.Fountain, position, { copies: 1, volume });
+		this.playUntiered(FireworkSoundEvent.Fountain, position, { copies: 1, volume }, fountainDuckRangeTiles(maxHeight));
 	}
 
 	/** Plays the sound of a rocket taking off, once; every rocket sounds the same size, with only the random change of rate. */
@@ -334,15 +367,18 @@ export class FireworkAudio {
 	}
 
 	/** Plays a sound without tiers in the middle of its tier, so only the random change of rate applies. */
-	private playUntiered(event: FireworkSoundEvent, position: CoordsXYZ, loudness?: Loudness): void {
-		this.play(event, untieredTier, tiers.indexOf(untieredTier) + 0.5, position, loudness);
+	private playUntiered(event: FireworkSoundEvent, position: CoordsXYZ, loudness?: Loudness, duckTiles?: number): void {
+		this.play(event, untieredTier, tiers.indexOf(untieredTier) + 0.5, position, loudness, duckTiles);
 	}
 
-	/** Plays a sound of the event and tier; unless told otherwise amplified by its level, more copies for bigger fireworks. */
-	private play(event: FireworkSoundEvent, tier: SoundTier, level: number, position: CoordsXYZ, loudness: Loudness = { copies: ampCopies(level, this.maxCopies), volume: fullVolume }): void {
+	/**
+	 * Plays a sound of the event and tier; unless told otherwise amplified by its level, more copies for bigger fireworks,
+	 * and heard by ducks as far as duckRangeTiles() gives.
+	 */
+	private play(event: FireworkSoundEvent, tier: SoundTier, level: number, position: CoordsXYZ, loudness: Loudness = { copies: ampCopies(level, this.maxCopies), volume: fullVolume }, duckTiles: number = duckRangeTiles(event, level)): void {
 		const zoom = this.output.zoom();
 		if (zoom === undefined) return;
-		if (this.output.scaresDucks()) this.scareDucks(position, loudness);
+		if (this.output.scaresDucks()) this.scareDucks(position, duckTiles * tileSize);
 		// Asked for but not arrived yet: the Fireworks Sounds plugin is still loading them
 		if (!this.catalogue && this.requested) return;
 		const id = this.pickSound(event, tier, zoomBand(zoom));
@@ -350,16 +386,15 @@ export class FireworkAudio {
 	}
 
 	/**
-	 * Makes the ducks that hear the sound fly away from it: those within its range across the map, the louder the
-	 * further, that are not flying away already and whose position is not frozen.
+	 * Makes the ducks that hear the sound fly away from it: those within the range, in world units across the map, that
+	 * are not flying away already and whose position is not frozen.
 	 */
-	private scareDucks(position: CoordsXYZ, loudness: Loudness): void {
+	private scareDucks(position: CoordsXYZ, range: number): void {
 		const tick = this.output.tick();
 		if (tick !== this.ducksTick) {
 			this.ducksTick = tick;
 			this.ducksOfTick = this.output.ducks();
 		}
-		const range = duckRange(loudness.copies, loudness.volume);
 		for (const duck of this.ducksOfTick) {
 			if (duck.positionFrozen || duck.animation === "flyAway") continue;
 			const dx = duck.x - position.x;

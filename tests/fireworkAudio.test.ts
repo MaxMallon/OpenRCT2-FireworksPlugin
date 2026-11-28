@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AudioOutput, awayOrientation, burstLevel, duckRange, burstTier, FireworkAudio, FireworkSoundEvent, fountainFullHeight, fullVolume, launchLevel, launchTier, playbackRate, smallLaunchLevel, SoundTier, ZoomBand, zoomBand } from "../src/audio/fireworkAudio";
+import { AudioOutput, awayOrientation, burstLevel, duckRangeTiles, fountainDuckRangeTiles, burstTier, FireworkAudio, FireworkSoundEvent, fountainFullHeight, fullVolume, launchLevel, launchTier, playbackRate, smallLaunchLevel, SoundTier, ZoomBand, zoomBand } from "../src/audio/fireworkAudio";
 
 type TestOutput = AudioOutput & { played: { id: number; position: CoordsXYZ; rate: number }[]; loudness: { copies: number; volume: number }[]; requests: number; logged: string[]; ticks: number; duckList: Duck[]; duckLookups: number; scaring: boolean };
 
@@ -284,9 +284,20 @@ describe("ducks", () => {
 		expect(awayOrientation(origin, { x: 990, y: 900 })).toBe(24);
 	});
 
-	it("hear louder sounds from further away", () => {
-		expect(duckRange(10, fullVolume)).toBeGreaterThan(duckRange(1, fullVolume));
-		expect(duckRange(1, fullVolume / 2)).toBeLessThan(duckRange(1, fullVolume));
+	it("hear bursts from 8 tiles for the smallest to 100 for the biggest, launches and crackles less far", () => {
+		expect(duckRangeTiles(FireworkSoundEvent.Burst, 0)).toBeCloseTo(8);
+		expect(duckRangeTiles(FireworkSoundEvent.Burst, 5)).toBeCloseTo(100);
+		expect(duckRangeTiles(FireworkSoundEvent.Burst, burstLevel(4))).toBeGreaterThan(duckRangeTiles(FireworkSoundEvent.Burst, burstLevel(2.5)));
+		expect(duckRangeTiles(FireworkSoundEvent.Launch, 0)).toBeCloseTo(4);
+		expect(duckRangeTiles(FireworkSoundEvent.Launch, 5)).toBeCloseTo(30);
+		expect(duckRangeTiles(FireworkSoundEvent.Crackle, 2.5)).toBe(duckRangeTiles(FireworkSoundEvent.Launch, 2.5));
+	});
+
+	it("hear rockets from 4 tiles, screamers from 10, and fountains from 3 to 8 by their height", () => {
+		expect(duckRangeTiles(FireworkSoundEvent.RocketLaunch, 2.5)).toBe(4);
+		expect(duckRangeTiles(FireworkSoundEvent.Screamer, 2.5)).toBe(10);
+		expect(fountainDuckRangeTiles(0)).toBe(3);
+		expect(fountainDuckRangeTiles(fountainFullHeight)).toBe(8);
 	});
 
 	it("within range fly away from a firework sound, unless frozen or flying away already", () => {
@@ -294,7 +305,7 @@ describe("ducks", () => {
 		const near = duck(1100, 1000);
 		const frozen = duck(1000, 1100, { positionFrozen: true });
 		const flying = duck(900, 1000, { animation: "flyAway", orientation: 8 });
-		const far = duck(1000 + duckRange(10, fullVolume) + 10, 1000);
+		const far = duck(1000 + 32 * duckRangeTiles(FireworkSoundEvent.Burst, burstLevel(8)) + 10, 1000);
 		game.duckList = [near, frozen, flying, far];
 
 		prepared(game).playShellBurst(8, origin);
@@ -307,8 +318,9 @@ describe("ducks", () => {
 
 	it("only fly away from a quiet sound when they are close", () => {
 		const game = output(["crackleTiny1"]);
-		const close = duck(1000 + duckRange(1, fullVolume) - 10, 1000);
-		const further = duck(1000, 1000 + duckRange(1, fullVolume) + 10);
+		const range = 32 * duckRangeTiles(FireworkSoundEvent.Crackle, burstLevel(0.5));
+		const close = duck(1000 + range - 10, 1000);
+		const further = duck(1000, 1000 + range + 10);
 		game.duckList = [close, further];
 
 		prepared(game).playCrackle(0.5, origin);
