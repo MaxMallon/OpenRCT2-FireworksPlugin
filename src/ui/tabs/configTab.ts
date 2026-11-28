@@ -1,4 +1,5 @@
-﻿import { colourPicker, compute, flexible, groupbox, label, LayoutDirection, listview, store, textbox, Colour } from "openrct2-flexui";
+﻿import { checkbox, colourPicker, compute, flexible, groupbox, label, LayoutDirection, listview, store, textbox, Colour } from "openrct2-flexui";
+import { getScareDucks, setScareDucks } from "../../fireworks/globalSettings";
 import type { OpenWindow } from "openrct2-flexui";
 import { numberInputSpinner } from "../numberInputSpinner";
 import { ColourSequence, maxColourSequenceLength } from "../../fireworks/structures/ColourStructures";
@@ -372,9 +373,16 @@ export function createConfigTab()
 					width: "1w",
 					height: 290,
 					content: [
+						checkbox({
+							text: "Ducks fly away from fireworks",
+							tooltip: "For every park. Ducks near a firework fly away when they hear it, the further the louder it is",
+							isChecked: getScareDucks(),
+							onChange: setScareDucks,
+							height: 14
+						}),
 						colouredButton({
 							width: 290,
-							height: 65,
+							height: 58,
 							colour: Colour.SaturatedRed, colourDark: Colour.BordeauxRedDark, colourLight: Colour.BrightRed,
 							text: "{WHITE}Delete all data",
 							onClick: () => openDeleteAllDataConfirmWindow(() => {
@@ -383,21 +391,21 @@ export function createConfigTab()
 						}),
 						colouredButton({
 							width: 290,
-							height: 65,
+							height: 58,
 							colour: Colour.Grey, colourDark: Colour.Black, colourLight: Colour.White,
 							text: "Export Data",
 							onClick: openExportWindow
 						}),
 						colouredButton({
 							width: 290,
-							height: 65,
+							height: 58,
 							colour: Colour.Grey, colourDark: Colour.Black, colourLight: Colour.White,
 							text: "Import Data",
 							onClick: openImportWindow
 						}),
 						colouredButton({
 							width: 290,
-							height: 65,
+							height: 58,
 							colour: Colour.Grey, colourDark: Colour.Black, colourLight: Colour.White,
 							text: "Open Tutorial",
 							onClick: openTutorialWindow

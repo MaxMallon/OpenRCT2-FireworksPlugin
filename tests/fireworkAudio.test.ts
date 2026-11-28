@@ -1,18 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { AudioOutput, burstLevel, burstTier, FireworkAudio, FireworkSoundEvent, fountainFullHeight, fullVolume, launchLevel, launchTier, playbackRate, smallLaunchLevel, SoundTier, ZoomBand, zoomBand } from "../src/audio/fireworkAudio";
+import { AudioOutput, awayOrientation, burstLevel, duckRange, burstTier, FireworkAudio, FireworkSoundEvent, fountainFullHeight, fullVolume, launchLevel, launchTier, playbackRate, smallLaunchLevel, SoundTier, ZoomBand, zoomBand } from "../src/audio/fireworkAudio";
 
-type TestOutput = AudioOutput & { played: { id: number; position: CoordsXYZ; rate: number }[]; loudness: { copies: number; volume: number }[]; requests: number; logged: string[]; ticks: number };
+type TestOutput = AudioOutput & { played: { id: number; position: CoordsXYZ; rate: number }[]; loudness: { copies: number; volume: number }[]; requests: number; logged: string[]; ticks: number; duckList: Duck[]; duckLookups: number; scaring: boolean };
 
 function output(names: string[], zoom = 0, random = 0): TestOutput {
 	const played: { id: number; position: CoordsXYZ; rate: number }[] = [];
 	const logged: string[] = [];
 	const loudness: { copies: number; volume: number }[] = [];
 	return {
-		played, loudness, logged, ticks: 0, requests: 0,
+		played, loudness, logged, ticks: 0, requests: 0, duckList: [], duckLookups: 0, scaring: true,
 		soundNames: () => names,
 		requestSounds() { this.requests++; },
 		zoom: () => zoom,
 		play: (id, position, rate, copies, volume) => { played.push({ id, position, rate }); loudness.push({ copies, volume }); },
+		scaresDucks() { return this.scaring; },
+		ducks() { this.duckLookups++; return this.duckList; },
 		random: () => random,
 		tick() { return this.ticks; },
 		now: () => 0,
@@ -267,5 +269,75 @@ describe("playing", () => {
 		prepared(silent).playShellBurst(2.5, at);
 		expect(silent.played).toEqual([]);
 		expect(silent.logged).toEqual([]);
+	});
+});
+
+describe("ducks", () => {
+	const duck = (x: number, y: number, extra: Partial<Duck> = {}): Duck =>
+		({ x, y, z: 0, orientation: 0, animation: "swim", positionFrozen: false, ...extra }) as Duck;
+	const origin = { x: 1000, y: 1000, z: 300 };
+
+	it("fly away in the one of their four directions most away from the firework", () => {
+		expect(awayOrientation(origin, { x: 900, y: 1010 })).toBe(0);
+		expect(awayOrientation(origin, { x: 1010, y: 1100 })).toBe(8);
+		expect(awayOrientation(origin, { x: 1100, y: 990 })).toBe(16);
+		expect(awayOrientation(origin, { x: 990, y: 900 })).toBe(24);
+	});
+
+	it("hear louder sounds from further away", () => {
+		expect(duckRange(10, fullVolume)).toBeGreaterThan(duckRange(1, fullVolume));
+		expect(duckRange(1, fullVolume / 2)).toBeLessThan(duckRange(1, fullVolume));
+	});
+
+	it("within range fly away from a firework sound, unless frozen or flying away already", () => {
+		const game = output(["burstHuge1"]);
+		const near = duck(1100, 1000);
+		const frozen = duck(1000, 1100, { positionFrozen: true });
+		const flying = duck(900, 1000, { animation: "flyAway", orientation: 8 });
+		const far = duck(1000 + duckRange(10, fullVolume) + 10, 1000);
+		game.duckList = [near, frozen, flying, far];
+
+		prepared(game).playShellBurst(8, origin);
+
+		expect(near).toMatchObject({ animation: "flyAway", orientation: 16 });
+		expect(frozen.animation).toBe("swim");
+		expect(flying.orientation).toBe(8);
+		expect(far.animation).toBe("swim");
+	});
+
+	it("only fly away from a quiet sound when they are close", () => {
+		const game = output(["crackleTiny1"]);
+		const close = duck(1000 + duckRange(1, fullVolume) - 10, 1000);
+		const further = duck(1000, 1000 + duckRange(1, fullVolume) + 10);
+		game.duckList = [close, further];
+
+		prepared(game).playCrackle(0.5, origin);
+
+		expect(close.animation).toBe("flyAway");
+		expect(further.animation).toBe("swim");
+	});
+
+	it("are left alone when the setting is off", () => {
+		const game = output(["burstHuge1"]);
+		game.scaring = false;
+		const near = duck(1010, 1000);
+		game.duckList = [near];
+
+		prepared(game).playShellBurst(8, origin);
+
+		expect(near.animation).toBe("swim");
+		expect(game.duckLookups).toBe(0);
+	});
+
+	it("are looked up once for all the sounds of a tick", () => {
+		const game = output(["burstHuge1"]);
+		const audio = prepared(game);
+
+		audio.playShellBurst(8, origin);
+		audio.playShellBurst(8, origin);
+		game.ticks++;
+		audio.playShellBurst(8, origin);
+
+		expect(game.duckLookups).toBe(2);
 	});
 });

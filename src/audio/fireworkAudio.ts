@@ -1,5 +1,6 @@
 import { handlesPerSound, soundNames } from "./sounds";
 import { ReceiveSoundsArgs, receiveSoundsAction, sendSoundsAction } from "./soundPackLoader";
+import { getScareDucks } from "../fireworks/globalSettings";
 
 // Sounds of shells being launched and bursting, of crackles starting and of rockets and screamers taking off. A sound is chosen by how big the firework is (its tier)
 // and how far the view is zoomed out (its band), from the loaded sounds named <event><Tier><number>,
@@ -98,6 +99,27 @@ export const fullVolume = 4;
 /** The Max Height of a fountain that plays its sound at full volume: the top of its range. */
 export const fountainFullHeight = 65;
 
+/** In tiles: ducks this close to any firework sound fly away, plus duckRangePerCopy for every copy at full volume. */
+const duckBaseRange = 3;
+const duckRangePerCopy = 1.2;
+const tileSize = 32;
+
+/** How far away, in world units across the map, ducks hear a sound of the loudness and fly away. */
+export function duckRange(copies: number, volume: number): number {
+	return (duckBaseRange + duckRangePerCopy * copies * volume / fullVolume) * tileSize;
+}
+
+/**
+ * The orientation (0 to 31) of a duck flying away from the position. A duck flies in one of four directions, its
+ * orientation divided by 8: 0 towards -x, 8 towards +y, 16 towards +x, 24 towards -y; this is the one most away.
+ */
+export function awayOrientation(from: CoordsXY, duck: CoordsXY): number {
+	const dx = duck.x - from.x;
+	const dy = duck.y - from.y;
+	if (Math.abs(dx) >= Math.abs(dy)) return dx < 0 ? 0 : 16;
+	return dy > 0 ? 8 : 24;
+}
+
 /** How many copies of a sound to play at once: 1 for the quietest, up to maxCopies for the biggest, by level. */
 export function ampCopies(level: number, maxCopies: number): number {
 	const share = Math.min(1, Math.max(0, level / tiers.length));
@@ -126,6 +148,10 @@ export interface AudioOutput {
 	zoom(): number | undefined;
 	/** Plays the sound `copies` times at once, which makes it louder, at the volume (0 to 4, 1 is normal). */
 	play(id: number, position: CoordsXYZ, rate: number, copies: number, volume: number): void;
+	/** Whether ducks fly away from firework sounds, a setting for every park. */
+	scaresDucks(): boolean;
+	/** The ducks in the park. */
+	ducks(): Duck[];
 	random(): number;
 	/** The game tick, to tell which crackles start together. */
 	tick(): number;
@@ -142,6 +168,8 @@ const gameAudioOutput: AudioOutput = {
 	}),
 	zoom: () => typeof ui === "undefined" ? undefined : ui.mainViewport.zoom,
 	play: (id, position, rate, copies, volume) => { for (let i = 0; i < copies; i++) { audio.playSound(id, position, rate, volume); } },
+	scaresDucks: () => getScareDucks(),
+	ducks: () => map.getAllEntities("duck"),
 	random: Math.random,
 	tick: () => date.ticksElapsed,
 	now: () => Date.now(),
@@ -171,6 +199,9 @@ export class FireworkAudio {
 	private catalogue: Map<string, number[]> | undefined;
 	/** Whether the sounds were asked for; until they arrive, nothing is played. */
 	private requested = false;
+	/** The ducks of the park, looked up once in the tick of ducksTick for all the sounds of that tick. */
+	private ducksOfTick: Duck[] = [];
+	private ducksTick: number | undefined;
 	/** The tick a crackle sound was last played in. */
 	private lastCrackleTick: number | undefined;
 	/** Where small launch sounds were played in the tick of lastSmallLaunchTick. */
@@ -311,10 +342,32 @@ export class FireworkAudio {
 	private play(event: FireworkSoundEvent, tier: SoundTier, level: number, position: CoordsXYZ, loudness: Loudness = { copies: ampCopies(level, this.maxCopies), volume: fullVolume }): void {
 		const zoom = this.output.zoom();
 		if (zoom === undefined) return;
+		if (this.output.scaresDucks()) this.scareDucks(position, loudness);
 		// Asked for but not arrived yet: the Fireworks Sounds plugin is still loading them
 		if (!this.catalogue && this.requested) return;
 		const id = this.pickSound(event, tier, zoomBand(zoom));
 		if (id !== undefined) this.output.play(id, position, playbackRate(level, tier, this.output.random()), loudness.copies, loudness.volume);
+	}
+
+	/**
+	 * Makes the ducks that hear the sound fly away from it: those within its range across the map, the louder the
+	 * further, that are not flying away already and whose position is not frozen.
+	 */
+	private scareDucks(position: CoordsXYZ, loudness: Loudness): void {
+		const tick = this.output.tick();
+		if (tick !== this.ducksTick) {
+			this.ducksTick = tick;
+			this.ducksOfTick = this.output.ducks();
+		}
+		const range = duckRange(loudness.copies, loudness.volume);
+		for (const duck of this.ducksOfTick) {
+			if (duck.positionFrozen || duck.animation === "flyAway") continue;
+			const dx = duck.x - position.x;
+			const dy = duck.y - position.y;
+			if (dx * dx + dy * dy > range * range) continue;
+			duck.orientation = awayOrientation(position, duck);
+			duck.animation = "flyAway";
+		}
 	}
 
 	private getCatalogue(): Map<string, number[]> {
