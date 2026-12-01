@@ -26,17 +26,18 @@ describe("base64", () => {
 });
 
 describe("wav", () => {
-	it("finds the samples past other chunks, for 16 and 8 bit", () => {
-		const sixteen = readWavLayout(new Uint8Array(makeWav([1000, -2000, 32767], 16, 1)));
-		expect(sixteen).toMatchObject({ channels: 1, sampleRate: 22050, bitsPerSample: 16, dataLength: 6 });
-		expect(Array.from(readSamples(new Uint8Array(makeWav([1000, -2000, 32767])), sixteen!))).toEqual([1000, -2000, 32767]);
-
-		const eight = new Uint8Array(makeWav([0, 25600, -25600], 8, 2));
-		expect(Array.from(readSamples(eight, readWavLayout(eight)!))).toEqual([0, 25600, -25600]);
+	it("finds the samples past other chunks", () => {
+		const wav = new Uint8Array(makeWav([1000, -2000, 32767]));
+		const layout = readWavLayout(wav);
+		expect(layout).toMatchObject({ channels: 1, sampleRate: 22050, dataLength: 6 });
+		expect(Array.from(readSamples(wav, layout!))).toEqual([1000, -2000, 32767]);
 	});
 
-	it("refuses anything that is not an 8 or 16 bit PCM .wav", () => {
+	it("refuses anything that is not a 16 bit PCM .wav", () => {
 		expect(readWavLayout(new Uint8Array(Buffer.from("not a wav at all")))).toBeUndefined();
+		const eightBit = makeWav([0, 0]);
+		eightBit.writeUInt16LE(8, 34);
+		expect(readWavLayout(new Uint8Array(eightBit))).toBeUndefined();
 		const float = makeWav([0, 0]);
 		float.writeUInt16LE(3, 20);
 		expect(readWavLayout(new Uint8Array(float))).toBeUndefined();

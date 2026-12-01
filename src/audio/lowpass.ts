@@ -61,7 +61,7 @@ export function raiseToLoudness(samples: Float32Array, loudness: number): Float3
 
 /**
  * Lowpassed copies of a base64 .wav, as base64, one for each cutoff from the least to the most muffled; undefined when
- * it is not an 8 or 16 bit PCM .wav. Each copy after the first is raised back to the loudness of the one before, so
+ * it is not a 16 bit PCM .wav. Each copy after the first is raised back to the loudness of the one before, so
  * further away sounds more muffled but not quieter: the game already makes a sound quieter the further out it is zoomed.
  * Used to make the far away variants of a sound when the plugin starts, so they need no file of their own.
  */
@@ -79,7 +79,7 @@ export function lowpassWavVariants(base64Wav: string, cutoffs: number[], passes:
 	});
 }
 
-/** A lowpassed copy of a base64 .wav, as base64; undefined when it is not an 8 or 16 bit PCM .wav. */
+/** A lowpassed copy of a base64 .wav, as base64; undefined when it is not a 16 bit PCM .wav. */
 export function lowpassWavBase64(base64Wav: string, cutoff: number, passes: number = 2): string | undefined {
 	return lowpassWavVariants(base64Wav, [cutoff], passes)?.[0];
 }

@@ -1,5 +1,5 @@
 // Reading and writing the embedded sounds at runtime: base64, done here because the plugin API does not
-// promise atob() and btoa(), and the samples of an uncompressed PCM .wav (8 or 16 bit, as the build checks).
+// promise atob() and btoa(), and the samples of an uncompressed 16 bit PCM .wav, as the build checks.
 
 const base64Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 const base64Values: number[] = [];
@@ -50,7 +50,6 @@ export function bytesToBase64(bytes: Uint8Array): string {
 export interface WavLayout {
 	channels: number;
 	sampleRate: number;
-	bitsPerSample: 8 | 16;
 	/** Byte offset and length of the sample data. */
 	dataOffset: number;
 	dataLength: number;
@@ -68,46 +67,31 @@ function readTag(bytes: Uint8Array, offset: number): string {
 	return String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]);
 }
 
-/** The layout of an uncompressed 8 or 16 bit PCM .wav, or undefined for anything else. */
+/** The layout of an uncompressed 16 bit PCM .wav, or undefined for anything else. */
 export function readWavLayout(bytes: Uint8Array): WavLayout | undefined {
 	if (bytes.length < 12 || readTag(bytes, 0) !== "RIFF" || readTag(bytes, 8) !== "WAVE") return undefined;
-	let format: { channels: number; sampleRate: number; bitsPerSample: number } | undefined;
+	let format: { channels: number; sampleRate: number } | undefined;
 	// Chunks are padded to an even size.
 	for (let offset = 12; offset + 8 <= bytes.length; ) {
 		const tag = readTag(bytes, offset);
 		const size = readUint32(bytes, offset + 4);
 		const body = offset + 8;
 		if (tag === "fmt " && size >= 16 && body + 16 <= bytes.length) {
-			let audioFormat = readUint16(bytes, body);
-			// WAVE_FORMAT_EXTENSIBLE: the real format is the first two bytes of the sub-format GUID.
-			if (audioFormat === 0xFFFE && size >= 40) audioFormat = readUint16(bytes, body + 24);
-			if (audioFormat !== 1) return undefined;
-			format = { channels: readUint16(bytes, body + 2), sampleRate: readUint32(bytes, body + 4), bitsPerSample: readUint16(bytes, body + 14) };
+			// Audio format 1 is uncompressed PCM
+			if (readUint16(bytes, body) !== 1 || readUint16(bytes, body + 14) !== 16) return undefined;
+			format = { channels: readUint16(bytes, body + 2), sampleRate: readUint32(bytes, body + 4) };
 		}
 		else if (tag === "data" && format) {
-			if (format.channels < 1 || (format.bitsPerSample !== 8 && format.bitsPerSample !== 16)) return undefined;
-			return {
-				channels: format.channels,
-				sampleRate: format.sampleRate,
-				bitsPerSample: format.bitsPerSample,
-				dataOffset: body,
-				dataLength: Math.min(size, bytes.length - body)
-			};
+			if (format.channels < 1) return undefined;
+			return { ...format, dataOffset: body, dataLength: Math.min(size, bytes.length - body) };
 		}
 		offset = body + size + (size % 2);
 	}
 	return undefined;
 }
 
-/** The samples as numbers from -32768 to 32767, channels interleaved; 8 bit samples are scaled up to that range. */
+/** The samples as numbers from -32768 to 32767, channels interleaved. */
 export function readSamples(bytes: Uint8Array, layout: WavLayout): Float32Array {
-	if (layout.bitsPerSample === 8) {
-		const samples = new Float32Array(layout.dataLength);
-		for (let index = 0; index < samples.length; index++) {
-			samples[index] = (bytes[layout.dataOffset + index] - 128) * 256;
-		}
-		return samples;
-	}
 	const samples = new Float32Array(Math.floor(layout.dataLength / 2));
 	for (let index = 0; index < samples.length; index++) {
 		const value = readUint16(bytes, layout.dataOffset + index * 2);
@@ -121,17 +105,11 @@ export function withSamples(bytes: Uint8Array, layout: WavLayout, samples: Float
 	const result = new Uint8Array(bytes.length);
 	result.set(bytes);
 	for (let index = 0; index < samples.length; index++) {
-		if (layout.bitsPerSample === 8) {
-			const value = Math.round(samples[index] / 256) + 128;
-			result[layout.dataOffset + index] = value < 0 ? 0 : value > 255 ? 255 : value;
-		}
-		else {
-			let value = Math.round(samples[index]);
-			value = value < -32768 ? -32768 : value > 32767 ? 32767 : value;
-			if (value < 0) value += 0x10000;
-			result[layout.dataOffset + index * 2] = value & 0xFF;
-			result[layout.dataOffset + index * 2 + 1] = (value >> 8) & 0xFF;
-		}
+		let value = Math.round(samples[index]);
+		value = value < -32768 ? -32768 : value > 32767 ? 32767 : value;
+		if (value < 0) value += 0x10000;
+		result[layout.dataOffset + index * 2] = value & 0xFF;
+		result[layout.dataOffset + index * 2 + 1] = (value >> 8) & 0xFF;
 	}
 	return result;
 }

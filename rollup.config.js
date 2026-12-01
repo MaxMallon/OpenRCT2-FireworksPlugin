@@ -126,7 +126,7 @@ function assetMonikers({ moduleId, folder, enumFile, enumName, extension, check 
 
 
 /**
- * Returns why a file is not an uncompressed 8 or 16 bit PCM .wav, or undefined when it is.
+ * Returns why a file is not an uncompressed 16 bit PCM .wav, or undefined when it is.
  * @param {Buffer} data
  */
 function checkWav(data)
@@ -146,20 +146,15 @@ function checkWav(data)
 			{
 				return "fmt chunk is too short";
 			}
-			let format = data.readUInt16LE(offset + 8);
+			const format = data.readUInt16LE(offset + 8);
 			const bits = data.readUInt16LE(offset + 22);
-			// WAVE_FORMAT_EXTENSIBLE: the real format is the first two bytes of the sub-format GUID.
-			if (format === 0xFFFE && chunkSize >= 40)
-			{
-				format = data.readUInt16LE(offset + 32);
-			}
 			if (format !== 1)
 			{
 				return `audio format ${format} is not uncompressed PCM (1)`;
 			}
-			if (bits !== 8 && bits !== 16)
+			if (bits !== 16)
 			{
-				return `${bits} bit samples, only 8 or 16 bit are supported`;
+				return `${bits} bit samples, only 16 bit is supported`;
 			}
 			return undefined;
 		}

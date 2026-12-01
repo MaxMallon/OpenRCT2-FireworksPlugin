@@ -1,6 +1,6 @@
 // The sounds of the fireworks, in the order the Fireworks Sounds plugin loads them. Its build bundles the base64 of
 // src/audio/**/<name>.wav for every name in SoundMoniker, by the assetMonikers plugin in rollup.config.js; this plugin
-// only knows the names. Add a sound by dropping in the file (uncompressed PCM, 8 or 16 bit) and adding its name to the
+// only knows the names. Add a sound by dropping in the file (uncompressed 16 bit PCM) and adding its name to the
 // enum, and install both plugins built from the same source, as the handles are found by their place in this list.
 // Firework sounds are found by their name, <launch|burst|crackle><Tiny|Small|Medium|Large|Huge><number>, ex. launchSmall1,
 // burstHuge2 or crackleMedium1, rocketLaunch<number> for a rocket taking off, screamer<number> for a screamer's whistle
