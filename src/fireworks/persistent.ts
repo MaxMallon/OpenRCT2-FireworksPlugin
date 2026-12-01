@@ -1,7 +1,7 @@
 import { Colour, store } from "openrct2-flexui";
 import { ColourOverrideSlot, ColourSequence } from "./structures/ColourStructures";
 import { defaultColourSequences, deserializeParkState, serializeParkState } from "./parkStorage";
-import type { PlaybackState, SerializedPlayerState, SerializedShowPlayerState, SerializedExplosion, SerializedEditorStates, UndecodedParkItems } from "./parkStorage";
+import type { PlaybackState, SerializedPlayerState, SerializedShowPlayerState, SerializedExplosion, SerializedEditorStates } from "./parkStorage";
 import { Effect, EmitterEffect } from "./structures/Effect";
 import { Shell, GroundEffect } from "./structures/Firework";
 import { LaunchSite } from "./structures/LaunchSite";
@@ -16,7 +16,6 @@ import { openNewerPluginVersionWarningWindow } from "../ui/newerPluginVersionWar
 // Everything that needs to be saved to file
 
 const parkStorageKey = "fireworks-plugin-state";
-const unreadableParkStorageKey = "fireworks-plugin-state-unreadable";
 
 export const launchSites: LaunchSite[] = [];
 export const launchSitesRevision = store(0);
@@ -53,11 +52,9 @@ export let externalShowTriggerActive: boolean = false;
 let isRestoringParkState = false;
 // Runtime only: true once the park has saved plugin data or the user has defined something.
 let pluginUsed = false;
-// Stored items that could not be decoded when the park was loaded; saved back as they were.
-let undecodedItems: UndecodedParkItems = {};
-// The park's stored state when it could not be read at all. While set, saving leaves the stored state alone
-// until the user defines something, and then keeps this copy under its own key.
-let unreadableRawState: string | undefined = undefined;
+// Whether the park's stored state could not be read. While set, saving leaves the stored state alone until the user
+// defines something.
+let storedStateUnreadable = false;
 
 function markPluginUsed(): void
 {
@@ -300,7 +297,6 @@ export function resetPersistentStateToDefaults(): void
 	launchSitesRevision.set(0);
 	clearTransientState();
 	pluginUsed = false;
-	undecodedItems = {};
 }
 
 function warnParkStateUnreadable(): void
@@ -330,17 +326,12 @@ export function saveParkState(): void
 		return;
 	}
 
-	if (unreadableRawState !== undefined)
+	// Nothing was defined since the load, so the state that could not be read stays as it is.
+	if (storedStateUnreadable && !pluginUsed)
 	{
-		// Nothing was defined since the load, so the state that could not be read stays as it is.
-		if (!pluginUsed)
-		{
-			return;
-		}
-
-		storage.set(unreadableParkStorageKey, unreadableRawState);
-		unreadableRawState = undefined;
+		return;
 	}
+	storedStateUnreadable = false;
 
 	// Overwrite any previously saved data so older parks get cleaned.
 	if (!pluginUsed)
@@ -369,8 +360,7 @@ export function saveParkState(): void
 			showPlayers: _getShowPlayerSnapshot ? _getShowPlayerSnapshot() : undefined,
 			externalShowTriggerActive
 		},
-		editors,
-		undecoded: undecodedItems
+		editors
 	}));
 }
 
@@ -379,7 +369,7 @@ export function loadParkState(): void
 	const storage = getParkStorage();
 	resetPersistentStateToDefaults();
 	pluginUsed = false;
-	unreadableRawState = undefined;
+	storedStateUnreadable = false;
 
 	if (!storage)
 	{
@@ -412,7 +402,6 @@ export function loadParkState(): void
 					warnIfParkUsesNewerPluginVersion(version);
 				}
 			},
-			setUndecodedItems: (items: UndecodedParkItems) => { undecodedItems = items; },
 			restorePlaybackState: (playback: PlaybackState) => {
 				effectTick = isFinite(playback.ticks) ? Math.max(0, Math.floor(playback.ticks)) : 0;
 				fireworkEffectsActive = !!playback.fireworkEffectsActive;
@@ -446,15 +435,8 @@ export function loadParkState(): void
 	if (!readable)
 	{
 		// Start from an empty state rather than a partly loaded one, and keep what is stored.
-		try
-		{
-			resetPersistentStateToDefaults();
-		}
-		catch (error)
-		{
-			console.log(`Fireworks: failed to reset after an unreadable park state: ${error}`);
-		}
-		unreadableRawState = rawState;
+		resetPersistentStateToDefaults();
+		storedStateUnreadable = true;
 		warnParkStateUnreadable();
 	}
 

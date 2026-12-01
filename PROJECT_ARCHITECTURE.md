@@ -445,7 +445,6 @@ flowchart TD
     decode --> registries[persistent registries]
     decode --> playback[PlaybackState]
     decode --> editor[SerializedEditorStates]
-    decode --> undecoded[items that could not be decoded]
     registries --> ui[editor stores]
     playback --> restoreP[restorePlayersFromSnapshot]
     playback --> restoreS[restoreShowPlayerFromSnapshot]
@@ -455,7 +454,6 @@ flowchart TD
     restoreS --> save
     snapshot --> save
     registries --> save
-    undecoded --> save
     save --> park
 ```
 
@@ -465,7 +463,7 @@ Design points:
 - **Mid-show saves.** The playback state holds each player's queue, `tickOffset`, and nesting path, the in-flight shell loads (including an inline `runtimeLoad` and the launch orientation), the active emitters, and the show scheduler state.
 - **Editor drafts.** Each editor stores its draft as the relevant domain object under fields such as `launchSite`, `load`, `shell`, `sequence`, or `show`, plus only the editor-only controls that cannot be represented by that object.
 - **Unused parks stay clean.** `saveParkState()` only writes plugin data once the park has saved data or the user has defined something; otherwise it stores an empty string.
-- **Tolerant loading.** List items are decoded one by one. An effect whose decoder throws becomes an `UnknownEffect`, and an item that cannot be decoded at all is kept as stored and written back on the next save. If the load fails as a whole, startup still completes, the user is told once, and the stored data is not overwritten until the user defines something new, at which point the unreadable data is kept under `fireworks-plugin-state-unreadable`.
+- **Loading.** An effect of a type this version does not know becomes an `UnknownEffect`, which keeps its stored data and writes it back. Anything else that cannot be decoded fails the load as a whole: startup still completes with an empty state, the user is told once, and the stored data is not overwritten until the user defines something new.
 - **Dirty checks.** Editors compare `Effect.getDirtyCheckData()`, which is the park data without runtime fields, to decide whether there are unsaved changes.
 
 The import/export UI in [`src/ui/importExportWindow.ts`](src/ui/importExportWindow.ts) reuses the park serializer and decoder and keeps exports in shared storage so they can be moved between parks. It detects name conflicts, lets the user add imported definitions or overwrite the current data set after a confirmation, and warns when an export comes from a newer plugin version.

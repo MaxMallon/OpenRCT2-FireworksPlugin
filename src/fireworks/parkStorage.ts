@@ -130,9 +130,6 @@ interface PlaybackState {
 	externalShowTriggerActive?: boolean;
 }
 
-/** Stored items of each list that could not be decoded, kept as they were stored. */
-export type UndecodedParkItems = { [list: string]: any[] };
-
 export function emptyPlaybackState(): PlaybackState {
 	return { ticks: 0, fireworkEffectsActive: false, interruptWhenTooManyParticles: true, players: [] };
 }
@@ -279,19 +276,16 @@ export function serializeParkState(state: {
 	colourSequences: ColourSequence[];
 	playback: PlaybackState;
 	editors?: SerializedEditorStates;
-	undecoded?: UndecodedParkItems;
 }): string {
-	// Items that could not be decoded when the park was loaded are stored back as they were.
-	const kept = (list: string): any[] => state.undecoded?.[list] ?? [];
 	const parkState: ParkState = {
 		version: pluginVersion,
-		launchSites: [...state.launchSites.map(item => item.toParkData()), ...kept("launchSites")],
-		loadList: [...[...state.loadMap.values()].map(item => item.toParkData()), ...kept("loadList")],
-		shellList: [...[...state.shellMap.values()].map(item => item.toParkData()), ...kept("shellList")],
-		groundEffectList: [...[...state.groundEffectMap.values()].map(item => item.toParkData()), ...kept("groundEffectList")],
-		sequenceList: [...[...state.sequenceMap.values()].map(item => item.toParkData()), ...kept("sequenceList")],
-		shotShow: [...[...state.shotShowMap.values()].map(item => item.toParkData()), ...kept("shotShow")],
-		colourSequences: [...state.colourSequences.map(item => item.toParkData()), ...kept("colourSequences")],
+		launchSites: state.launchSites.map(item => item.toParkData()),
+		loadList: [...state.loadMap.values()].map(item => item.toParkData()),
+		shellList: [...state.shellMap.values()].map(item => item.toParkData()),
+		groundEffectList: [...state.groundEffectMap.values()].map(item => item.toParkData()),
+		sequenceList: [...state.sequenceMap.values()].map(item => item.toParkData()),
+		shotShow: [...state.shotShowMap.values()].map(item => item.toParkData()),
+		colourSequences: state.colourSequences.map(item => item.toParkData()),
 		playback: state.playback,
 		editors: state.editors
 	};
@@ -311,7 +305,6 @@ export function deserializeParkState(rawState: string, applyState: {
 	restorePlaybackState?: (playback: PlaybackState) => void;
 	restoreEditorState?: (editors?: SerializedEditorStates, decodeEffect?: (effect: any) => Effect) => void;
 	onPluginVersionLoaded?: (version: string, hasDefinedData: boolean) => void;
-	setUndecodedItems?: (items: UndecodedParkItems) => void;
 }): boolean {
 	let parsed: ParkState;
 	try {
@@ -327,21 +320,8 @@ export function deserializeParkState(rawState: string, applyState: {
 	}
 	applyState.onPluginVersionLoaded?.(parsed.version, hasDefinedFireworksData(parsed));
 
-	// Every stored item is decoded on its own: one that fails is set aside and the rest still load.
-	const undecoded: UndecodedParkItems = {};
-	const decodeList = <T>(list: string, items: unknown, decode: (item: any) => T): T[] => {
-		const decoded: T[] = [];
-		for (const item of Array.isArray(items) ? items : []) {
-			try {
-				decoded.push(decode(item));
-			}
-			catch (error) {
-				console.log(`Fireworks: failed to decode an item of ${list}: ${error}`);
-				(undecoded[list] = undecoded[list] ?? []).push(item);
-			}
-		}
-		return decoded;
-	};
+	// An item that cannot be decoded fails the whole load, which leaves the stored state as it is: see loadParkState()
+	const decodeList = <T>(items: any[] | undefined, decode: (item: any) => T): T[] => (items ?? []).map(decode);
 	const toNameMap = <T extends { name: string }>(items: T[]): Map<string, T> => {
 		const byName = new Map<string, T>();
 		for (const item of items) {
@@ -351,12 +331,12 @@ export function deserializeParkState(rawState: string, applyState: {
 	};
 
 	applyState.resetTransientState();
-	applyState.setLaunchSites(decodeList("launchSites", parsed.launchSites, item => LaunchSite.fromParkData(item)));
-	applyState.setLoadMap(toNameMap(decodeList("loadList", parsed.loadList, item => Load.fromParkData(item, decodeEffect))));
-	applyState.setShellMap(toNameMap(decodeList("shellList", parsed.shellList, item => Shell.fromParkData(item, decodeEffect))));
-	applyState.setGroundEffectMap(toNameMap(decodeList("groundEffectList", parsed.groundEffectList, item => GroundEffect.fromParkData(item, decodeEffect))));
+	applyState.setLaunchSites(decodeList(parsed.launchSites, item => LaunchSite.fromParkData(item)));
+	applyState.setLoadMap(toNameMap(decodeList(parsed.loadList, item => Load.fromParkData(item, decodeEffect))));
+	applyState.setShellMap(toNameMap(decodeList(parsed.shellList, item => Shell.fromParkData(item, decodeEffect))));
+	applyState.setGroundEffectMap(toNameMap(decodeList(parsed.groundEffectList, item => GroundEffect.fromParkData(item, decodeEffect))));
 
-	const sequenceMap = toNameMap(decodeList("sequenceList", parsed.sequenceList, item => Sequence.fromParkData(item)));
+	const sequenceMap = toNameMap(decodeList(parsed.sequenceList, item => Sequence.fromParkData(item)));
 	applyState.setSequenceMap(sequenceMap);
 	// fromParkData() recalculates without a lookup (the map isn't fully built yet during
 	// decoding), so nextItemAfterEnd gaps that depend on a nested sequence's duration
@@ -375,14 +355,13 @@ export function deserializeParkState(rawState: string, applyState: {
 		seq.recalculateCumulativeTimes(0, name => resolveSeq(name));
 	}
 
-	applyState.setShotShowMap(toNameMap(decodeList("shotShow", parsed.shotShow, item => Show.fromParkData(item))));
+	applyState.setShotShowMap(toNameMap(decodeList(parsed.shotShow, item => Show.fromParkData(item))));
 
 	const storedColourSequences = Array.isArray(parsed.colourSequences) && parsed.colourSequences.length > 0
 		? parsed.colourSequences
 		: defaultColourSequences().map(item => item.toParkData());
-	applyState.setColourSequences(decodeList("colourSequences", storedColourSequences, item => ColourSequence.fromParkData(item)));
+	applyState.setColourSequences(decodeList(storedColourSequences, item => ColourSequence.fromParkData(item)));
 
-	applyState.setUndecodedItems?.(undecoded);
 
 	// Running playback and editor drafts come last and on their own: the definitions above stay loaded if they fail.
 	if (applyState.restorePlaybackState) {

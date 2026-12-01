@@ -12,7 +12,6 @@ vi.mock("../src/ui/newerPluginVersionWarningWindow", () => ({
 }));
 
 const KEY = "fireworks-plugin-state";
-const UNREADABLE_KEY = "fireworks-plugin-state-unreadable";
 
 type Persistent = typeof import("../src/fireworks/persistent");
 
@@ -40,7 +39,7 @@ describe("park state load and save", () => {
 		vi.restoreAllMocks();
 	});
 
-	it("leaves stored data that cannot be read untouched, tells the user once, and keeps a copy when it is replaced", () => {
+	it("leaves stored data that cannot be read untouched until something is defined, and tells the user once", () => {
 		const unreadable = "{ this is not the plugin's data";
 		storage.set(KEY, unreadable);
 
@@ -50,13 +49,11 @@ describe("park state load and save", () => {
 		persistent.saveParkState();
 		persistent.saveParkState();
 		expect(storage.get(KEY)).toBe(unreadable);
-		expect(storage.has(UNREADABLE_KEY)).toBe(false);
 		expect(showError).toHaveBeenCalledTimes(1);
 
 		persistent.setLaunchSites([new LaunchSite("pad", { x: 1, y: 2, z: 3 }, undefined)]);
 		persistent.saveParkState();
 		expect(JSON.parse(storage.get(KEY) as string).launchSites).toHaveLength(1);
-		expect(storage.get(UNREADABLE_KEY)).toBe(unreadable);
 	});
 
 	it("survives a load that fails as a whole and starts from an empty state", () => {
@@ -83,7 +80,6 @@ describe("park state load and save", () => {
 		expect(persistent.launchSites.map(site => site.name)).toEqual(["pad"]);
 		persistent.saveParkState();
 		expect(JSON.parse(storage.get(KEY) as string).launchSites).toHaveLength(1);
-		expect(storage.has(UNREADABLE_KEY)).toBe(false);
 	});
 
 	it("still clears the stored state of a park where nothing was ever defined", () => {

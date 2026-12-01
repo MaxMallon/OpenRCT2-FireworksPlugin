@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { decodeEffect, defaultColourSequences, deserializeParkState, serializeParkState, UndecodedParkItems } from "../src/fireworks/parkStorage";
+import { decodeEffect, defaultColourSequences, deserializeParkState, serializeParkState } from "../src/fireworks/parkStorage";
 import type { PlaybackState } from "../src/fireworks/parkStorage";
 import { UnknownEffect } from "../src/fireworks/structures/effects/unknownEffect";
 import { StarEffect } from "../src/fireworks/structures/effects/burstEffects/starEffect";
@@ -26,13 +26,12 @@ interface Loaded {
 	launchSites: LaunchSite[];
 	loads: Map<string, Load>;
 	sequences: Map<string, Sequence>;
-	undecoded: UndecodedParkItems;
 	playback?: PlaybackState;
 	editorsRestored: boolean;
 }
 
 function load(raw: unknown, restorePlaybackState?: (playback: PlaybackState) => void): { ok: boolean; loaded: Loaded } {
-	const loaded: Loaded = { launchSites: [], loads: new Map(), sequences: new Map(), undecoded: {}, editorsRestored: false };
+	const loaded: Loaded = { launchSites: [], loads: new Map(), sequences: new Map(), editorsRestored: false };
 	const ok = deserializeParkState(JSON.stringify(raw), {
 		setLaunchSites: value => { loaded.launchSites = value; },
 		setLoadMap: value => { loaded.loads = value; },
@@ -42,7 +41,6 @@ function load(raw: unknown, restorePlaybackState?: (playback: PlaybackState) => 
 		setShotShowMap: () => {},
 		setColourSequences: () => {},
 		resetTransientState: () => {},
-		setUndecodedItems: value => { loaded.undecoded = value; },
 		restorePlaybackState: restorePlaybackState ?? (playback => { loaded.playback = playback; }),
 		restoreEditorState: () => { loaded.editorsRestored = true; }
 	});
@@ -69,41 +67,22 @@ describe("park state decoding robustness", () => {
 		expect(decodeEffect(null)).toBeInstanceOf(UnknownEffect);
 	});
 
-	it("loads the rest of a park when single items cannot be decoded and keeps those for the next save", () => {
-		const badSequence = { className: "Sequence", name: "bad", items: "nonsense" };
-		const { ok, loaded } = load({
+	it("fails the whole load when an item cannot be decoded, so the stored state is left as it is", () => {
+		expect(() => load({
 			version: "1.0",
 			launchSites: [{ name: "pad", position: { x: 1, y: 2, z: 3 } }],
-			loadList: [{ name: "mixed", effects: [brokenEffect, { className: "CrackleEffect" }] }],
-			shellList: {},
-			sequenceList: [badSequence, { className: "Sequence", name: "good", items: [] }],
-			playback: { ticks: 5, fireworkEffectsActive: false, interruptWhenTooManyParticles: true, players: [] }
-		});
+			sequenceList: [{ className: "Sequence", name: "bad", items: "nonsense" }, { className: "Sequence", name: "good", items: [] }]
+		})).toThrow();
+	});
+
+	it("keeps an effect of a type it does not know as it is stored", () => {
+		const fromNewerVersion = { className: "EffectOfTheFuture", sparkle: 11 };
+		const { ok, loaded } = load({ version: "1.0", loadList: [{ name: "mixed", effects: [fromNewerVersion, { className: "CrackleEffect" }] }] });
 
 		expect(ok).toBe(true);
-		expect(loaded.launchSites.map(site => site.name)).toEqual(["pad"]);
-		expect(loaded.loads.get("mixed")!.effects).toHaveLength(2);
 		expect(loaded.loads.get("mixed")!.effects[0]).toBeInstanceOf(UnknownEffect);
 		expect(loaded.loads.get("mixed")!.effects[1]).toBeInstanceOf(CrackleEffect);
-		expect([...loaded.sequences.keys()]).toEqual(["good"]);
-		expect(loaded.undecoded).toEqual({ sequenceList: [badSequence] });
-		expect(loaded.playback!.ticks).toBe(5);
-		expect(loaded.editorsRestored).toBe(true);
-
-		const stored = JSON.parse(serializeParkState({
-			launchSites: loaded.launchSites,
-			loadMap: loaded.loads,
-			shellMap: new Map(),
-			groundEffectMap: new Map(),
-			sequenceMap: loaded.sequences,
-			shotShowMap: new Map(),
-			colourSequences: defaultColourSequences(),
-			playback: loaded.playback!,
-			undecoded: loaded.undecoded
-		}));
-		expect(stored.sequenceList.map((sequence: any) => sequence.name)).toEqual(["good", "bad"]);
-		expect(stored.sequenceList[1]).toEqual(badSequence);
-		expect(stored.loadList[0].effects[0]).toEqual(brokenEffect);
+		expect(loaded.loads.get("mixed")!.toParkData().effects[0]).toEqual(fromNewerVersion);
 	});
 
 	it("loads stored data without playback state as not playing", () => {
