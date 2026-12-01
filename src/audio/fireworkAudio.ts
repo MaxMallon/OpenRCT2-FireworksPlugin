@@ -66,6 +66,11 @@ function tierLevel(value: number, starts: number[]): number {
 	return index + clamp01((value - lower) / (upper - lower));
 }
 
+/** The tier a level is in. */
+export function tierOf(level: number): SoundTier {
+	return tiers[Math.min(tiers.length - 1, Math.floor(level))];
+}
+
 /** How far a load bursting is through the tiers. */
 export function burstLevel(loadSize: number): number {
 	return tierLevel(loadSize, sizeTierStarts);
@@ -83,17 +88,12 @@ export function smallLaunchLevel(timeTillStall: number): number {
 }
 
 /**
- * The playback rate of a sound of the tier, for a firework at the level: a firework at the small end of its tier
- * plays faster and higher, one at the big end slower and lower, and `random` (0 to 1) adds a little either way.
+ * The playback rate for a firework at the level: a firework at the small end of its tier plays faster and higher,
+ * one at the big end slower and lower, and `random` (0 to 1) adds a little either way.
  */
-export function playbackRate(level: number, tier: SoundTier, random: number): number {
-	const position = clamp01(level - tiers.indexOf(tier));
+export function playbackRate(level: number, random: number): number {
+	const position = clamp01(level - tiers.indexOf(tierOf(level)));
 	return 1 + tierRateSpread * (1 - 2 * position) + randomRateSpread * (2 * random - 1);
-}
-
-/** The tier of a load bursting, from its size. */
-export function burstTier(loadSize: number): SoundTier {
-	return tiers[tierIndex(loadSize, sizeTierStarts)];
 }
 
 /** How many times the loudest sound (the top of the Huge tier) is played at once by default. */
@@ -158,12 +158,6 @@ export function awayOrientation(from: CoordsXY, duck: CoordsXY): number {
 /** How many copies of a sound to play at once: 1 for the quietest, up to maxCopies for the biggest, by level. */
 export function ampCopies(level: number, maxCopies: number): number {
 	return Math.max(1, Math.round(1 + clamp01(level / tiers.length) * (Math.floor(maxCopies) - 1)));
-}
-
-/** The tier of a shell being launched: halfway between how high it flies and how big its load is. */
-export function launchTier(timeTillStall: number, loadSize: number): SoundTier {
-	const index = Math.round((tierIndex(timeTillStall, stallTierStarts) + tierIndex(loadSize, sizeTierStarts)) / 2);
-	return tiers[index];
 }
 
 /** The band for a zoom level, where 0 is 1:1, 1 is 2:1, 2 is 4:1 and so on. */
@@ -232,18 +226,16 @@ export class FireworkAudio {
 	/** The ducks of the park, looked up once in the tick of ducksTick for all the sounds of that tick. */
 	private ducksOfTick: Duck[] = [];
 	private ducksTick: number | undefined;
-	/** The tick a crackle sound was last played in. */
-	private lastCrackleTick: number | undefined;
-	/** Where small launch sounds were played in the tick of lastSmallLaunchTick. */
-	private smallLaunchesThisTick: string[] = [];
-	private lastSmallLaunchTick: number | undefined;
+	/** The sounds that play once per tick however often they are asked for, played in the tick of playedTick. */
+	private playedThisTick: string[] = [];
+	private playedTick: number | undefined;
 
 	/** maxCopies is how many times the biggest sounds are played at once; smaller ones are played fewer times. */
 	constructor(private readonly output: AudioOutput = gameAudioOutput, private readonly maxCopies: number = defaultMaxAmpCopies) {}
 
 	/** Plays the sound of a shell leaving its launch site. */
 	playShellLaunch(timeTillStall: number, loadSize: number, position: CoordsXYZ): void {
-		this.play(FireworkSoundEvent.Launch, launchTier(timeTillStall, loadSize), launchLevel(timeTillStall, loadSize), position);
+		this.play(FireworkSoundEvent.Launch, launchLevel(timeTillStall, loadSize), position);
 	}
 
 	/**
@@ -251,21 +243,13 @@ export class FireworkAudio {
 	 * same tick, like the layers of a spray fan or the comets of a fan from one site, play one sound together.
 	 */
 	playSmallLaunch(timeTillStall: number, position: CoordsXYZ): void {
-		const tick = this.output.tick();
-		if (tick !== this.lastSmallLaunchTick) {
-			this.lastSmallLaunchTick = tick;
-			this.smallLaunchesThisTick = [];
-		}
-		const spot = `${Math.round(position.x)},${Math.round(position.y)},${Math.round(position.z)}`;
-		if (this.smallLaunchesThisTick.indexOf(spot) >= 0) return;
-		this.smallLaunchesThisTick.push(spot);
-		const level = smallLaunchLevel(timeTillStall);
-		this.play(FireworkSoundEvent.Launch, tiers[Math.floor(level)], level, position);
+		if (!this.firstThisTick(`launch ${Math.round(position.x)},${Math.round(position.y)},${Math.round(position.z)}`)) return;
+		this.play(FireworkSoundEvent.Launch, smallLaunchLevel(timeTillStall), position);
 	}
 
 	/** Plays the sound of a shell's load bursting. */
 	playShellBurst(loadSize: number, position: CoordsXYZ): void {
-		this.play(FireworkSoundEvent.Burst, burstTier(loadSize), burstLevel(loadSize), position);
+		this.play(FireworkSoundEvent.Burst, burstLevel(loadSize), position);
 	}
 
 	/**
@@ -273,15 +257,13 @@ export class FireworkAudio {
 	 * Crackles that start in the same tick, like those at the ends of a palm's comets, play one sound together.
 	 */
 	playCrackle(size: number, position: CoordsXYZ): void {
-		const tick = this.output.tick();
-		if (tick === this.lastCrackleTick) return;
-		this.lastCrackleTick = tick;
-		this.play(FireworkSoundEvent.Crackle, burstTier(size), burstLevel(size), position, singleCopy);
+		if (!this.firstThisTick("crackle")) return;
+		this.play(FireworkSoundEvent.Crackle, burstLevel(size), position, singleCopy);
 	}
 
 	/** Plays the tiny pop of a roman candle firing a star. */
 	playTinyLaunch(position: CoordsXYZ): void {
-		this.play(FireworkSoundEvent.Launch, SoundTier.Tiny, tiers.indexOf(SoundTier.Tiny) + 0.5, position);
+		this.play(FireworkSoundEvent.Launch, tiers.indexOf(SoundTier.Tiny) + 0.5, position);
 	}
 
 	/**
@@ -355,23 +337,35 @@ export class FireworkAudio {
 		this.catalogue = catalogue;
 	}
 
+	/** Whether this is the first time in this tick the key is asked for. */
+	private firstThisTick(key: string): boolean {
+		const tick = this.output.tick();
+		if (tick !== this.playedTick) {
+			this.playedTick = tick;
+			this.playedThisTick = [];
+		}
+		if (this.playedThisTick.indexOf(key) >= 0) return false;
+		this.playedThisTick.push(key);
+		return true;
+	}
+
 	/** Plays a sound without tiers in the middle of its tier, so only the random change of rate applies. */
 	private playUntiered(event: FireworkSoundEvent, position: CoordsXYZ, loudness?: Loudness, duckTiles?: number): void {
-		this.play(event, untieredTier, tiers.indexOf(untieredTier) + 0.5, position, loudness, duckTiles);
+		this.play(event, tiers.indexOf(untieredTier) + 0.5, position, loudness, duckTiles);
 	}
 
 	/**
-	 * Plays a sound of the event and tier; unless told otherwise amplified by its level, more copies for bigger fireworks,
-	 * and heard by ducks as far as duckRangeTiles() gives.
+	 * Plays a sound of the event for a firework at the level; unless told otherwise amplified by its level, more copies
+	 * for bigger fireworks, and heard by ducks as far as duckRangeTiles() gives.
 	 */
-	private play(event: FireworkSoundEvent, tier: SoundTier, level: number, position: CoordsXYZ, loudness: Loudness = { copies: ampCopies(level, this.maxCopies), volume: fullVolume }, duckTiles: number = duckRangeTiles(event, level)): void {
+	private play(event: FireworkSoundEvent, level: number, position: CoordsXYZ, loudness: Loudness = { copies: ampCopies(level, this.maxCopies), volume: fullVolume }, duckTiles: number = duckRangeTiles(event, level)): void {
 		const zoom = this.output.zoom();
 		if (zoom === undefined) return;
 		if (this.output.scaresDucks()) this.scareDucks(position, duckTiles * tileSize);
 		// Asked for but not arrived yet: the Fireworks Sounds plugin is still loading them
 		if (!this.catalogue && this.requested) return;
-		const id = this.pickSound(event, tier, zoomBand(zoom));
-		if (id !== undefined) this.output.play(id, position, playbackRate(level, tier, this.output.random()), loudness.copies, loudness.volume);
+		const id = this.pickSound(event, tierOf(level), zoomBand(zoom));
+		if (id !== undefined) this.output.play(id, position, playbackRate(level, this.output.random()), loudness.copies, loudness.volume);
 	}
 
 	/**

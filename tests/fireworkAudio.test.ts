@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AudioOutput, awayOrientation, burstLevel, duckRangeTiles, fountainDuckRangeTiles, burstTier, FireworkAudio, FireworkSoundEvent, fountainFullHeight, fullVolume, launchLevel, launchTier, playbackRate, smallLaunchLevel, SoundTier, ZoomBand, zoomBand } from "../src/audio/fireworkAudio";
+import { AudioOutput, awayOrientation, burstLevel, duckRangeTiles, fountainDuckRangeTiles, FireworkAudio, FireworkSoundEvent, fountainFullHeight, fullVolume, launchLevel, playbackRate, smallLaunchLevel, SoundTier, tierOf, ZoomBand, zoomBand } from "../src/audio/fireworkAudio";
 
 type TestOutput = AudioOutput & { played: { id: number; position: CoordsXYZ; rate: number }[]; loudness: { copies: number; volume: number }[]; requests: number; ticks: number; duckList: Duck[]; duckLookups: number; scaring: boolean };
 
@@ -34,20 +34,21 @@ function prepared(game: TestOutput): FireworkAudio {
 
 describe("sound tiers", () => {
 	it("puts the burst size presets S, M, L and XL in Small to Huge", () => {
-		expect(burstTier(0.5)).toBe(SoundTier.Tiny);
-		expect(burstTier(1.5)).toBe(SoundTier.Small);
-		expect(burstTier(2.5)).toBe(SoundTier.Medium);
-		expect(burstTier(4)).toBe(SoundTier.Large);
-		expect(burstTier(5)).toBe(SoundTier.Huge);
-		expect(burstTier(10)).toBe(SoundTier.Huge);
+		expect(tierOf(burstLevel(0.5))).toBe(SoundTier.Tiny);
+		expect(tierOf(burstLevel(1.5))).toBe(SoundTier.Small);
+		expect(tierOf(burstLevel(2.5))).toBe(SoundTier.Medium);
+		expect(tierOf(burstLevel(4))).toBe(SoundTier.Large);
+		expect(tierOf(burstLevel(5))).toBe(SoundTier.Huge);
+		expect(tierOf(burstLevel(10))).toBe(SoundTier.Huge);
 	});
 
 	it("launches halfway between the shell's height and its load's size", () => {
-		expect(launchTier(55, 1.5)).toBe(SoundTier.Small);
-		expect(launchTier(115, 5)).toBe(SoundTier.Huge);
-		expect(launchTier(115, 0.5)).toBe(SoundTier.Medium);
-		expect(launchTier(20, 0.5)).toBe(SoundTier.Tiny);
-		expect(launchTier(95, 2.5)).toBe(SoundTier.Large);
+		expect(tierOf(launchLevel(55, 1.5))).toBe(SoundTier.Small);
+		expect(tierOf(launchLevel(115, 5))).toBe(SoundTier.Huge);
+		expect(tierOf(launchLevel(115, 0.5))).toBe(SoundTier.Medium);
+		expect(tierOf(launchLevel(20, 0.5))).toBe(SoundTier.Tiny);
+		expect(tierOf(launchLevel(95, 2.5))).toBe(SoundTier.Medium);
+		expect(tierOf(launchLevel(95, 4))).toBe(SoundTier.Large);
 	});
 
 	it("bands zoom levels into near, mid and far", () => {
@@ -61,18 +62,18 @@ describe("sound tiers", () => {
 
 describe("playback rate", () => {
 	it("plays the small end of a tier faster and the big end slower", () => {
-		expect(playbackRate(burstLevel(1), SoundTier.Small, 0.5)).toBeCloseTo(1.08);
-		expect(playbackRate(burstLevel(1.5), SoundTier.Small, 0.5)).toBeCloseTo(1);
-		expect(playbackRate(burstLevel(1.99), SoundTier.Small, 0.5)).toBeCloseTo(0.92, 1);
-		expect(playbackRate(burstLevel(4), burstTier(4), 0.5)).toBeLessThan(playbackRate(burstLevel(3.5), burstTier(3.5), 0.5));
+		expect(playbackRate(burstLevel(1), 0.5)).toBeCloseTo(1.08);
+		expect(playbackRate(burstLevel(1.5), 0.5)).toBeCloseTo(1);
+		expect(playbackRate(burstLevel(1.99), 0.5)).toBeCloseTo(0.92, 1);
+		expect(playbackRate(burstLevel(4), 0.5)).toBeLessThan(playbackRate(burstLevel(3.5), 0.5));
 	});
 
 	it("adds up to 4% either way at random, and stays between 0.88 and 1.12", () => {
-		expect(playbackRate(burstLevel(1.5), SoundTier.Small, 0)).toBeCloseTo(0.96);
-		expect(playbackRate(burstLevel(1.5), SoundTier.Small, 1)).toBeCloseTo(1.04);
+		expect(playbackRate(burstLevel(1.5), 0)).toBeCloseTo(0.96);
+		expect(playbackRate(burstLevel(1.5), 1)).toBeCloseTo(1.04);
 		for (const size of [0, 0.5, 2, 3, 4.5, 6, 20]) {
 			for (const random of [0, 0.5, 1]) {
-				const rate = playbackRate(burstLevel(size), burstTier(size), random);
+				const rate = playbackRate(burstLevel(size), random);
 				expect(rate).toBeGreaterThanOrEqual(0.88 - 1e-9);
 				expect(rate).toBeLessThanOrEqual(1.12 + 1e-9);
 			}
@@ -82,7 +83,7 @@ describe("playback rate", () => {
 	it("places a launch halfway between its height and its load's size", () => {
 		expect(launchLevel(55, 1.5)).toBeCloseTo(1.5);
 		expect(launchLevel(95, 1.5)).toBeCloseTo(2.5);
-		const rate = playbackRate(launchLevel(115, 0.5), launchTier(115, 0.5), 0.5);
+		const rate = playbackRate(launchLevel(115, 0.5), 0.5);
 		expect(rate).toBeGreaterThan(0.88);
 		expect(rate).toBeLessThan(1.12);
 	});
