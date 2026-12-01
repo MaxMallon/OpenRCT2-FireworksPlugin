@@ -7,7 +7,7 @@ import { UpdateLaunchSiteMapResize } from "./fireworks/persistent";
 import { openTutorialWindow } from "./ui/tutorialWindow";
 import { downloadURL } from "./pluginInfo";
 import { loadFireworkSounds, registerSoundReceiver } from "./audio/fireworkAudio";
-import { holdSpecialColourSchemesAgain, releaseSpecialColourSchemesForSave } from "./fireworks/specialColourSchemes";
+import { isHoldingSpecialColourSchemes, toggleSpecialColourSchemes } from "./fireworks/specialColourSchemes";
 
 function onClickMenuItem()
 {
@@ -46,7 +46,7 @@ function onAfterSave()
 		if (resumeSpecialColourSchemes)
 		{
 			resumeSpecialColourSchemes = false;
-			holdSpecialColourSchemesAgain();
+			toggleSpecialColourSchemes(true);
 		}
 		if (resumeEditingPalette)
 		{
@@ -76,8 +76,10 @@ function onMapSave()
 	{
 		resumeEditingPalette = true;
 	}
-	if (releaseSpecialColourSchemesForSave())
+	// The park is saved with the player's own setting
+	if (isHoldingSpecialColourSchemes())
 	{
+		toggleSpecialColourSchemes(false);
 		resumeSpecialColourSchemes = true;
 	}
 
