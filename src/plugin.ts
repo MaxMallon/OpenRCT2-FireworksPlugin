@@ -5,7 +5,7 @@ registerPlugin({
 	name: pluginName,
 	version: pluginVersion,
 	authors: [ pluginAuthor ],
-	type: "remote",
+	type: "local",
 	licence: "MIT",
 	/**
 	 * This field determines which OpenRCT2 API version to use. It's best to always use the

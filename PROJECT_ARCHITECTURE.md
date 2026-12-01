@@ -19,7 +19,7 @@ Excluded:
 
 ## Project At A Glance
 
-The plugin is an OpenRCT2 remote plugin. Rollup starts at [`src/plugin.ts`](src/plugin.ts), which registers metadata and delegates startup to [`src/startup.ts`](src/startup.ts). Startup registers runtime callbacks, restores park state, subscribes to OpenRCT2 events, and exposes the editor through the OpenRCT2 UI menu.
+The plugin is an OpenRCT2 local plugin, with the separate intransient Fireworks Sounds plugin next to it (see [Sound pack](#sound-pack)). Rollup starts at [`src/plugin.ts`](src/plugin.ts), which registers metadata and delegates startup to [`src/startup.ts`](src/startup.ts). Startup registers runtime callbacks, restores park state, subscribes to OpenRCT2 events, and exposes the editor through the OpenRCT2 UI menu.
 
 The authored code has five main layers:
 
@@ -97,7 +97,7 @@ sequenceDiagram
     participant SP as showPlayer.ts
     participant FP as fireworksEffectsPlayer.ts
 
-    OR->>P: load remote plugin
+    OR->>P: load local plugin
     P->>S: startup()
     S->>FP: initPlayerCallbacks()
     S->>SP: initShowPlayerCallbacks()
