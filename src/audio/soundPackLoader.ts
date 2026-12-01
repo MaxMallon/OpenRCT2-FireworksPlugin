@@ -26,10 +26,8 @@ export interface SoundPackHost {
 	afterDraw(run: () => void): void;
 	isPaused(): boolean;
 	setPaused(paused: boolean): void;
-	/** Shows the window that tells the sounds are being loaded. */
 	showLoading(): void;
 	closeLoading(): void;
-	/** Gives the handles to the Fireworks plugin. */
 	send(args: ReceiveSoundsArgs): void;
 	now(): number;
 	log(message: string): void;
@@ -37,9 +35,8 @@ export interface SoundPackHost {
 
 /**
  * Loads the sounds once, for as long as the game runs, and hands them to the Fireworks plugin when it asks. The first
- * time it pauses the game and opens a window saying the sounds are loading, and once that is on screen makes the muffled
- * variants, which takes seconds, then loads every sound and variant one after the other, so the Fireworks plugin can
- * count on from the first handle.
+ * time it pauses the game, shows a window, makes the muffled variants (which takes seconds), and loads everything in
+ * one go, so the handles follow one another.
  */
 export class SoundPackLoader {
 	private handles: ReceiveSoundsArgs | undefined;

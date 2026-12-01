@@ -50,7 +50,6 @@ export function bytesToBase64(bytes: Uint8Array): string {
 export interface WavLayout {
 	channels: number;
 	sampleRate: number;
-	/** Byte offset and length of the sample data. */
 	dataOffset: number;
 	dataLength: number;
 }

@@ -43,7 +43,6 @@ function getLoadedWaterIdentifier(): string | undefined
 	return currentWater ? currentWater.identifier : undefined;
 }
 
-/** Loads a water object in place of the current one. */
 function swapWaterObject(identifier: string): void
 {
 	objectManager.unload("water", 0);
@@ -103,7 +102,6 @@ export function suspendEditingPaletteForSave(): boolean
 	return showParkPalette();
 }
 
-/** Shows the editing palette again after a save, if it is still wanted. */
 export function resumeEditingPaletteAfterSave(): void
 {
 	if (editingPaletteWanted) showEditingPalette();

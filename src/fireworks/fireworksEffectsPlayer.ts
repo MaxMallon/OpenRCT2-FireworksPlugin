@@ -33,7 +33,6 @@ type OrientedEmitter = EmitterEffect & {
 	randomAngle?: boolean;
 };
 
-/** Outcome of trying to light one shot. */
 enum ShotResult {
 	Fired,
 	/** No particle could be spawned right now; the same shot can succeed on a later tick. */
@@ -127,7 +126,6 @@ class FireworksPlayer {
 		}
 	}
 
-	/** Lights the shell or support effect of one entry. */
 	private lightEntry(scheduledEntry: SequenceEntry): ShotResult {
 		// The item an effect made for this entry, or the named one
 		const item = scheduledEntry.runtimeItem
@@ -542,7 +540,6 @@ export function explodeLoad(load: Load, posOri: CoordsXYZ, velocity: CoordsXYZ, 
 	});
 }
 
-/** Says why a shell's load does not burst, which is never meant to happen. */
 function logDroppedBurst(shellLoad: ShellLoad, reason: string): void {
 	console.log(`Fireworks: the load "${shellLoad.loadName || "(inline)"}" of a shell in the air does not burst: ${reason}`);
 }
@@ -631,9 +628,8 @@ function tryLightShell(shell: Shell): ShotResult {
 // ==================== Main loop ====================
 
 /**
- * Whether a shell's load bursts this tick. A load that bursts at the end of the flight goes by its particle's own
- * lifetime and bursts on the particle's last tick, so it cannot miss it when the game runs a tick or so without the
- * plugin, as after loading a park; other loads count down their own time.
+ * Whether a shell's load bursts this tick. A burst at the end of the flight goes by the particle's own lifetime, so it
+ * cannot miss the last tick when the game runs a tick without the plugin, as after loading a park.
  */
 function isDueToBurst(shellLoad: ShellLoad): boolean {
 	if (shellLoad.timeTillExplode === ShellLoad.explodeAtEnd) {
@@ -744,7 +740,6 @@ function tryLightGroundEffect(groundEffect: GroundEffect): ShotResult {
 	return ShotResult.Fired;
 }
 
-/** Orientation of the entity a named launch site is attached to, if any. */
 export function getLaunchSiteOrientation(position: string | CoordsXYZ): EntityOrientation | undefined {
 	if (typeof position !== "string" || typeof map === "undefined") return undefined;
 	const site = persistent.getLaunchSiteByName(position);

@@ -2,12 +2,10 @@ import { handlesPerSound, soundNames } from "./sounds";
 import { ReceiveSoundsArgs, receiveSoundsAction, sendSoundsAction } from "./soundPackLoader";
 import { getScareDucks } from "../fireworks/globalSettings";
 
-// Sounds of shells being launched and bursting, of crackles starting and of rockets and screamers taking off. A sound is chosen by how big the firework is (its tier)
-// and how far the view is zoomed out (its band), from the loaded sounds named <event><Tier><number>,
-// ex. launchSmall1.wav, burstHuge2.wav or crackleMedium1.wav, and rocketLaunch<number> for a rocket and
-// screamer<number> for a screamer, which have no tiers: see sounds.ts for adding one. The file is the Near variant;
-// the muffled Mid and Far variants are made from it with a lowpass filter. The sounds are loaded by the separate
-// Fireworks Sounds plugin, once for as long as the game runs; this plugin asks it for their handles.
+// The sounds of the fireworks. A sound is chosen by how big the firework is (its tier) and how far the view is zoomed
+// out (its band), from the sounds named <event><Tier><number>, ex. launchSmall1 or burstHuge2; rockets, screamers and
+// fountains have no tiers. The file is the Near variant. The Fireworks Sounds plugin makes the muffled Mid and Far
+// variants, loads everything once, and gives this plugin the handles: see sounds.ts.
 
 /** How big a firework sounds, smallest first. */
 export enum SoundTier {
@@ -87,10 +85,7 @@ export function smallLaunchLevel(timeTillStall: number): number {
 	return Math.min(small + 1.999, Math.max(small, tierLevel(timeTillStall, stallTierStarts)));
 }
 
-/**
- * The playback rate for a firework at the level: a firework at the small end of its tier plays faster and higher,
- * one at the big end slower and lower, and `random` (0 to 1) adds a little either way.
- */
+/** The playback rate at the level: faster at the small end of its tier, slower at the big end, and `random` (0 to 1) adds a little either way. */
 export function playbackRate(level: number, random: number): number {
 	const position = clamp01(level - tiers.indexOf(tierOf(level)));
 	return 1 + tierRateSpread * (1 - 2 * position) + randomRateSpread * (2 * random - 1);
@@ -120,10 +115,7 @@ function rangeByLevel(range: { smallest: number; biggest: number }, level: numbe
 	return range.smallest * Math.pow(range.biggest / range.smallest, clamp01(level / tiers.length));
 }
 
-/**
- * How far away, in tiles across the map, ducks hear a sound of the event at the level and fly away: by the tiers
- * from Tiny to Huge for bursts, launches and crackles, fixed for rockets and screamers.
- */
+/** How far away, in tiles across the map, ducks hear a sound of the event at the level and fly away. */
 export function duckRangeTiles(event: FireworkSoundEvent, level: number): number {
 	switch (event) {
 		case FireworkSoundEvent.Burst:
@@ -204,7 +196,6 @@ export class FireworkAudio {
 	/** maxCopies is how many times the biggest sounds are played at once; smaller ones are played fewer times. */
 	constructor(private readonly maxCopies: number = defaultMaxAmpCopies) {}
 
-	/** Plays the sound of a shell leaving its launch site. */
 	playShellLaunch(timeTillStall: number, loadSize: number, position: CoordsXYZ): void {
 		this.play(FireworkSoundEvent.Launch, launchLevel(timeTillStall, loadSize), position);
 	}
@@ -218,15 +209,11 @@ export class FireworkAudio {
 		this.play(FireworkSoundEvent.Launch, smallLaunchLevel(timeTillStall), position);
 	}
 
-	/** Plays the sound of a shell's load bursting. */
 	playShellBurst(loadSize: number, position: CoordsXYZ): void {
 		this.play(FireworkSoundEvent.Burst, burstLevel(loadSize), position);
 	}
 
-	/**
-	 * Plays the sound of a crackle as its first particles appear; sized like a burst, and muffled with the zoom like the others.
-	 * Crackles that start in the same tick, like those at the ends of a palm's comets, play one sound together.
-	 */
+	/** Plays a crackle, sized like a burst. Crackles that start in the same tick, like those at the ends of a palm's comets, play one sound together. */
 	playCrackle(size: number, position: CoordsXYZ): void {
 		if (!this.firstThisTick("crackle")) return;
 		this.play(FireworkSoundEvent.Crackle, burstLevel(size), position, singleCopy);
@@ -237,10 +224,7 @@ export class FireworkAudio {
 		this.play(FireworkSoundEvent.Launch, tiers.indexOf(SoundTier.Tiny) + 0.5, position);
 	}
 
-	/**
-	 * Plays the rush of a fountain, at a volume by how high it sprays right now. The sound is meant to loop and is
-	 * played again every half second, so the plays overlap. A fountain that sprays nothing plays nothing.
-	 */
+	/** Plays the rush of a fountain, louder the higher it sprays. The sound loops and is played again every half second, so the plays overlap. */
 	playFountain(maxHeight: number, position: CoordsXYZ): void {
 		const volume = fullVolume * clamp01(maxHeight / fountainFullHeight);
 		if (volume <= 0) return;
@@ -257,10 +241,7 @@ export class FireworkAudio {
 		this.playUntiered(FireworkSoundEvent.Screamer, position, { copies: 2, volume: fullVolume });
 	}
 
-	/**
-	 * A random sound of the event, tier and band. When the tier has none, the nearest tiers (the smaller one first),
-	 * so a partial set of sounds still plays something fitting. Undefined when no sound of the event is loaded.
-	 */
+	/** A random sound of the event, tier and band; from the nearest tier that has one (the smaller first), so a partial set still plays. */
 	pickSound(event: FireworkSoundEvent, tier: SoundTier, band: ZoomBand): number | undefined {
 		const catalogue = this.getCatalogue();
 		const wanted = tiers.indexOf(tier);
@@ -275,10 +256,8 @@ export class FireworkAudio {
 	}
 
 	/**
-	 * Asks the Fireworks Sounds plugin for the sounds, the first time; they arrive through receiveSounds(), and until
-	 * then nothing is played. Called when the plugin starts with a show or fireworks still going, and otherwise when
-	 * the editor first opens; a sound played before it is asked for is an error. Does nothing without a main view
-	 * (a headless server), where no sound is played.
+	 * Asks the Fireworks Sounds plugin for the sounds, the first time; until they arrive through receiveSounds() nothing is
+	 * played. Called when the plugin starts with fireworks going, otherwise when the editor first opens.
 	 */
 	requestSounds(): void {
 		if (this.requested || mainViewZoom() === undefined) return;
@@ -290,10 +269,7 @@ export class FireworkAudio {
 		});
 	}
 
-	/**
-	 * Takes the handles of the sounds from the Fireworks Sounds plugin, which loads them one after the other: for every
-	 * sound the Near one, then its Mid and Far variants. Sorts the firework sounds by event, tier and band.
-	 */
+	/** Takes the handles of the sounds: for every sound the Near one, then its Mid and Far variants, one after the other. */
 	receiveSounds(firstHandle: number, count: number): void {
 		if (count !== soundNames.length * handlesPerSound) {
 			throw new Error(`Fireworks: got ${count} sound handles for ${soundNames.length} sounds; install the Fireworks Sounds plugin of the same version`);
@@ -328,10 +304,7 @@ export class FireworkAudio {
 		this.play(event, tiers.indexOf(untieredTier) + 0.5, position, loudness, duckTiles);
 	}
 
-	/**
-	 * Plays a sound of the event for a firework at the level; unless told otherwise amplified by its level, more copies
-	 * for bigger fireworks, and heard by ducks as far as duckRangeTiles() gives.
-	 */
+	/** Plays a sound of the event at the level; unless told otherwise with more copies for bigger fireworks, and heard by ducks as far as duckRangeTiles() gives. */
 	private play(event: FireworkSoundEvent, level: number, position: CoordsXYZ, loudness: Loudness = { copies: ampCopies(level, this.maxCopies), volume: fullVolume }, duckTiles: number = duckRangeTiles(event, level)): void {
 		const zoom = mainViewZoom();
 		if (zoom === undefined) return;
@@ -347,10 +320,7 @@ export class FireworkAudio {
 		}
 	}
 
-	/**
-	 * Makes the ducks that hear the sound fly away from it: those within the range, in world units across the map, that
-	 * are not flying away already and whose position is not frozen.
-	 */
+	/** Makes the ducks within the range (world units across the map) fly away, unless they do already or their position is frozen. */
 	private scareDucks(position: CoordsXYZ, range: number): void {
 		const tick = date.ticksElapsed;
 		if (tick !== this.ducksTick) {
@@ -375,7 +345,6 @@ export class FireworkAudio {
 	}
 }
 
-/** The firework sounds of the game. */
 export const fireworkAudio = new FireworkAudio();
 
 /** Registers the action the Fireworks Sounds plugin answers with; called when the plugin starts, before any sound is asked for. */
