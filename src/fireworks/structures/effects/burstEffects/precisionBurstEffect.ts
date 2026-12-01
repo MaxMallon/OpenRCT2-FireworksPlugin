@@ -9,8 +9,8 @@ import { ShellLoad } from "../../ShellLoad";
 import { CrackleEffect } from "../EmitterEffects/crackleEffect";
 import { SprayEffectFromAir } from "./sprayEffect";
 import { GetColouredEffectSprite, sprite } from "../../../../img/images";
-import { GetLoadByName } from "../../../persistent";
-import { ValidationContext, ValidationIssue } from "../../../usageChecker";
+import { getLoad } from "../../lookups";
+import type { ValidationContext, ValidationIssue } from "../../Validation";
 import { Reference, ReferenceKind, refersTo } from "../../Reference";
 import { readName } from "../../../naming";
 
@@ -67,7 +67,7 @@ export function createPrecisionBurstItem(type: PrecisionBurstItemType): Precisio
 
 export function precisionBurstItemSprite(item: PrecisionBurstItem): string {
 	if (item.type === "Load") {
-		const load = GetLoadByName(item.loadName);
+		const load = getLoad(item.loadName);
 		return load ? load.GetSpriteString() : sprite(GetColouredEffectSprite("effectCometMine", item.colour.colour));
 	}
 	const icon = item.type === "Spray" ? "effectSprayMine" : "effectCometMine";
@@ -165,7 +165,7 @@ export class PrecisionBurstEffect extends Effect {
 	override getDuration(): number {
 		return this.items.reduce((duration, item) => {
 			if (item.type === "Load") {
-				return Math.max(duration, item.lifetime + ((item.runtimeLoad ?? GetLoadByName(item.loadName))?.getDuration() ?? 0));
+				return Math.max(duration, item.lifetime + ((item.runtimeLoad ?? getLoad(item.loadName))?.getDuration() ?? 0));
 			}
 			// Spray particles live up to 30 ticks beyond the configured lifetime
 			if (item.type === "Spray") {

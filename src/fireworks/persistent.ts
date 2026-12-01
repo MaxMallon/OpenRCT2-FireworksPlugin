@@ -9,6 +9,7 @@ import { Load } from "./structures/Load";
 import { Sequence, SequenceEntry } from "./structures/Sequence";
 import { ShellLoad } from "./structures/ShellLoad";
 import { Show } from "./structures/Show";
+import { setNamedDefinitions } from "./structures/lookups";
 import { pluginVersion, downloadURL } from "../pluginInfo";
 import { openNewerPluginVersionWarningWindow } from "../ui/newerPluginVersionWarningWindow";
 
@@ -647,3 +648,11 @@ export function setHasSeenTutorial(value: boolean): void
 {
 	getSharedStorage()?.set(sharedStorageKey_HasSeenTutorial, value);
 }
+
+// The definitions look up the others they refer to by name through lookups.ts, which does not import this module.
+setNamedDefinitions({
+	load: GetLoadByName,
+	shell: GetShellByName,
+	groundEffect: GetGroundEffectByName,
+	colourSequence: GetConfiguredColourSequence
+});

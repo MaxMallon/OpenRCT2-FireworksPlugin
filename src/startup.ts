@@ -7,30 +7,11 @@ import { UpdateLaunchSiteMapResize } from "./fireworks/persistent";
 import { openTutorialWindow } from "./ui/tutorialWindow";
 import { downloadURL } from "./pluginInfo";
 import { loadFireworkSounds, registerSoundReceiver } from "./audio/fireworkAudio";
+import { holdSpecialColourSchemesAgain, releaseSpecialColourSchemesForSave } from "./fireworks/specialColourSchemes";
 
-// The player's own setting of the cheat, captured while the plugin holds it switched on; undefined when not held.
-let specialColourSchemesBeforeHold: boolean | undefined = undefined;
 function onClickMenuItem()
 {
 	showFireworksWindow();
-}
-
-/** Switches the special colour schemes cheat on for as long as it is held; releasing puts the captured setting back. */
-export function toggleSpecialColourSchemes(on: boolean = true)
-{
-	if (on)
-	{
-		if (specialColourSchemesBeforeHold === undefined)
-		{
-			specialColourSchemesBeforeHold = cheats.allowSpecialColourSchemes;
-		}
-		cheats.allowSpecialColourSchemes = true;
-	}
-	else if (specialColourSchemesBeforeHold !== undefined)
-	{
-		cheats.allowSpecialColourSchemes = specialColourSchemesBeforeHold;
-		specialColourSchemesBeforeHold = undefined;
-	}
 }
 
 const GetPluginMessage : string = "This park has been made with a Fireworks Show currently playing, made with the Fireworks Plugin. Please download the plugin to view the show at: " + downloadURL;
@@ -65,10 +46,7 @@ function onAfterSave()
 		if (resumeSpecialColourSchemes)
 		{
 			resumeSpecialColourSchemes = false;
-			if (specialColourSchemesBeforeHold !== undefined)
-			{
-				cheats.allowSpecialColourSchemes = true;
-			}
+			holdSpecialColourSchemesAgain();
 		}
 		if (resumeEditingPalette)
 		{
@@ -98,9 +76,8 @@ function onMapSave()
 	{
 		resumeEditingPalette = true;
 	}
-	if (specialColourSchemesBeforeHold !== undefined)
+	if (releaseSpecialColourSchemesForSave())
 	{
-		cheats.allowSpecialColourSchemes = specialColourSchemesBeforeHold;
 		resumeSpecialColourSchemes = true;
 	}
 

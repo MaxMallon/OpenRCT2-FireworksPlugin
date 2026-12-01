@@ -1,5 +1,5 @@
-﻿import { GetGroundEffectByName, GetShellByName } from "../persistent";
-import { ValidationContext, ValidationIssue } from "../usageChecker";
+﻿import { getGroundEffect, getShell } from "./lookups";
+import type { ValidationContext, ValidationIssue } from "./Validation";
 import { Firework, Shell } from "./Firework";
 import { PersistentDataObject } from "./PersistentDataObject";
 import { ColourOverrideSlot } from "./ColourStructures";
@@ -75,9 +75,9 @@ export class SequenceEntry extends PersistentDataObject {
     GetSpriteString(): string {
         switch (this.itemType) {
             case SequenceItemType.Shell:
-                return GetShellByName(this.itemName)?.GetSpriteString() ?? "";
+                return getShell(this.itemName)?.GetSpriteString() ?? "";
             case SequenceItemType.GroundEffect:
-                return GetGroundEffectByName(this.itemName)?.GetSpriteString() ?? "";
+                return getGroundEffect(this.itemName)?.GetSpriteString() ?? "";
             default:
                 return "";
         }}

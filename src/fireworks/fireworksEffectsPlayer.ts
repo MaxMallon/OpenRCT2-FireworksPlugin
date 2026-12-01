@@ -8,7 +8,7 @@ import * as persistent from "./persistent";
 import { TrailEffect } from "./structures/effects/EmitterEffects/trailEffect";
 import type { PlaybackState, SerializedPlayerState, SerializedExplosion } from "./parkStorage";
 import { decodeEffect } from "./parkStorage";
-import { EmitterEffect, Effect, EffectType, SequenceProducingEffect, setSequenceLauncher } from "./structures/Effect";
+import { EmitterEffect, Effect, EffectType, SequenceProducingEffect, setEmitterRuntime, setSequenceLauncher } from "./structures/Effect";
 import { Shell, GroundEffect, ShellFactorySource, ShotHeadType, setShellLauncher, setGroundEffectLauncher } from "./structures/Firework";
 import { SequenceEntry, Sequence, SequenceItemType } from "./structures/Sequence";
 import { ShellLoad } from "./structures/ShellLoad";
@@ -727,6 +727,7 @@ export function FireWorksLoop(): void {
 }
 
 setShellLauncher(lightShell);
+setEmitterRuntime({ addEmitter: AddFireworkToEmit, addTrail: AddTrailToEmit });
 
 function withOffset(pos: CoordsXYZ | undefined, offset: CoordsXYZ | undefined): CoordsXYZ | undefined {
 	if (!pos || !offset) return pos;

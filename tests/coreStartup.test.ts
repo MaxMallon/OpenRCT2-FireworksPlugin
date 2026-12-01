@@ -43,6 +43,7 @@ type Startup = typeof import("../src/startup");
 
 describe("startup save handling and cheat toggle", () => {
 	let startupModule: Startup;
+	let cheatModule: typeof import("../src/fireworks/specialColourSchemes");
 	let hooks: { [hook: string]: (() => void)[] };
 	let timeouts: (() => void)[];
 	let cheatsStub: { allowSpecialColourSchemes: boolean };
@@ -74,6 +75,7 @@ describe("startup save handling and cheat toggle", () => {
 			setTimeout: (callback: () => void) => { timeouts.push(callback); return timeouts.length; }
 		});
 		startupModule = await import("../src/startup");
+		cheatModule = await import("../src/fireworks/specialColourSchemes");
 		startupModule.startup();
 		mocks.removeNews.mockClear();
 	});
@@ -139,32 +141,32 @@ describe("startup save handling and cheat toggle", () => {
 
 	it("does not switch off a cheat the player enabled when released without being held", () => {
 		cheatsStub.allowSpecialColourSchemes = true;
-		startupModule.toggleSpecialColourSchemes(false);
+		cheatModule.toggleSpecialColourSchemes(false);
 		expect(cheatsStub.allowSpecialColourSchemes).toBe(true);
 	});
 
 	it("restores the setting captured when the cheat was first held", () => {
-		startupModule.toggleSpecialColourSchemes(true);
-		startupModule.toggleSpecialColourSchemes(true);
+		cheatModule.toggleSpecialColourSchemes(true);
+		cheatModule.toggleSpecialColourSchemes(true);
 		expect(cheatsStub.allowSpecialColourSchemes).toBe(true);
-		startupModule.toggleSpecialColourSchemes(false);
+		cheatModule.toggleSpecialColourSchemes(false);
 		expect(cheatsStub.allowSpecialColourSchemes).toBe(false);
 
 		cheatsStub.allowSpecialColourSchemes = true;
-		startupModule.toggleSpecialColourSchemes(true);
-		startupModule.toggleSpecialColourSchemes(false);
-		startupModule.toggleSpecialColourSchemes(false);
+		cheatModule.toggleSpecialColourSchemes(true);
+		cheatModule.toggleSpecialColourSchemes(false);
+		cheatModule.toggleSpecialColourSchemes(false);
 		expect(cheatsStub.allowSpecialColourSchemes).toBe(true);
 	});
 
 	it("saves the park with the player's own cheat setting while the plugin holds the cheat on", () => {
-		startupModule.toggleSpecialColourSchemes(true);
+		cheatModule.toggleSpecialColourSchemes(true);
 		save();
 		expect(mocks.cheatDuringSave).toBe(false);
 		runTimeouts();
 		expect(cheatsStub.allowSpecialColourSchemes).toBe(true);
 
-		startupModule.toggleSpecialColourSchemes(false);
+		cheatModule.toggleSpecialColourSchemes(false);
 		expect(cheatsStub.allowSpecialColourSchemes).toBe(false);
 	});
 });

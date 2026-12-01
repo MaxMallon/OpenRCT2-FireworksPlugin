@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { LoadColours } from "../src/fireworks/structures/ColourStructures";
 import { BatteryEffect, BatteryFireOrder, BatteryProjectile } from "../src/fireworks/structures/effects/sequenceEffects/batteryEffect";
 import { GroundEffect, Shell } from "../src/fireworks/structures/Firework";
-import { ScreamerEffect } from "../src/fireworks/structures/effects/EmitterEffects/rocketEffect";
+import { ScreamerEffect } from "../src/fireworks/structures/effects/EmitterEffects/screamerEffect";
 
 vi.mock("../src/fireworks/persistent", () => ({
 	GetConfiguredColourSequence: () => undefined,

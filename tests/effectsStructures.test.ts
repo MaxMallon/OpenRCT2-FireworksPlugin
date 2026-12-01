@@ -17,8 +17,9 @@ import { StarEffect } from "../src/fireworks/structures/effects/burstEffects/sta
 import { CrackleEffect } from "../src/fireworks/structures/effects/EmitterEffects/crackleEffect";
 import { MicroBurstEffect } from "../src/fireworks/structures/effects/burstEffects/microBurstEffect";
 import { FountainEffect, FountainEffectPhase } from "../src/fireworks/structures/effects/EmitterEffects/fountainEffect";
-import { RocketEffect, ScreamerEffect } from "../src/fireworks/structures/effects/EmitterEffects/rocketEffect";
-import { EffectType } from "../src/fireworks/structures/Effect";
+import { RocketEffect } from "../src/fireworks/structures/effects/EmitterEffects/rocketEffect";
+import { ScreamerEffect } from "../src/fireworks/structures/effects/EmitterEffects/screamerEffect";
+import { EffectType, setEmitterRuntime } from "../src/fireworks/structures/Effect";
 import { RomanCandleEffect } from "../src/fireworks/structures/effects/EmitterEffects/romanCandleEffect";
 import { TrailEffect } from "../src/fireworks/structures/effects/EmitterEffects/trailEffect";
 import { BatteryEffect, BatteryProjectile } from "../src/fireworks/structures/effects/sequenceEffects/batteryEffect";
@@ -46,10 +47,11 @@ vi.mock("../src/img/images", () => ({
 	sprite: () => "#"
 }));
 
-vi.mock("../src/fireworks/persistent", () => ({
-	GetConfiguredColourSequence: (name: string) => state.sequences.get(name),
-	GetLoadByName: (name: string) => state.loads.get(name),
-	loadMap: state.loads
+vi.mock("../src/fireworks/structures/lookups", () => ({
+	getColourSequenceColours: (name: string) => state.sequences.get(name),
+	getLoad: (name: string) => state.loads.get(name),
+	getShell: () => undefined,
+	getGroundEffect: () => undefined
 }));
 
 vi.mock("../src/fireworks/particleSpawner", () => ({
@@ -61,10 +63,6 @@ vi.mock("../src/audio/fireworkAudio", () => ({
 	fireworkAudio: { playCrackle: state.crackleSound, playRocketLaunch: state.rocketSound, playShellBurst: state.burstSound, playScreamer: state.screamerSound, playSmallLaunch: state.smallLaunchSound, playTinyLaunch: state.tinyLaunchSound, playFountain: state.fountainSound }
 }));
 
-vi.mock("../src/fireworks/fireworksEffectsPlayer", () => ({
-	AddTrailToEmit: state.trail,
-	AddFireworkToEmit: () => {}
-}));
 
 const origin = { x: 100, y: 100, z: 0 };
 const still = { x: 0, y: 0, z: 0 };
@@ -85,6 +83,7 @@ beforeEach(() => {
 	state.light.mockReset().mockImplementation((_pos, _velocity, _c0, _c1, time) => particle(time));
 	state.cluster.mockReset().mockImplementation((_pos, _velocity, _colour, time) => particle(time));
 	state.trail.mockReset();
+	setEmitterRuntime({ addEmitter: () => {}, addTrail: state.trail });
 });
 afterEach(() => {
 	vi.restoreAllMocks();

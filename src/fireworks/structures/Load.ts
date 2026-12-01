@@ -1,4 +1,4 @@
-import { ValidationContext, ValidationIssue } from "../usageChecker";
+import type { ValidationContext, ValidationIssue } from "./Validation";
 import { Effect, EffectType } from "./Effect";
 import { PersistentDataObject } from "./PersistentDataObject";
 import type { Reference } from "./Reference";

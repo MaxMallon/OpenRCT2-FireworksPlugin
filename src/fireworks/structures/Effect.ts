@@ -1,10 +1,11 @@
+import type { Colour } from "openrct2-flexui";
 import { ColourOverridable, LoadColours } from "./ColourStructures";
-import { GetConfiguredColourSequence } from "../persistent";
-import { ValidationContext, ValidationIssue } from "../usageChecker";
+import { getColourSequenceColours } from "./lookups";
+import type { ValidationContext, ValidationIssue } from "./Validation";
 import { GetColouredEffectSprite, sprite } from "../../img/images";
 import { PersistentDataObject } from "./PersistentDataObject";
-import { Load } from "./Load";
-import { ShellLoad } from "./ShellLoad";
+import type { Load } from "./Load";
+import type { ShellLoad } from "./ShellLoad";
 import type { Firework } from "./Firework";
 import type { Sequence } from "./Sequence";
 import { Reference, ReferenceKind, refersTo } from "./Reference";
@@ -74,7 +75,7 @@ export class Effect extends PersistentDataObject {
             return;
         }
 
-        const sequenceColours = GetConfiguredColourSequence(resolvedSequenceName, this.colours.reverseSequence);
+        const sequenceColours = getColourSequenceColours(resolvedSequenceName, this.colours.reverseSequence);
         if (sequenceColours) {
             this.colours.setColourList(sequenceColours);
         }
@@ -176,6 +177,25 @@ export class BurstEffect extends Effect {
     override getSize(): number | undefined {
         return this.physicalSize;
     }
+}
+
+/** What the player does for effects that keep emitting: the player registers it, so the effects need not import it. */
+export interface EmitterRuntime {
+    /** Plays an emitter every tick until it is done. */
+    addEmitter(effect: EmitterEffect): void;
+    /** Follows a particle with a trail. */
+    addTrail(timeLeft: number, width: number, density: number, colour1: Colour, colour2: Colour, particle: CrashedVehicleParticle, trailLength?: number): void;
+}
+let _emitterRuntime: EmitterRuntime | undefined;
+export function setEmitterRuntime(runtime: EmitterRuntime): void {
+    _emitterRuntime = runtime;
+}
+/** The player's handling of emitters and trails; an error before the player has registered it. */
+export function emitterRuntime(): EmitterRuntime {
+    if (!_emitterRuntime) {
+        throw new Error("Fireworks: an effect started emitting before the player registered itself");
+    }
+    return _emitterRuntime;
 }
 
 type SequenceLauncherFn = (sequence: Sequence) => void;

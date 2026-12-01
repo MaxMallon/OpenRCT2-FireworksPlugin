@@ -1,13 +1,13 @@
 import { ShellColours } from "./ColourStructures";
 import { DegreeToRad, counterGravity1sec } from "../helpers";
-import { ValidationContext, ValidationIssue } from "../usageChecker";
+import type { ValidationContext, ValidationIssue } from "./Validation";
 import { Effect } from "./Effect";
 import { ShellLoad } from "./ShellLoad";
 import { Load, usedByEffectsDescription } from "./Load";
 import { Reference, ReferenceKind, refersTo } from "./Reference";
 import { PersistentDataObject } from "./PersistentDataObject";
 import { customImageFor, sprite } from "../../img/images";
-import { loadMap } from "../persistent";
+import { getLoad } from "./lookups";
 import { readName } from "../naming";
 
 export class Firework extends PersistentDataObject {
@@ -356,7 +356,7 @@ export class Shell extends Firework {
     }
 
     /** Estimated number of ticks until the shell's ascent, main load and all ascend loads have finished. */
-    getDuration(resolveLoad: (name: string) => Load | undefined = name => loadMap.get(name)): number {
+    getDuration(resolveLoad: (name: string) => Load | undefined = getLoad): number {
         let maxEnd = this.delay + 1;
 
         const mainLoad = this.load.runtimeLoad ?? resolveLoad(this.load.loadName);
@@ -372,7 +372,7 @@ export class Shell extends Firework {
     }
 
     override GetSpriteString(): string {
-        const mainLoad = this.load.runtimeLoad ?? loadMap.get(this.load.loadName);
+        const mainLoad = this.load.runtimeLoad ?? getLoad(this.load.loadName);
         return (mainLoad?.GetSpriteString() ?? "") + (this.ascendEffects.length > 0 ? sprite(customImageFor("ascendLoadsPresent")) : "");
     }
 }

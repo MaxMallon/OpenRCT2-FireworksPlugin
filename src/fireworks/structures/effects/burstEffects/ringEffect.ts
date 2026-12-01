@@ -1,10 +1,9 @@
 import { Colour } from "openrct2-flexui";
 import { MicroBurstEffect } from "./microBurstEffect";
-import { AddTrailToEmit } from "../../../fireworksEffectsPlayer";
 import { LoadColours, ShellColours } from "../../ColourStructures";
 import { counterGravity1sec, DegreeToRad, tilePerSecond, zScaleOffset } from "../../../helpers";
 import { SpawnLightCluster } from "../../../particleSpawner";
-import { BurstEffect, EffectType } from "../../Effect";
+import { BurstEffect, EffectType, emitterRuntime } from "../../Effect";
 import { Shell, ShotHeadType } from "../../Firework";
 import { ShellLoad } from "../../ShellLoad";
 import { Load } from "../../Load";
@@ -115,7 +114,7 @@ export class RingEffect extends BurstEffect {
 					trailColours = new ShellColours(Colour.Yellow, this.colours.getColour("trail1"), this.colours.getColour("trail2"));
 
 				// The trail lasts exactly as long as the particle it follows
-				AddTrailToEmit(particle.timeToLive, this.trailWidth, this.trailDensity, trailColours.trail1Colour.colour, trailColours.trail2Colour.colour, particle, this.trailLength);
+				emitterRuntime().addTrail(particle.timeToLive, this.trailWidth, this.trailDensity, trailColours.trail1Colour.colour, trailColours.trail2Colour.colour, particle, this.trailLength);
 			}
 
 		}

@@ -6,7 +6,7 @@ import { getLoadList, getShellList, getShellMap, getShellToEdit, launchSites, la
 import * as persistent from "../../fireworks/persistent";
 import { LoadFireworks, Play } from "../../fireworks/fireworksEffectsPlayer";
 import { ResetCounts } from "../../fireworks/particleSpawner";
-import { resizeFireworksWindow } from "../fireworksEditorWindow";
+import { setMainWindowSize } from "../windowState";
 import { getMainWindowPosition } from "../windowState";
 import { openPopupWindow } from "../popupWindows";
 import { openDebuggerWindow } from "../debuggerWindow";
@@ -717,12 +717,12 @@ function openShellLoadSelectionWindow(onSelect: (load: Load) => void): void {
 
 export function expandAcsendEffectsPanel(): void {
     showAscendEffectsPanel.set(true);
-    resizeFireworksWindow(640, 565);
+    setMainWindowSize(640, 565);
 }
 
 export function collapseAscendEffectsPanel(): void {
     showAscendEffectsPanel.set(false);
-    resizeFireworksWindow(640, 445);
+    setMainWindowSize(640, 445);
 }
 
 export function createShellsTab() {

@@ -1,5 +1,5 @@
 ﻿import { Colour, tab, tabwindow } from "openrct2-flexui";
-import { toggleSpecialColourSchemes } from "../startup";
+import { toggleSpecialColourSchemes } from "../fireworks/specialColourSchemes";
 import { setMainWindowHandle, setMainWindowColours, setMainWindowSize } from "./windowState";
 import { createLaunchSitesTab, getLaunchSiteEditorState, onLaunchSitesEditorClosed, onLaunchSitesEditorOpened, resetLaunchSiteEditor, restoreLaunchSiteEditorState } from "./tabs/launchSitesTab";
 import { createConfigTab, getColourSequenceEditorState, resetColourSequenceEditor, restoreColourSequenceEditorState } from "./tabs/configTab";
@@ -76,7 +76,7 @@ function getFireworksWindow()
 			tab({
 				onOpen: () => setMainWindowColours([Colour.DarkBlue, Colour.OliveDark]),
 				image: customImageFor("launchSiteTab"),
-				onClose: () => resizeFireworksWindow(640, 440),
+				onClose: () => setMainWindowSize(640, 440),
 				content: [createLaunchSitesTab()]
 			}),
 			tab({
@@ -86,7 +86,7 @@ function getFireworksWindow()
 			}),
 			tab({
 				onOpen: () => { setMainWindowColours([Colour.DarkBlue, Colour.LightBrown]); collapseAscendEffectsPanel(); },
-				onClose: () => resizeFireworksWindow(640, 450),
+				onClose: () => setMainWindowSize(640, 450),
 				image: 	customImageFor("shellTab"),
 				content: createShellsTab()
 			}),
@@ -96,14 +96,14 @@ function getFireworksWindow()
 				content: createGroundEffectsTab()
 			}),
 			tab({
-				onOpen: () => { setMainWindowColours([Colour.DarkBlue, Colour.DarkPurple]); resizeFireworksWindow(824, 420); },
-				onClose: () => resizeFireworksWindow(640, 420),
+				onOpen: () => { setMainWindowColours([Colour.DarkBlue, Colour.DarkPurple]); setMainWindowSize(824, 420); },
+				onClose: () => setMainWindowSize(640, 420),
 				image: 	customImageFor("sequenceTab"),
 				content: createSequenceTab()
 			}),
 			tab({
-				onOpen: () => { setMainWindowColours([Colour.DarkBlue, Colour.Black]); refreshShowTabRides(); resizeFireworksWindow(640, 455); },
-				onClose: () => resizeFireworksWindow(640, 420),
+				onOpen: () => { setMainWindowColours([Colour.DarkBlue, Colour.Black]); refreshShowTabRides(); setMainWindowSize(640, 455); },
+				onClose: () => setMainWindowSize(640, 420),
 				image: 	customImageFor("showTab"),
 				content: createShowTab()
 			}),
@@ -121,11 +121,6 @@ function getFireworksWindow()
 	});
 
 	return fireworksWindow;
-}
-
-export function resizeFireworksWindow(width: number, height: number): void
-{
-	setMainWindowSize(width, height);
 }
 
 function showFireworksEditorWindow(): void

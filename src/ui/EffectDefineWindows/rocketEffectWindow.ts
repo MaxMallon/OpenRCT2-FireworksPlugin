@@ -5,7 +5,12 @@ import { Effect, EffectType } from "../../fireworks/structures/Effect";
 import { EffectSizeLimit } from "./effectWindowTemplate";
 import { colouredButton } from "../ColouredButton";
 import { Colour } from "openrct2-flexui";
-import { openEffectEditorWindowForEffect, openEffectEditorWindowForType } from "./registry";
+
+/** The windows that edit a payload, given by the registry, which opens this window, so this one need not import it back. */
+export interface PayloadEditors {
+	forEffect(effect: Effect, onSave: (effect: Effect) => void, onClose?: () => void, sizeLimit?: EffectSizeLimit): void;
+	forType(type: EffectType, onSave: (effect: Effect) => void, onClose?: () => void, sizeLimit?: EffectSizeLimit): void;
+}
 
 const explanation: ExplanationParagraph[] = [
 	{ text: "A small rocket that accelerates upwards and\nbursts into a single effect at the end of its flight.", height: 28 },
@@ -41,7 +46,7 @@ function getPayloadSizeLimit(type: EffectType): EffectSizeLimit {
 	}
 }
 
-export function openRocketEffectWindow(effect: RocketEffect | undefined, onSave: (effect: Effect) => void, isEditing: boolean = effect !== undefined, onClose?: () => void): void
+export function openRocketEffectWindow(effect: RocketEffect | undefined, onSave: (effect: Effect) => void, isEditing: boolean, onClose: (() => void) | undefined, payloadEditors: PayloadEditors): void
 {
 	const thrustBuildTime = store(effect?.thrustBuildTime ?? 10);
 	const burnTime = store(effect?.burnTime ?? 40);
@@ -87,14 +92,14 @@ export function openRocketEffectWindow(effect: RocketEffect | undefined, onSave:
 		handle?.close();
 		const reopen = (newPayload: Effect | undefined): void => {
 			snapshot.payload = newPayload;
-			openRocketEffectWindow(snapshot, onSave, isEditing, onClose);
+			openRocketEffectWindow(snapshot, onSave, isEditing, onClose, payloadEditors);
 		};
 		const keep = (): void => reopen(snapshot.payload);
 		if (type === undefined) {
 			reopen(undefined);
 		}
 		else if (snapshot.payload && String(snapshot.payload.type) === type) {
-			openEffectEditorWindowForEffect(snapshot.payload, saved => reopen(saved), keep, sizeLimit);
+			payloadEditors.forEffect(snapshot.payload, saved => reopen(saved), keep, sizeLimit);
 		}
 		else {
 			const effectType = selectedEffectType;
@@ -102,7 +107,7 @@ export function openRocketEffectWindow(effect: RocketEffect | undefined, onSave:
 				reopen(snapshot.payload);
 				return;
 			}
-			openEffectEditorWindowForType(effectType, saved => reopen(saved), keep, sizeLimit);
+			payloadEditors.forType(effectType, saved => reopen(saved), keep, sizeLimit);
 		}
 	};
 

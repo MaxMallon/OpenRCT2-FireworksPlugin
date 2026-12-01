@@ -3,7 +3,7 @@ import { DegreeToRad } from "../../../helpers";
 import { Effect, EffectType, SequenceProducingEffect } from "../../Effect";
 import { Firework, GroundEffect, Shell } from "../../Firework";
 import { Sequence, SequenceEntry, SequenceItemType } from "../../Sequence";
-import type { ValidationContext, ValidationIssue } from "../../../usageChecker";
+import type { ValidationContext, ValidationIssue } from "../../Validation";
 import { Reference, ReferenceKind, refersTo } from "../../Reference";
 import { readName } from "../../../naming";
 

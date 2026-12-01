@@ -1,5 +1,5 @@
 import { store } from "openrct2-flexui";
-import { ScreamerEffect } from "../../fireworks/structures/effects/EmitterEffects/rocketEffect";
+import { ScreamerEffect } from "../../fireworks/structures/effects/EmitterEffects/screamerEffect";
 import { applyLoadColoursEditor, createEffectSizePresetRow, createLoadColoursEditor, createNamedColourPickerRows, createNumberRow, ExplanationParagraph, openEffectWindow } from "./effectWindowTemplate";
 import { Effect } from "../../fireworks/structures/Effect";
 

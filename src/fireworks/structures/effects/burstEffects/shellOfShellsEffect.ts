@@ -5,12 +5,12 @@ import { BurstEffect, Effect, EffectCloneLoad, EffectCloneShellLoad, EffectType 
 import { Shell, ShotHeadType } from "../../Firework";
 import { Load } from "../../Load";
 import { ShellLoad } from "../../ShellLoad";
-import { ValidationContext, ValidationIssue } from "../../../usageChecker";
+import type { ValidationContext, ValidationIssue } from "../../Validation";
 import { Reference, ReferenceKind, refersTo } from "../../Reference";
 import { SphereEffect } from "./sphereEffect";
 import { StarEffect } from "./starEffect";
 import { GetColouredEffectSprite, sprite } from "../../../../img/images";
-import { GetLoadByName } from "../../../persistent";
+import { getLoad } from "../../lookups";
 import { Colour } from "openrct2-flexui";
 
 export class ShellOfShellsEffect extends BurstEffect {
@@ -110,7 +110,7 @@ export class ShellOfShellsEffect extends BurstEffect {
 		}
 		if (this.colours.pattern === "custom-load") {
 			for (const sl of this.subLoads) {
-				const subLoad = sl.runtimeLoad ?? GetLoadByName(sl.loadName);
+				const subLoad = sl.runtimeLoad ?? getLoad(sl.loadName);
 				effectDuration = Math.max(effectDuration, subLoad?.getDuration() ?? 0);
 			}
 		}
@@ -171,7 +171,7 @@ export class ShellOfShellsEffect extends BurstEffect {
 	override GetSpriteString(): string {
 		if (this.colours.pattern == "custom-load" && this.subLoads.length > 0) {
 			const subLoad = this.subLoads[0];
-			const load = subLoad.runtimeLoad ?? GetLoadByName(subLoad.loadName);
+			const load = subLoad.runtimeLoad ?? getLoad(subLoad.loadName);
 			return sprite(GetColouredEffectSprite("effectShellOfShells", Colour.Yellow)) + (load?.GetSpriteString() ?? "");
 		}
 		return sprite(GetColouredEffectSprite("effectShellOfShells", this.colours.getColourList()[0]));

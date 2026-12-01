@@ -1,13 +1,14 @@
-﻿﻿import { ColourSequence } from "./structures/ColourStructures";
 import { cloneGroundEffect, cloneLoad, cloneSequence, cloneShellBlueprint, cloneShow } from "./cloneHelpers";
 import { getLoadMap, getShellMap, getGroundEffectMap, getSequenceMap, getShotShowMap, resolveSequence, setLoadList, setShellList, setGroundEffectList, setSequenceList, setShotShow, colourSequences, launchSites, getEditLoad, setEditLoad, getShellToEdit, setShellToEdit, getGroundEffectToEdit, setGroundEffectToEdit, getEditSequence, setEditSequence, getEditShow, setEditShow } from "./persistent";
 import { EffectType } from "./structures/Effect";
 import { Shell, GroundEffect } from "./structures/Firework";
-import { LaunchSite } from "./structures/LaunchSite";
 import { Load } from "./structures/Load";
 import { Reference, ReferenceKind } from "./structures/Reference";
 import { Sequence } from "./structures/Sequence";
 import { Show } from "./structures/Show";
+import type { ValidationContext, ValidationIssue } from "./structures/Validation";
+
+export type { ValidationContext, ValidationIssue };
 
 // Finds what uses a definition, to warn the user before deleting it, and clears those uses when the
 // user chooses to delete cascading. Every definition answers for itself whether it uses another one.
@@ -15,22 +16,6 @@ import { Show } from "./structures/Show";
 // ---------------------------------------------------------------------------
 // Validation helpers
 // ---------------------------------------------------------------------------
-
-export interface ValidationContext {
-	colourSequences: ColourSequence[];
-	loadMap: Map<string, Load>;
-	shellMap: Map<string, Shell>;
-	groundEffectMap: Map<string, GroundEffect>;
-	sequenceMap: Map<string, Sequence>;
-	launchSites: LaunchSite[];
-	/** Internal: cycle guard used by Sequence.isValid – do not set manually. */
-	_visitedSequences?: Set<string>;
-}
-
-export interface ValidationIssue {
-	path: string;
-	problem: string;
-}
 
 export function loadContainsShellOfShellsEffect(load: Load): boolean
 {

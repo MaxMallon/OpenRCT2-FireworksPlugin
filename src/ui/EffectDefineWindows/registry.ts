@@ -23,9 +23,10 @@ import { openCometFanEffectWindow } from "./cometFanEffectWindow";
 import { openBatteryEffectWindow } from "./batteryEffectWindow";
 import { BatteryEffect } from "../../fireworks/structures/effects/sequenceEffects/batteryEffect";
 import { openFlyingFishEffectWindow } from "./flyingFishEffectWindow";
-import { openRocketEffectWindow } from "./rocketEffectWindow";
+import { openRocketEffectWindow, PayloadEditors } from "./rocketEffectWindow";
 import { openScreamerEffectWindow } from "./screamerEffectWindow";
-import { RocketEffect, ScreamerEffect } from "../../fireworks/structures/effects/EmitterEffects/rocketEffect";
+import { RocketEffect } from "../../fireworks/structures/effects/EmitterEffects/rocketEffect";
+import { ScreamerEffect } from "../../fireworks/structures/effects/EmitterEffects/screamerEffect";
 import { openTourbillionRisingWispEffectWindow } from "./tourbillionRisingWispEffectWindow";
 import { openCrackleEffectWindow } from "./crackleEffectWindow";
 import { openFountainEffectWindow } from "./fountainEffectWindow";
@@ -71,7 +72,7 @@ export function openEffectEditorWindowForType(effectType: EffectType, onSave: (e
 			openFlyingFishEffectWindow(undefined, onSave, false, onClose, sizeLimit);
 			return;
 		case EffectType.Rocket:
-			openRocketEffectWindow(undefined, onSave, false, onClose);
+			openRocketEffectWindow(undefined, onSave, false, onClose, payloadEditors);
 			return;
 		case EffectType.Screamer:
 			openScreamerEffectWindow(undefined, onSave, false, onClose);
@@ -148,7 +149,7 @@ export function openEffectEditorWindowForEffect(effect: Effect, onSave: (effect:
 			openSprayBurstEffectWindow(effect as SprayBurstEffect, onSave, true, onClose, sizeLimit);
 			return;
 		case EffectType.Rocket:
-			openRocketEffectWindow(effect as RocketEffect, onSave, true, onClose);
+			openRocketEffectWindow(effect as RocketEffect, onSave, true, onClose, payloadEditors);
 			return;
 		case EffectType.Screamer:
 			openScreamerEffectWindow(effect as ScreamerEffect, onSave, true, onClose);
@@ -208,3 +209,6 @@ export function openEffectEditorWindowForEffect(effect: Effect, onSave: (effect:
 			return;
 	}
 }
+
+/** The payload editors of the rocket window: the editor windows of this registry. */
+const payloadEditors: PayloadEditors = { forEffect: openEffectEditorWindowForEffect, forType: openEffectEditorWindowForType };

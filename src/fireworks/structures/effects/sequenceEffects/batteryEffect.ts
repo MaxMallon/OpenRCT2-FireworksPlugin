@@ -7,7 +7,8 @@ import { Load } from "../../Load";
 import { Sequence, SequenceEntry, SequenceItemType } from "../../Sequence";
 import { ShellLoad } from "../../ShellLoad";
 import { CrackleEffect } from "../EmitterEffects/crackleEffect";
-import { RocketEffect, ScreamerEffect } from "../EmitterEffects/rocketEffect";
+import { RocketEffect } from "../EmitterEffects/rocketEffect";
+import { ScreamerEffect } from "../EmitterEffects/screamerEffect";
 import { GetColouredEffectSprite, sprite } from "../../../../img/images";
 
 export enum BatteryProjectile {

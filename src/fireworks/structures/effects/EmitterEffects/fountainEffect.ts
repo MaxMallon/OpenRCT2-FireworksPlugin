@@ -8,7 +8,7 @@ import { Shell, ShotHeadType } from "../../Firework";
 import { ShellLoad } from "../../ShellLoad";
 import { Load } from "../../Load";
 import { GetColouredEffectSprite, sprite } from "../../../../img/images";
-import type { ValidationContext, ValidationIssue } from "../../../usageChecker";
+import type { ValidationContext, ValidationIssue } from "../../Validation";
 import { fireworkAudio } from "../../../../audio/fireworkAudio";
 export class FountainEffectPhase{
 	public colour1: ColourOverridable;

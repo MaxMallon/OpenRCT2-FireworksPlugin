@@ -3,7 +3,7 @@ import { customImageFor, ImageStringNames } from "../../img/images";
 import { BatteryEffect, BatteryFireOrder, BatteryProjectile } from "../../fireworks/structures/effects/sequenceEffects/batteryEffect";
 import { openEffectWindow, applyLoadColoursEditor, createLoadColoursEditor, createNamedColourPickerRows, createNumberRow, createPatternDropdownRow, createSequenceDropdownRowWithReverse, ExplanationParagraph, normalizePatternSelection } from "./effectWindowTemplate";
 import { Effect } from "../../fireworks/structures/Effect";
-import { ScreamerEffect } from "../../fireworks/structures/effects/EmitterEffects/rocketEffect";
+import { ScreamerEffect } from "../../fireworks/structures/effects/EmitterEffects/screamerEffect";
 
 const explanation: ExplanationParagraph[] = [
 	{ text: "A grid of comets, rockets or screamers launched\none by one from around a launch point.", height: 28 },
