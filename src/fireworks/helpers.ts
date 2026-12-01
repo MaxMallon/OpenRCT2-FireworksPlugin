@@ -43,24 +43,11 @@ function getLoadedWaterIdentifier(): string | undefined
 	return currentWater ? currentWater.identifier : undefined;
 }
 
-/**
- * Loads a water object in place of the current one and returns whether it is now loaded.
- * When the object is not available on this computer, the one that was loaded is put back.
- */
-function swapWaterObject(identifier: string): boolean
+/** Loads a water object in place of the current one. */
+function swapWaterObject(identifier: string): void
 {
-	const previous = getLoadedWaterIdentifier();
-	if (previous === identifier) return true;
-
 	objectManager.unload("water", 0);
 	objectManager.load(identifier);
-	if (getLoadedWaterIdentifier() === identifier) return true;
-
-	if (previous && getLoadedWaterIdentifier() === undefined)
-	{
-		objectManager.load(previous);
-	}
-	return false;
 }
 
 function showEditingPalette(): void
@@ -73,17 +60,18 @@ function showEditingPalette(): void
 		storedWaterIdentifier = loaded === editingPaletteIdentifier ? undefined : loaded;
 	}
 
-	if (storedWaterIdentifier !== undefined && swapWaterObject(editingPaletteIdentifier))
+	if (storedWaterIdentifier !== undefined)
 	{
+		swapWaterObject(editingPaletteIdentifier);
 		editingPaletteLoadedByPlugin = true;
 	}
 }
 
-/** Puts the park's own water object back; returns whether it is the one loaded afterwards. */
+/** Puts the park's own water object back; returns whether the editing palette was showing in its place. */
 function showParkPalette(): boolean
 {
 	if (!editingPaletteLoadedByPlugin || !storedWaterIdentifier) return false;
-	if (!swapWaterObject(storedWaterIdentifier)) return false;
+	swapWaterObject(storedWaterIdentifier);
 	editingPaletteLoadedByPlugin = false;
 	return true;
 }

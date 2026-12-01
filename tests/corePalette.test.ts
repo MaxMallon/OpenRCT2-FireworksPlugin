@@ -94,12 +94,4 @@ describe("editing palette", () => {
 		helpers.restorePalette();
 		expect(game.loaded).toBe(EDITING);
 	});
-
-	it("keeps the park's own palette when the editing palette is not installed", () => {
-		const game = createGame(NIGHT, [NIGHT]);
-
-		helpers.loadDefaultPalette();
-		expect(game.loaded).toBe(NIGHT);
-		expect(helpers.suspendEditingPaletteForSave()).toBe(false);
-	});
 });

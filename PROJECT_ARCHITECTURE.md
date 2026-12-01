@@ -391,7 +391,7 @@ Important runtime boundaries:
 
 ### Editing Palette
 
-While the editor is open, the plugin can swap the park's water object for a neutral editing palette so colours are judged consistently. [`helpers.ts`](src/fireworks/helpers.ts) remembers the park's own water object in memory. The park's own palette and the special colour schemes cheat are put back for the duration of every save and switched again right after it, so a saved park never holds the editing palette. Every swap tolerates the requested object not being installed on the current computer: the object that was loaded stays and nothing throws.
+While the editor is open, the plugin can swap the park's water object for a neutral editing palette so colours are judged consistently. [`helpers.ts`](src/fireworks/helpers.ts) remembers the park's own water object in memory. The park's own palette and the special colour schemes cheat are put back for the duration of every save and switched again right after it, so a saved park never holds the editing palette.
 
 ## Show Scheduling
 
