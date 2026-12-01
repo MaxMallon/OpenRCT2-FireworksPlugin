@@ -166,39 +166,10 @@ export function zoomBand(zoom: number): ZoomBand {
 	return zoom === 1 ? ZoomBand.Mid : ZoomBand.Far;
 }
 
-/** What the audio needs from the game; tests replace it. */
-export interface AudioOutput {
-	/** The names of the sounds, in the order the Fireworks Sounds plugin loads them. */
-	soundNames(): string[];
-	/** Asks the Fireworks Sounds plugin for the handles of the sounds, which come back through receiveSounds(). */
-	requestSounds(): void;
-	/** Zoom level of the main view, or undefined without one (a headless server), when nothing is played. */
-	zoom(): number | undefined;
-	/** Plays the sound `copies` times at once, which makes it louder, at the volume (0 to 4, 1 is normal). */
-	play(id: number, position: CoordsXYZ, rate: number, copies: number, volume: number): void;
-	/** Whether ducks fly away from firework sounds, a setting for every park. */
-	scaresDucks(): boolean;
-	/** The ducks in the park. */
-	ducks(): Duck[];
-	random(): number;
-	/** The game tick, to tell which crackles start together. */
-	tick(): number;
+/** Zoom level of the main view, or undefined without one (a headless server), where nothing is played. */
+function mainViewZoom(): number | undefined {
+	return typeof ui === "undefined" ? undefined : ui.mainViewport.zoom;
 }
-
-const gameAudioOutput: AudioOutput = {
-	soundNames: () => soundNames,
-	requestSounds: () => context.executeAction(sendSoundsAction, {}, result => {
-		if (result.error) {
-			console.log(`Fireworks: no firework sounds, as the Fireworks Sounds plugin did not answer (${result.errorMessage ?? result.error}). Install Fireworks_Sounds.js next to Fireworks_Plugin.js.`);
-		}
-	}),
-	zoom: () => typeof ui === "undefined" ? undefined : ui.mainViewport.zoom,
-	play: (id, position, rate, copies, volume) => { for (let i = 0; i < copies; i++) { audio.playSound(id, position, rate, volume); } },
-	scaresDucks: () => getScareDucks(),
-	ducks: () => map.getAllEntities("duck"),
-	random: Math.random,
-	tick: () => date.ticksElapsed
-};
 
 const soundNamePattern = /^(launch|burst|crackle)(Tiny|Small|Medium|Large|Huge)\d*$/;
 const untieredSoundPattern = /^(rocketLaunch|screamer|fountain)\d*$/;
@@ -231,7 +202,7 @@ export class FireworkAudio {
 	private playedTick: number | undefined;
 
 	/** maxCopies is how many times the biggest sounds are played at once; smaller ones are played fewer times. */
-	constructor(private readonly output: AudioOutput = gameAudioOutput, private readonly maxCopies: number = defaultMaxAmpCopies) {}
+	constructor(private readonly maxCopies: number = defaultMaxAmpCopies) {}
 
 	/** Plays the sound of a shell leaving its launch site. */
 	playShellLaunch(timeTillStall: number, loadSize: number, position: CoordsXYZ): void {
@@ -297,7 +268,7 @@ export class FireworkAudio {
 			for (const index of [wanted - distance, wanted + distance]) {
 				// A tier outside the list gives a key no sound has
 				const ids = catalogue.get(catalogueKey(event, tiers[index], band));
-				if (ids) return ids[Math.floor(this.output.random() * ids.length)];
+				if (ids) return ids[Math.floor(Math.random() * ids.length)];
 			}
 		}
 		return undefined;
@@ -310,9 +281,13 @@ export class FireworkAudio {
 	 * (a headless server), where no sound is played.
 	 */
 	requestSounds(): void {
-		if (this.requested || this.output.zoom() === undefined) return;
+		if (this.requested || mainViewZoom() === undefined) return;
 		this.requested = true;
-		this.output.requestSounds();
+		context.executeAction(sendSoundsAction, {}, result => {
+			if (result.error) {
+				console.log(`Fireworks: no firework sounds, as the Fireworks Sounds plugin did not answer (${result.errorMessage ?? result.error}). Install Fireworks_Sounds.js next to Fireworks_Plugin.js.`);
+			}
+		});
 	}
 
 	/**
@@ -320,13 +295,12 @@ export class FireworkAudio {
 	 * sound the Near one, then its Mid and Far variants. Sorts the firework sounds by event, tier and band.
 	 */
 	receiveSounds(firstHandle: number, count: number): void {
-		const names = this.output.soundNames();
-		if (count !== names.length * handlesPerSound) {
-			throw new Error(`Fireworks: got ${count} sound handles for ${names.length} sounds; install the Fireworks Sounds plugin of the same version`);
+		if (count !== soundNames.length * handlesPerSound) {
+			throw new Error(`Fireworks: got ${count} sound handles for ${soundNames.length} sounds; install the Fireworks Sounds plugin of the same version`);
 		}
 		const catalogue = new Map<string, number[]>();
 		const add = (key: string, id: number): void => { catalogue.set(key, [...(catalogue.get(key) ?? []), id]); };
-		names.forEach((name, index) => {
+		soundNames.forEach((name, index) => {
 			const match = soundNamePattern.exec(name);
 			const untiered = untieredSoundPattern.exec(name);
 			if (!match && !untiered) return;
@@ -339,7 +313,7 @@ export class FireworkAudio {
 
 	/** Whether this is the first time in this tick the key is asked for. */
 	private firstThisTick(key: string): boolean {
-		const tick = this.output.tick();
+		const tick = date.ticksElapsed;
 		if (tick !== this.playedTick) {
 			this.playedTick = tick;
 			this.playedThisTick = [];
@@ -359,13 +333,18 @@ export class FireworkAudio {
 	 * for bigger fireworks, and heard by ducks as far as duckRangeTiles() gives.
 	 */
 	private play(event: FireworkSoundEvent, level: number, position: CoordsXYZ, loudness: Loudness = { copies: ampCopies(level, this.maxCopies), volume: fullVolume }, duckTiles: number = duckRangeTiles(event, level)): void {
-		const zoom = this.output.zoom();
+		const zoom = mainViewZoom();
 		if (zoom === undefined) return;
-		if (this.output.scaresDucks()) this.scareDucks(position, duckTiles * tileSize);
+		if (getScareDucks()) this.scareDucks(position, duckTiles * tileSize);
 		// Asked for but not arrived yet: the Fireworks Sounds plugin is still loading them
 		if (!this.catalogue && this.requested) return;
 		const id = this.pickSound(event, tierOf(level), zoomBand(zoom));
-		if (id !== undefined) this.output.play(id, position, playbackRate(level, this.output.random()), loudness.copies, loudness.volume);
+		if (id === undefined) return;
+		const rate = playbackRate(level, Math.random());
+		// The game's volume only goes so far, so louder sounds are played several times at once
+		for (let copy = 0; copy < loudness.copies; copy++) {
+			audio.playSound(id, position, rate, loudness.volume);
+		}
 	}
 
 	/**
@@ -373,10 +352,10 @@ export class FireworkAudio {
 	 * are not flying away already and whose position is not frozen.
 	 */
 	private scareDucks(position: CoordsXYZ, range: number): void {
-		const tick = this.output.tick();
+		const tick = date.ticksElapsed;
 		if (tick !== this.ducksTick) {
 			this.ducksTick = tick;
-			this.ducksOfTick = this.output.ducks();
+			this.ducksOfTick = map.getAllEntities("duck");
 		}
 		for (const duck of this.ducksOfTick) {
 			if (duck.positionFrozen || duck.animation === "flyAway") continue;

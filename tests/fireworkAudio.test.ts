@@ -1,23 +1,51 @@
-import { describe, expect, it } from "vitest";
-import { AudioOutput, awayOrientation, burstLevel, duckRangeTiles, fountainDuckRangeTiles, FireworkAudio, FireworkSoundEvent, fountainFullHeight, fullVolume, launchLevel, playbackRate, smallLaunchLevel, SoundTier, tierOf, ZoomBand, zoomBand } from "../src/audio/fireworkAudio";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { awayOrientation, burstLevel, duckRangeTiles, fountainDuckRangeTiles, FireworkAudio, FireworkSoundEvent, fountainFullHeight, fullVolume, launchLevel, playbackRate, smallLaunchLevel, SoundTier, tierOf, ZoomBand, zoomBand } from "../src/audio/fireworkAudio";
 
-type TestOutput = AudioOutput & { played: { id: number; position: CoordsXYZ; rate: number }[]; loudness: { copies: number; volume: number }[]; requests: number; ticks: number; duckList: Duck[]; duckLookups: number; scaring: boolean };
+const state = vi.hoisted(() => ({ names: [] as string[], scaring: true }));
 
-function output(names: string[], zoom = 0, random = 0): TestOutput {
-	const played: { id: number; position: CoordsXYZ; rate: number }[] = [];
-	const loudness: { copies: number; volume: number }[] = [];
-	return {
-		played, loudness, ticks: 0, requests: 0, duckList: [], duckLookups: 0, scaring: true,
-		soundNames: () => names,
-		requestSounds() { this.requests++; },
-		zoom: () => zoom,
-		play: (id, position, rate, copies, volume) => { played.push({ id, position, rate }); loudness.push({ copies, volume }); },
-		scaresDucks() { return this.scaring; },
-		ducks() { this.duckLookups++; return this.duckList; },
-		random: () => random,
-		tick() { return this.ticks; }
-	};
+vi.mock("../src/audio/sounds", () => ({ soundNames: state.names, handlesPerSound: 3 }));
+vi.mock("../src/fireworks/globalSettings", () => ({ getScareDucks: () => state.scaring }));
+
+interface Game {
+	/** One entry for every sound played, however many copies of it. */
+	played: { id: number; position: CoordsXYZ; rate: number }[];
+	loudness: { copies: number; volume: number }[];
+	/** How often the Fireworks Sounds plugin was asked for the sounds. */
+	requests: number;
+	ticks: number;
+	duckList: Duck[];
+	duckLookups: number;
 }
+
+/** The game as the audio class sees it: its sounds, main view, clock and ducks, with what was played. */
+function output(names: string[], zoom: number | null = 0, random = 0): Game {
+	const game: Game = { played: [], loudness: [], requests: 0, ticks: 0, duckList: [], duckLookups: 0 };
+	state.names.splice(0, state.names.length, ...names);
+	state.scaring = true;
+	vi.stubGlobal("ui", zoom === null ? undefined : { mainViewport: { zoom } });
+	vi.stubGlobal("date", { get ticksElapsed() { return game.ticks; } });
+	vi.stubGlobal("map", { getAllEntities: () => { game.duckLookups++; return game.duckList; } });
+	vi.stubGlobal("context", { executeAction: () => { game.requests++; } });
+	vi.stubGlobal("audio", {
+		playSound: (id: number, position: CoordsXYZ, rate: number, volume: number) => {
+			// The copies of one sound follow each other with the same rate
+			const last = game.played[game.played.length - 1];
+			if (last && last.id === id && last.position === position && last.rate === rate && game.loudness[game.loudness.length - 1].volume === volume) {
+				game.loudness[game.loudness.length - 1].copies++;
+				return;
+			}
+			game.played.push({ id, position, rate });
+			game.loudness.push({ copies: 1, volume });
+		}
+	});
+	vi.spyOn(Math, "random").mockReturnValue(random);
+	return game;
+}
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+});
 
 const at = { x: 1, y: 2, z: 3 };
 
@@ -25,10 +53,10 @@ const at = { x: 1, y: 2, z: 3 };
  * The audio class with the handles of its sounds received, as in the game once the Fireworks Sounds plugin answers.
  * The handles start at 1 and every sound has three: Near, Mid and Far, so sound i is 1 + 3i, 2 + 3i and 3 + 3i.
  */
-function prepared(game: TestOutput): FireworkAudio {
-	const audio = new FireworkAudio(game);
+function prepared(): FireworkAudio {
+	const audio = new FireworkAudio();
 	audio.requestSounds();
-	audio.receiveSounds(1, game.soundNames().length * 3);
+	audio.receiveSounds(1, state.names.length * 3);
 	return audio;
 }
 
@@ -92,7 +120,7 @@ describe("playback rate", () => {
 describe("getting the sounds", () => {
 	it("asks the Fireworks Sounds plugin once, and finds every sound and variant from the first handle", () => {
 		const game = output(["crowdCheer", "burstLarge1"]);
-		const audio = new FireworkAudio(game);
+		const audio = new FireworkAudio();
 
 		audio.requestSounds();
 		audio.requestSounds();
@@ -106,7 +134,7 @@ describe("getting the sounds", () => {
 
 	it("plays nothing while the sounds are on their way", () => {
 		const game = output(["burstHuge1"]);
-		const audio = new FireworkAudio(game);
+		const audio = new FireworkAudio();
 		audio.requestSounds();
 
 		audio.playShellBurst(6, at);
@@ -115,16 +143,16 @@ describe("getting the sounds", () => {
 	});
 
 	it("is an error to get a different number of handles than there are sounds and variants", () => {
-		const audio = new FireworkAudio(output(["burstHuge1", "burstSmall1"]));
+		output(["burstHuge1", "burstSmall1"]);
+		const audio = new FireworkAudio();
 		expect(() => audio.receiveSounds(1, 3)).toThrow("got 3 sound handles for 2 sounds");
 	});
 
 	it("asks for nothing without a main view", () => {
-		const headless = output(["burstMedium1"]);
-		headless.zoom = () => undefined;
+		const headless = output(["burstMedium1"], null);
 
-		new FireworkAudio(headless).requestSounds();
-		new FireworkAudio(headless).playShellBurst(2.5, at);
+		new FireworkAudio().requestSounds();
+		new FireworkAudio().playShellBurst(2.5, at);
 
 		expect(headless.requests).toBe(0);
 		expect(headless.played).toEqual([]);
@@ -134,12 +162,13 @@ describe("getting the sounds", () => {
 describe("picking a sound", () => {
 	it("picks randomly among the sounds of a tier", () => {
 		const names = ["burstLarge1", "burstLarge2", "launchLarge1"];
-		expect(prepared(output(names, 0, 0)).pickSound(FireworkSoundEvent.Burst, SoundTier.Large, ZoomBand.Near)).toBe(1);
-		expect(prepared(output(names, 0, 0.99)).pickSound(FireworkSoundEvent.Burst, SoundTier.Large, ZoomBand.Near)).toBe(4);
+		expect((output(names, 0, 0), prepared()).pickSound(FireworkSoundEvent.Burst, SoundTier.Large, ZoomBand.Near)).toBe(1);
+		expect((output(names, 0, 0.99), prepared()).pickSound(FireworkSoundEvent.Burst, SoundTier.Large, ZoomBand.Near)).toBe(4);
 	});
 
 	it("falls back to the nearest tier, the smaller one first", () => {
-		const audio = prepared(output(["burstSmall1", "burstHuge1"]));
+		output(["burstSmall1", "burstHuge1"]);
+		const audio = prepared();
 		expect(audio.pickSound(FireworkSoundEvent.Burst, SoundTier.Large, ZoomBand.Near)).toBe(4);
 		expect(audio.pickSound(FireworkSoundEvent.Burst, SoundTier.Medium, ZoomBand.Near)).toBe(1);
 		expect(audio.pickSound(FireworkSoundEvent.Launch, SoundTier.Medium, ZoomBand.Near)).toBeUndefined();
@@ -147,14 +176,14 @@ describe("picking a sound", () => {
 
 	it("ignores sounds that do not follow the naming", () => {
 		const game = output(["crowdCheer", "burstMediumNear1"]);
-		expect(prepared(game).pickSound(FireworkSoundEvent.Burst, SoundTier.Medium, ZoomBand.Near)).toBeUndefined();
+		expect(prepared().pickSound(FireworkSoundEvent.Burst, SoundTier.Medium, ZoomBand.Near)).toBeUndefined();
 	});
 });
 
 describe("playing", () => {
 	it("plays a launch and a burst at the given position, in the band of the main view's zoom", () => {
 		const game = output(["launchSmall1", "burstHuge1"], 1);
-		const audio = prepared(game);
+		const audio = prepared();
 
 		audio.playShellLaunch(55, 1.5, at);
 		audio.playShellBurst(6, at);
@@ -166,7 +195,7 @@ describe("playing", () => {
 
 	it("plays a crackle sized like a burst, once for all crackles starting in the same tick", () => {
 		const game = output(["crackleSmall1", "crackleLarge1"]);
-		const audio = prepared(game);
+		const audio = prepared();
 		const elsewhere = { x: 5, y: 6, z: 7 };
 
 		audio.playCrackle(4, at);
@@ -179,7 +208,7 @@ describe("playing", () => {
 
 	it("plays a rocket taking off at a rate of 1, give or take the random change, in the band of the zoom", () => {
 		const game = output(["rocketLaunch1", "rocketLaunchSmall1", "launchMedium1"], 2, 0.5);
-		const audio = prepared(game);
+		const audio = prepared();
 
 		audio.playRocketLaunch(at);
 
@@ -190,7 +219,7 @@ describe("playing", () => {
 
 	it("plays a screamer's whistle like a rocket, from its own sounds", () => {
 		const game = output(["rocketLaunch1", "screamer1", "screamerSmall1"], 0, 0);
-		const audio = prepared(game);
+		const audio = prepared();
 
 		audio.playScreamer(at);
 
@@ -204,7 +233,7 @@ describe("playing", () => {
 		expect(smallLaunchLevel(200)).toBeLessThan(3);
 
 		const game = output(["launchTiny1", "launchSmall1", "launchMedium1", "launchHuge1"]);
-		const audio = prepared(game);
+		const audio = prepared();
 		const elsewhere = { x: 5, y: 6, z: 7 };
 
 		audio.playSmallLaunch(10, at);
@@ -218,7 +247,7 @@ describe("playing", () => {
 
 	it("amplifies bigger fireworks with more copies at full volume, but plays crackles once", () => {
 		const game = output(["burstTiny1", "burstHuge1", "crackleLarge1"]);
-		const audio = prepared(game);
+		const audio = prepared();
 
 		audio.playShellBurst(0.5, at);
 		audio.playShellBurst(8, at);
@@ -232,7 +261,7 @@ describe("playing", () => {
 
 	it("plays a rocket's launch once and a screamer's whistle twice, at full volume", () => {
 		const game = output(["rocketLaunch1", "screamer1"]);
-		const audio = prepared(game);
+		const audio = prepared();
 
 		audio.playRocketLaunch(at);
 		audio.playScreamer(at);
@@ -242,13 +271,13 @@ describe("playing", () => {
 
 	it("plays a roman candle's pop as a Tiny launch", () => {
 		const game = output(["launchTiny1", "launchSmall1"]);
-		prepared(game).playTinyLaunch(at);
+		prepared().playTinyLaunch(at);
 		expect(game.played.map(sound => sound.id)).toEqual([1]);
 	});
 
 	it("plays a fountain once, louder the higher it sprays, and not at all when it sprays nothing", () => {
 		const game = output(["fountain1"]);
-		const audio = prepared(game);
+		const audio = prepared();
 
 		audio.playFountain(fountainFullHeight / 2, at);
 		audio.playFountain(fountainFullHeight * 2, at);
@@ -259,12 +288,13 @@ describe("playing", () => {
 	});
 
 	it("is an error to play a sound before the sounds are asked for", () => {
-		expect(() => new FireworkAudio(output(["burstHuge1"])).playShellBurst(6, at)).toThrow("before the sounds were asked for");
+		output(["burstHuge1"]);
+		expect(() => new FireworkAudio().playShellBurst(6, at)).toThrow("before the sounds were asked for");
 	});
 
 	it("plays nothing without sounds", () => {
 		const silent = output([]);
-		prepared(silent).playShellBurst(2.5, at);
+		prepared().playShellBurst(2.5, at);
 		expect(silent.played).toEqual([]);
 	});
 });
@@ -305,7 +335,7 @@ describe("ducks", () => {
 		const far = duck(1000 + 32 * duckRangeTiles(FireworkSoundEvent.Burst, burstLevel(8)) + 10, 1000);
 		game.duckList = [near, frozen, flying, far];
 
-		prepared(game).playShellBurst(8, origin);
+		prepared().playShellBurst(8, origin);
 
 		expect(near).toMatchObject({ animation: "flyAway", orientation: 16 });
 		expect(frozen.animation).toBe("swim");
@@ -320,7 +350,7 @@ describe("ducks", () => {
 		const further = duck(1000, 1000 + range + 10);
 		game.duckList = [close, further];
 
-		prepared(game).playCrackle(0.5, origin);
+		prepared().playCrackle(0.5, origin);
 
 		expect(close.animation).toBe("flyAway");
 		expect(further.animation).toBe("swim");
@@ -328,11 +358,11 @@ describe("ducks", () => {
 
 	it("are left alone when the setting is off", () => {
 		const game = output(["burstHuge1"]);
-		game.scaring = false;
+		state.scaring = false;
 		const near = duck(1010, 1000);
 		game.duckList = [near];
 
-		prepared(game).playShellBurst(8, origin);
+		prepared().playShellBurst(8, origin);
 
 		expect(near.animation).toBe("swim");
 		expect(game.duckLookups).toBe(0);
@@ -340,7 +370,7 @@ describe("ducks", () => {
 
 	it("are looked up once for all the sounds of a tick", () => {
 		const game = output(["burstHuge1"]);
-		const audio = prepared(game);
+		const audio = prepared();
 
 		audio.playShellBurst(8, origin);
 		audio.playShellBurst(8, origin);
