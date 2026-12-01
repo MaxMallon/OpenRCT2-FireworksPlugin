@@ -6,7 +6,7 @@ import { initShowPlayerCallbacks, isShowProgrammeRunning } from "./fireworks/sho
 import { UpdateLaunchSiteMapResize } from "./fireworks/persistent";
 import { openTutorialWindow } from "./ui/tutorialWindow";
 import { downloadURL } from "./pluginInfo";
-import { loadFireworkSounds, registerSoundReceiver } from "./audio/fireworkAudio";
+import { fireworkAudio, registerSoundReceiver } from "./audio/fireworkAudio";
 import { isHoldingSpecialColourSchemes, toggleSpecialColourSchemes } from "./fireworks/specialColourSchemes";
 
 function onClickMenuItem()
@@ -105,7 +105,7 @@ export function startup()
 	// Sounds are asked for when the editor first opens, unless the park is already playing fireworks.
 	if (isShowProgrammeRunning() || isFireworksActivityInProgress())
 	{
-		loadFireworkSounds();
+		fireworkAudio.requestSounds();
 	}
 
 	if (typeof context !== "undefined")

@@ -113,10 +113,6 @@ export function parseExport(serialized: string): ParsedData | undefined {
 	}
 }
 
-function showError(title: string, message: string): void {
-	ui.showError(title, message);
-}
-
 /** Warning lines for an export saved with a newer plugin version than this one; empty when it is not newer. */
 function newerVersionWarning(exportVersion: string): string[] {
 	if (!isNewerVersion(exportVersion, pluginVersion)) return [];
@@ -385,7 +381,7 @@ export function openExportWindow(): void {
 						onClick: () => {
 							const name = nameInput.get().trim();
 							if (!name) {
-								showError("No name", "Enter a name to save the export under.");
+								ui.showError("No name", "Enter a name to save the export under.");
 								return;
 							}
 							const save = (): void => {
@@ -426,13 +422,13 @@ export function openImportWindow(): void {
 	/** Reads the selected export, showing an error when nothing is selected or it cannot be read. */
 	function readSelectedExport(): ParsedData | undefined {
 		if (!selectedName) {
-			showError("No export selected", "Select an export from the list first.");
+			ui.showError("No export selected", "Select an export from the list first.");
 			return undefined;
 		}
 		const serialized = loadSavedExports()[selectedName];
 		const imported = typeof serialized === "string" ? parseExport(serialized) : undefined;
 		if (!imported) {
-			showError("Import failed", `The export "${selectedName}" could not be read. Nothing was imported.`);
+			ui.showError("Import failed", `The export "${selectedName}" could not be read. Nothing was imported.`);
 		}
 		return imported;
 	}

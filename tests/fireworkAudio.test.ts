@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { AudioOutput, awayOrientation, burstLevel, duckRangeTiles, fountainDuckRangeTiles, burstTier, FireworkAudio, FireworkSoundEvent, fountainFullHeight, fullVolume, launchLevel, launchTier, playbackRate, smallLaunchLevel, SoundTier, ZoomBand, zoomBand } from "../src/audio/fireworkAudio";
 
-type TestOutput = AudioOutput & { played: { id: number; position: CoordsXYZ; rate: number }[]; loudness: { copies: number; volume: number }[]; requests: number; logged: string[]; ticks: number; duckList: Duck[]; duckLookups: number; scaring: boolean };
+type TestOutput = AudioOutput & { played: { id: number; position: CoordsXYZ; rate: number }[]; loudness: { copies: number; volume: number }[]; requests: number; ticks: number; duckList: Duck[]; duckLookups: number; scaring: boolean };
 
 function output(names: string[], zoom = 0, random = 0): TestOutput {
 	const played: { id: number; position: CoordsXYZ; rate: number }[] = [];
-	const logged: string[] = [];
 	const loudness: { copies: number; volume: number }[] = [];
 	return {
-		played, loudness, logged, ticks: 0, requests: 0, duckList: [], duckLookups: 0, scaring: true,
+		played, loudness, ticks: 0, requests: 0, duckList: [], duckLookups: 0, scaring: true,
 		soundNames: () => names,
 		requestSounds() { this.requests++; },
 		zoom: () => zoom,
@@ -16,9 +15,7 @@ function output(names: string[], zoom = 0, random = 0): TestOutput {
 		scaresDucks() { return this.scaring; },
 		ducks() { this.duckLookups++; return this.duckList; },
 		random: () => random,
-		tick() { return this.ticks; },
-		now: () => 0,
-		log: message => { logged.push(message); }
+		tick() { return this.ticks; }
 	};
 }
 
@@ -180,13 +177,13 @@ describe("playing", () => {
 	});
 
 	it("plays a rocket taking off at a rate of 1, give or take the random change, in the band of the zoom", () => {
-		const game = output(["rocketLaunch1", "rocketLaunchSmall1", "launchMedium1"], 2, 1);
+		const game = output(["rocketLaunch1", "rocketLaunchSmall1", "launchMedium1"], 2, 0.5);
 		const audio = prepared(game);
 
 		audio.playRocketLaunch(at);
 
 		// rocketLaunch1 -> 3 (Far); rocketLaunchSmall1 does not follow the naming.
-		expect(game.played).toEqual([{ id: 3, position: at, rate: 1.04 }]);
+		expect(game.played).toEqual([{ id: 3, position: at, rate: 1 }]);
 		expect(audio.pickSound(FireworkSoundEvent.Launch, SoundTier.Medium, ZoomBand.Near)).toBe(7);
 	});
 
@@ -261,14 +258,13 @@ describe("playing", () => {
 	});
 
 	it("is an error to play a sound before the sounds are asked for", () => {
-		expect(() => new FireworkAudio(output(["burstHuge1"])).playShellBurst(6, at)).toThrow("before loadFireworkSounds()");
+		expect(() => new FireworkAudio(output(["burstHuge1"])).playShellBurst(6, at)).toThrow("before the sounds were asked for");
 	});
 
 	it("plays nothing without sounds", () => {
 		const silent = output([]);
 		prepared(silent).playShellBurst(2.5, at);
 		expect(silent.played).toEqual([]);
-		expect(silent.logged).toEqual([]);
 	});
 });
 

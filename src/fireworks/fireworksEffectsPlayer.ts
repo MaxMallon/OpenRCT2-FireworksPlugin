@@ -129,34 +129,23 @@ class FireworksPlayer {
 
 	/** Lights the shell or support effect of one entry. */
 	private lightEntry(scheduledEntry: SequenceEntry): ShotResult {
+		// The item an effect made for this entry, or the named one
+		const item = scheduledEntry.runtimeItem
+			?? (scheduledEntry.itemType === SequenceItemType.Shell ? persistent.shellMap.get(scheduledEntry.itemName)
+				: scheduledEntry.itemType === SequenceItemType.GroundEffect ? persistent.groundEffectMap.get(scheduledEntry.itemName)
+					: undefined);
 		const positionOverride = scheduledEntry.positionOverride;
-		if (scheduledEntry.runtimeItem instanceof Shell) {
-			const shellClone = cloneShellBlueprint(scheduledEntry.runtimeItem as Shell);
-			if (positionOverride) shellClone.position = positionOverride;
-			applyEntryColourOverrides(shellClone, scheduledEntry, this.inheritedPalette);
-			return tryLightShell(shellClone);
+		if (item instanceof Shell) {
+			const shell = cloneShellBlueprint(item);
+			if (positionOverride) shell.position = positionOverride;
+			applyEntryColourOverrides(shell, scheduledEntry, this.inheritedPalette);
+			return tryLightShell(shell);
 		}
-		if (scheduledEntry.runtimeItem instanceof GroundEffect) {
-			const groundEffectClone = cloneGroundEffect(scheduledEntry.runtimeItem as GroundEffect);
-			if (positionOverride) groundEffectClone.position = positionOverride;
-			applyEntryColourOverrides(groundEffectClone, scheduledEntry, this.inheritedPalette, true);
-			return tryLightGroundEffect(groundEffectClone);
-		}
-		if (scheduledEntry.itemType === SequenceItemType.Shell) {
-			const shell = persistent.shellMap.get(scheduledEntry.itemName);
-			if (!shell) return ShotResult.Invalid;
-			const shellClone = cloneShellBlueprint(shell);
-			if (positionOverride) shellClone.position = positionOverride;
-			applyEntryColourOverrides(shellClone, scheduledEntry, this.inheritedPalette);
-			return tryLightShell(shellClone);
-		}
-		if (scheduledEntry.itemType === SequenceItemType.GroundEffect) {
-			const ge = persistent.groundEffectMap.get(scheduledEntry.itemName);
-			if (!ge) return ShotResult.Invalid;
-			const geToLight = cloneGroundEffect(ge);
-			if (positionOverride) geToLight.position = positionOverride;
-			applyEntryColourOverrides(geToLight, scheduledEntry, this.inheritedPalette, true);
-			return tryLightGroundEffect(geToLight);
+		if (item instanceof GroundEffect) {
+			const groundEffect = cloneGroundEffect(item);
+			if (positionOverride) groundEffect.position = positionOverride;
+			applyEntryColourOverrides(groundEffect, scheduledEntry, this.inheritedPalette, true);
+			return tryLightGroundEffect(groundEffect);
 		}
 		return ShotResult.Invalid;
 	}
@@ -572,10 +561,6 @@ function explodeShellLoad(shellLoad: ShellLoad): void {
 		return;
 	}
 	const velocity = particle.acceleration;
-	if (!velocity) {
-		logDroppedBurst(shellLoad, `its particle ${particle.id} has no velocity`);
-		return;
-	}
 	const position = { x: particle.x, y: particle.y, z: particle.z };
 	if (load.hasBurst()) fireworkAudio.playShellBurst(load.getSize(), position);
 	explodeLoad(load, position, { x: velocity.x, y: velocity.y, z: velocity.z }, shellLoad.loadAzimuth, shellLoad.loadTilt, shellLoad.siteOrientation);

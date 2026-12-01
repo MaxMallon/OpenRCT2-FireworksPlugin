@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../src/ui/fireworksEditorWindow", () => ({ showFireworksWindow: () => {} }));
 vi.mock("../src/ui/tutorialWindow", () => ({ openTutorialWindow: () => {} }));
-vi.mock("../src/audio/fireworkAudio", () => ({ loadFireworkSounds: mocks.loadSounds, registerSoundReceiver: mocks.registerSoundReceiver }));
+vi.mock("../src/audio/fireworkAudio", () => ({ fireworkAudio: { requestSounds: mocks.loadSounds }, registerSoundReceiver: mocks.registerSoundReceiver }));
 vi.mock("../src/fireworks/fireworksEffectsPlayer", () => ({
 	initPlayerCallbacks: () => {},
 	isFireworksActivityInProgress: () => mocks.fireworksActive

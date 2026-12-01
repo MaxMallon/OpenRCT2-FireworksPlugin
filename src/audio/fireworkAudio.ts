@@ -48,6 +48,10 @@ const tierRateSpread = 0.08;
 /** A random change of the rate either way, so fireworks of the same size do not all sound alike. */
 const randomRateSpread = 0.04;
 
+function clamp01(value: number): number {
+	return Math.min(1, Math.max(0, value));
+}
+
 function tierIndex(value: number, starts: number[]): number {
 	let index = 0;
 	while (index < starts.length && value >= starts[index]) index++;
@@ -59,7 +63,7 @@ function tierLevel(value: number, starts: number[]): number {
 	const index = tierIndex(value, starts);
 	const lower = index === 0 ? 0 : starts[index - 1];
 	const upper = index < starts.length ? starts[index] : lower + starts[starts.length - 1] - starts[starts.length - 2];
-	return index + Math.min(1, Math.max(0, (value - lower) / (upper - lower)));
+	return index + clamp01((value - lower) / (upper - lower));
 }
 
 /** How far a load bursting is through the tiers. */
@@ -83,7 +87,7 @@ export function smallLaunchLevel(timeTillStall: number): number {
  * plays faster and higher, one at the big end slower and lower, and `random` (0 to 1) adds a little either way.
  */
 export function playbackRate(level: number, tier: SoundTier, random: number): number {
-	const position = Math.min(1, Math.max(0, level - tiers.indexOf(tier)));
+	const position = clamp01(level - tiers.indexOf(tier));
 	return 1 + tierRateSpread * (1 - 2 * position) + randomRateSpread * (2 * random - 1);
 }
 
@@ -113,8 +117,7 @@ const fountainDuckRange = { smallest: 3, biggest: 8 };
 
 /** From the smallest to the biggest range by level (0 to 5 across the tiers), growing by the same factor per tier. */
 function rangeByLevel(range: { smallest: number; biggest: number }, level: number): number {
-	const share = Math.min(1, Math.max(0, level / tiers.length));
-	return range.smallest * Math.pow(range.biggest / range.smallest, share);
+	return range.smallest * Math.pow(range.biggest / range.smallest, clamp01(level / tiers.length));
 }
 
 /**
@@ -138,8 +141,7 @@ export function duckRangeTiles(event: FireworkSoundEvent, level: number): number
 
 /** How far away, in tiles, ducks hear a fountain spraying to the height. */
 export function fountainDuckRangeTiles(maxHeight: number): number {
-	const share = Math.min(1, Math.max(0, maxHeight / fountainFullHeight));
-	return fountainDuckRange.smallest + share * (fountainDuckRange.biggest - fountainDuckRange.smallest);
+	return fountainDuckRange.smallest + clamp01(maxHeight / fountainFullHeight) * (fountainDuckRange.biggest - fountainDuckRange.smallest);
 }
 
 /**
@@ -155,8 +157,7 @@ export function awayOrientation(from: CoordsXY, duck: CoordsXY): number {
 
 /** How many copies of a sound to play at once: 1 for the quietest, up to maxCopies for the biggest, by level. */
 export function ampCopies(level: number, maxCopies: number): number {
-	const share = Math.min(1, Math.max(0, level / tiers.length));
-	return Math.max(1, Math.round(1 + share * (Math.floor(maxCopies) - 1)));
+	return Math.max(1, Math.round(1 + clamp01(level / tiers.length) * (Math.floor(maxCopies) - 1)));
 }
 
 /** The tier of a shell being launched: halfway between how high it flies and how big its load is. */
@@ -188,8 +189,6 @@ export interface AudioOutput {
 	random(): number;
 	/** The game tick, to tell which crackles start together. */
 	tick(): number;
-	now(): number;
-	log(message: string): void;
 }
 
 const gameAudioOutput: AudioOutput = {
@@ -204,9 +203,7 @@ const gameAudioOutput: AudioOutput = {
 	scaresDucks: () => getScareDucks(),
 	ducks: () => map.getAllEntities("duck"),
 	random: Math.random,
-	tick: () => date.ticksElapsed,
-	now: () => Date.now(),
-	log: message => console.log(message)
+	tick: () => date.ticksElapsed
 };
 
 const soundNamePattern = /^(launch|burst|crackle)(Tiny|Small|Medium|Large|Huge)\d*$/;
@@ -292,7 +289,7 @@ export class FireworkAudio {
 	 * played again every half second, so the plays overlap. A fountain that sprays nothing plays nothing.
 	 */
 	playFountain(maxHeight: number, position: CoordsXYZ): void {
-		const volume = fullVolume * Math.min(1, Math.max(0, maxHeight / fountainFullHeight));
+		const volume = fullVolume * clamp01(maxHeight / fountainFullHeight);
 		if (volume <= 0) return;
 		this.playUntiered(FireworkSoundEvent.Fountain, position, { copies: 1, volume }, fountainDuckRangeTiles(maxHeight));
 	}
@@ -308,26 +305,17 @@ export class FireworkAudio {
 	}
 
 	/**
-	 * A random sound of the event, tier and band. When there is none, the same tier at the nearest other band,
-	 * then the nearest tiers (the smaller one first), so a partial set of sounds still plays something fitting.
-	 * Undefined when no sound of the event is loaded.
+	 * A random sound of the event, tier and band. When the tier has none, the nearest tiers (the smaller one first),
+	 * so a partial set of sounds still plays something fitting. Undefined when no sound of the event is loaded.
 	 */
 	pickSound(event: FireworkSoundEvent, tier: SoundTier, band: ZoomBand): number | undefined {
 		const catalogue = this.getCatalogue();
-		const tierIndex = tiers.indexOf(tier);
-		const bandIndex = bands.indexOf(band);
-		for (let tierDistance = 0; tierDistance < tiers.length; tierDistance++) {
-			for (const candidateTier of [tierIndex - tierDistance, tierIndex + tierDistance]) {
-				if (candidateTier < 0 || candidateTier >= tiers.length) continue;
-				for (let bandDistance = 0; bandDistance < bands.length; bandDistance++) {
-					for (const candidateBand of [bandIndex - bandDistance, bandIndex + bandDistance]) {
-						if (candidateBand < 0 || candidateBand >= bands.length) continue;
-						const ids = catalogue.get(catalogueKey(event, tiers[candidateTier], bands[candidateBand]));
-						if (ids && ids.length > 0) {
-							return ids[Math.floor(this.output.random() * ids.length) % ids.length];
-						}
-					}
-				}
+		const wanted = tiers.indexOf(tier);
+		for (let distance = 0; distance < tiers.length; distance++) {
+			for (const index of [wanted - distance, wanted + distance]) {
+				// A tier outside the list gives a key no sound has
+				const ids = catalogue.get(catalogueKey(event, tiers[index], band));
+				if (ids) return ids[Math.floor(this.output.random() * ids.length)];
 			}
 		}
 		return undefined;
@@ -335,8 +323,9 @@ export class FireworkAudio {
 
 	/**
 	 * Asks the Fireworks Sounds plugin for the sounds, the first time; they arrive through receiveSounds(), and until
-	 * then nothing is played. Done before any show (see loadFireworkSounds()); a sound played before it is asked for is
-	 * an error. Does nothing without a main view (a headless server), where no sound is played.
+	 * then nothing is played. Called when the plugin starts with a show or fireworks still going, and otherwise when
+	 * the editor first opens; a sound played before it is asked for is an error. Does nothing without a main view
+	 * (a headless server), where no sound is played.
 	 */
 	requestSounds(): void {
 		if (this.requested || this.output.zoom() === undefined) return;
@@ -407,7 +396,7 @@ export class FireworkAudio {
 
 	private getCatalogue(): Map<string, number[]> {
 		if (!this.catalogue) {
-			throw new Error("Fireworks: a firework sound was played before loadFireworkSounds()");
+			throw new Error("Fireworks: a firework sound was played before the sounds were asked for");
 		}
 		return this.catalogue;
 	}
@@ -415,14 +404,6 @@ export class FireworkAudio {
 
 /** The firework sounds of the game. */
 export const fireworkAudio = new FireworkAudio();
-
-/**
- * Asks the Fireworks Sounds plugin for the sounds, the first time it is called.
- * Called when the plugin starts with a show or fireworks still going, and otherwise when the editor first opens.
- */
-export function loadFireworkSounds(): void {
-	fireworkAudio.requestSounds();
-}
 
 /** Registers the action the Fireworks Sounds plugin answers with; called when the plugin starts, before any sound is asked for. */
 export function registerSoundReceiver(): void {

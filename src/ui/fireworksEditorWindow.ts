@@ -10,7 +10,7 @@ import { createShowTab, getShowEditorState, refreshShowTabRides, resetShowEditor
 import { collapseAscendEffectsPanel, createShellsTab, getShellEditorState, resetShellEditor, restoreShellEditorState } from "./tabs/shellTab";
 import { createGroundEffectsTab, getGroundEffectEditorState, resetGroundEffectEditor, restoreGroundEffectEditorState } from "./tabs/groundEffectsTab";
 import { customImageFor, loadCustomSprites } from "../img/images";
-import { loadFireworkSounds } from "../audio/fireworkAudio";
+import { fireworkAudio } from "../audio/fireworkAudio";
 import { isShowProgrammeRunning } from "../fireworks/showPlayer";
 import { setShowEditorCallback, showFireworksShowPlayingWindow } from "./fireworksShowPlayingWindow";
 import { notifyEditorClosed, notifyEditorOpened } from "../fireworks/testPaletteMode";
@@ -135,7 +135,7 @@ export function showFireworksWindow(): void
 	if (typeof ui === "undefined") return;
 	// Loaded when a window first opens, not when the plugin starts: a park that never opens one loads none of it.
 	loadCustomSprites();
-	loadFireworkSounds();
+	fireworkAudio.requestSounds();
 	if (isShowProgrammeRunning())
 	{
 		showFireworksShowPlayingWindow();
