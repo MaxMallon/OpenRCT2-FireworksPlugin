@@ -141,7 +141,7 @@ export function openSequenceEntryOverridesPopup(options: SequenceEntryOverridesO
         title: "Sequence Entry Overrides", width: 250, height: 460, padding: 8,
         onClose: () => unsubscribers.forEach(unsubscribe => unsubscribe()),
         position: mainPos ? { x: mainPos.x + 20, y: mainPos.y + 20 } : "center",
-        colours: [Colour.DarkPurple, Colour.DarkPurple], direction: LayoutDirection.Vertical,
+        colours: [Colour.LightPurple, Colour.LightPurple], direction: LayoutDirection.Vertical,
         content: [
             label({ text: "Select items in the sequence tab to load\ntheir override settings here.\nYou can keep this window open to the side.", height: 60 }),
             label({ text: compute(siteLabel, options.textColour, (site, colour) => `${colour}${site}`) }),
