@@ -7,7 +7,7 @@ import { Sequence, SequenceEntry, SequenceItemType } from "../src/fireworks/stru
 import { ShellLoad } from "../src/fireworks/structures/ShellLoad";
 import {
 	AddFireworkToEmit, AddFireworkToExplode, AddFireworksPlayer, FireWorksLoop, getExplosionsSnapshot, getPlayersSnapshot,
-	isFireworksActivityInProgress, LoadFireworks, MakeContinousFireworks, MakeLaunchedFireworks, restorePlayersFromSnapshot, Stop
+	burstLoad, explodeLoad, isFireworksActivityInProgress, LoadFireworks, MakeContinousFireworks, MakeLaunchedFireworks, restorePlayersFromSnapshot, Stop
 } from "../src/fireworks/fireworksEffectsPlayer";
 
 const state = vi.hoisted(() => ({
@@ -260,6 +260,20 @@ describe("fireworks playback robustness", () => {
 		MakeLaunchedFireworks();
 
 		expect(state.burstSound).toHaveBeenCalledWith(5, { x: 40, y: 0, z: 0 });
+	});
+
+	it("bursts a load with its bang, as the load tab's test does, but a support effect's effects without one", () => {
+		const load = new Load([new MarkerEffect("tested")], "tested");
+		load.getSize = () => 4;
+		const position = { x: 7, y: 8, z: 900 };
+
+		burstLoad(load, position, { x: 0, y: 0, z: 0 });
+		expect(state.burstSound).toHaveBeenCalledWith(4, position);
+		expect(state.made).toHaveBeenCalledWith("tested", 7);
+
+		state.burstSound.mockClear();
+		explodeLoad(load, position, { x: 0, y: 0, z: 0 });
+		expect(state.burstSound).not.toHaveBeenCalled();
 	});
 
 	it("bursts a load at the end of the flight on its particle's last tick, however long the flight", () => {

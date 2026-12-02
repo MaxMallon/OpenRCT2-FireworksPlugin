@@ -1,7 +1,7 @@
 import { box, compute, dropdown, flexible, groupbox, label, LayoutDirection, listview, store, textbox } from "openrct2-flexui";
 import { cloneEffect, cloneLoad } from "../../fireworks/cloneHelpers";
 import { openEffectEditorWindowForEffect, openEffectEditorWindowForType } from "../EffectDefineWindows/registry";
-import { Play, explodeLoad } from "../../fireworks/fireworksEffectsPlayer";
+import { Play, burstLoad } from "../../fireworks/fireworksEffectsPlayer";
 import { ResetCounts } from "../../fireworks/particleSpawner";
 import { getEditLoad, getLoadList, getLoadMap, setEditLoad, setLoadList, definedLoads } from "../../fireworks/persistent";
 import { openDebuggerWindow } from "../debuggerWindow";
@@ -105,7 +105,7 @@ function onTestLoadsButtonClick() {
 	let height = 8 * 100;
 	let pos = GetFireworkTestLocation(height);
 	const resolvedLoad = cloneLoad(loadToTest);
-	explodeLoad(resolvedLoad, { x: pos.x, y: pos.y, z: height + 100 }, { x: 0, y: 0, z: 0 });
+	burstLoad(resolvedLoad, { x: pos.x, y: pos.y, z: height + 100 }, { x: 0, y: 0, z: 0 });
 	beginPaletteTest(resolvedLoad.getDuration());
 }
 

@@ -558,9 +558,13 @@ function explodeShellLoad(shellLoad: ShellLoad): void {
 		return;
 	}
 	const velocity = particle.acceleration;
-	const position = { x: particle.x, y: particle.y, z: particle.z };
+	burstLoad(load, { x: particle.x, y: particle.y, z: particle.z }, { x: velocity.x, y: velocity.y, z: velocity.z }, shellLoad.loadAzimuth, shellLoad.loadTilt, shellLoad.siteOrientation);
+}
+
+/** Bursts a load in the air with its bang. The effects of a support effect go through explodeLoad() alone and make their own sounds. */
+export function burstLoad(load: Load, position: CoordsXYZ, velocity: CoordsXYZ, loadAzimuth: number = 0, loadTilt: number = 0, siteOrientation?: EntityOrientation): void {
 	if (load.hasBurst()) fireworkAudio.playShellBurst(load.getSize(), position);
-	explodeLoad(load, position, { x: velocity.x, y: velocity.y, z: velocity.z }, shellLoad.loadAzimuth, shellLoad.loadTilt, shellLoad.siteOrientation);
+	explodeLoad(load, position, velocity, loadAzimuth, loadTilt, siteOrientation);
 }
 
 function lightShell(shell: Shell): boolean {
