@@ -6,6 +6,7 @@ import { getMainWindowPosition } from "../windowState";
 import { focusPopup, makePopupGroupSwitchable, openPopupWindow } from "../popupWindows";
 import { colouredButton } from "../ColouredButton";
 import { numberInputSpinner } from "../numberInputSpinner";
+import { overridesHelpPage, paragraphLabels, tutorialParagraphGap, tutorialWindowWidth } from "../tutorialWindow";
 
 const SEQUENCE_PICKER_GROUP = "sequence-picker";
 makePopupGroupSwitchable(SEQUENCE_PICKER_GROUP);
@@ -18,6 +19,16 @@ export interface SequenceEntryOverridesOptions {
     isPlaying: any;
     textColour: ReturnType<typeof store<string>>;
     syncItems: () => void;
+}
+
+function openOverridesHelp(): void {
+    const mainPos = getMainWindowPosition();
+    openPopupWindow("sequence-entry-overrides-info", {
+        title: "Entry Overrides Info", width: tutorialWindowWidth, height: "auto", padding: 8,
+        position: mainPos ? { x: mainPos.x + 40, y: mainPos.y + 40 } : "center",
+        direction: LayoutDirection.Vertical, spacing: tutorialParagraphGap,
+        content: paragraphLabels(overridesHelpPage)
+    });
 }
 
 export function openSequenceEntryOverridesPopup(options: SequenceEntryOverridesOptions): void {
@@ -168,7 +179,8 @@ export function openSequenceEntryOverridesPopup(options: SequenceEntryOverridesO
             flexible({ direction: LayoutDirection.Vertical, spacing: 0, content: [slotHeaders, ...colourValues.map((value, index) => createSlotRow(value, index + 1))] }),
             flexible({ direction: LayoutDirection.Horizontal, height: 20, content: [
                 colouredButton({ text: "Set Colours", width: 100, height: 18, colour: Colour.LightPurple, colourDark: Colour.DarkPurple, colourLight: Colour.BrightPurple, disabled, onClick: setColours }),
-                colouredButton({ text: "Clear Colours", width: 100, height: 18, colour: Colour.LightPurple, colourDark: Colour.DarkPurple, colourLight: Colour.BrightPurple, disabled, onClick: clearColours })
+                colouredButton({ text: "Clear Colours", width: 100, height: 18, colour: Colour.LightPurple, colourDark: Colour.DarkPurple, colourLight: Colour.BrightPurple, disabled, onClick: clearColours }),
+                colouredButton({ text: "?", width: 22, height: 18, colour: Colour.LightPurple, colourDark: Colour.DarkPurple, colourLight: Colour.BrightPurple, onClick: openOverridesHelp })
             ] })
         ]
     });

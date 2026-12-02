@@ -6,9 +6,9 @@ import { openPopupTabWindow } from "./popupWindows";
 // the game's string length, and a line has to fit the window: tests/tutorialWindow.test.ts checks both.
 export type TutorialPage = string[][];
 
-const windowWidth = 420;
+export const tutorialWindowWidth = 420;
 const lineHeight = 10;
-const paragraphGap = 8;
+export const tutorialParagraphGap = 8;
 /** Title bar, tab strip and padding around a page. */
 const windowChrome = 66;
 
@@ -26,9 +26,6 @@ const aboutPage: TutorialPage = [
     ["Everything is saved in the park file and can be shared with anyone who also",
      "has the plugin. You can also open the parks without plugin safely but the",
      "fireworks will not work then of course."],
-    ["The sounds come in a second plugin file, Fireworks_Sounds.js. Without it the",
-     "fireworks are silent. The first time sounds are needed after starting the",
-     "game, it pauses for a few seconds to load them."],
     ["Before we begin, one word of advice, be aware that a proper fireworks show",
      "takes a lot of time and patience to set up correctly, and also that the",
      "results are well worth the wait!"],
@@ -75,10 +72,10 @@ const loadsPage: TutorialPage = [
     ["Next to every colour in an effect window is an 'Overrideable' checkmark. Tick",
      "it and a sequence can replace that colour later on, so that one load can be",
      "reused in many colours. 'Pull From' is the number (1 to 10) of the override",
-     "colour it takes. The tab after sequences explains how to set those."],
+     "colour it takes. You set those colours in a sequence."],
     ["The listview will show you the various effects you've added in a load. Of",
      "course you'll want to test out how it looks, which is precisely what the",
-     "Test Load button is for. The bigger the load, the bigger the bang."],
+     "Test Load button is for."],
     ["Beware of adding too many, or too large effects to a load as there's a hard",
      "cap of 6400 misc entities in the park, which includes things besides",
      "fireworks, such as balloons and money effects. Keep that in mind when creating",
@@ -126,9 +123,7 @@ const shellsPage: TutorialPage = [
      "while delay is how long until the main load is set off."],
     ["The random value will randomly adjust the trajectory params by a percentage.",
      "There are some preset buttons to give a quick preset for the launch params,",
-     "they do not affect the loads."],
-    ["A higher shell with a bigger load gets a heavier launch sound, and a bigger",
-     "bang when it bursts."]
+     "they do not affect the loads."]
 ];
 
 const groundEffectsPage: TutorialPage = [
@@ -139,7 +134,7 @@ const groundEffectsPage: TutorialPage = [
     ["Since support effects are not fired up, you can add effects directly in a",
      "support effect and assign a launch site to them. The effects available here",
      "differ from the ones in loads as these ones are suited for lighting on the",
-     "ground, such as fountains, roman candles, batteries, rockets and screamers."],
+     "ground."],
     ["Unlike shells, which pop once and are over then, some support effects can",
      "last a while, continuously emitting sparks. Much like in the previous tabs,",
      "you can call the debugger, test out what you made (and stop it again), and",
@@ -191,21 +186,19 @@ const sequencePage: TutorialPage = [
      "you insert something in the middle, essentially you get a negative delay time.",
      "As this would look confusing, it will instead say 0."],
     ["Each entry can also be given another launch site or other colours with the",
-     "'Entry Overrides' button. The next tab of this tutorial is all about those."],
+     "'Entry Overrides' button. Its window has a '?' button that explains it."],
     ["Lastly there's a button to fully expand or collapse the sequence tree.",
      "It's possible but not recommended to edit in the expanded view, but it can be",
      "useful to get a better grasp on what sequences in sequences in sequences in..",
      "look like when in the actual show."]
 ];
 
-const overridesPage: TutorialPage = [
-    ["This one has no tab of its own in the editor: it is about the 'Entry",
-     "Overrides' button of the sequence tab, which lets you reuse one firework in",
-     "other colours and from other launch sites."],
-    ["The 'Entry Overrides' button opens a window to change how one selected entry",
-     "fires, without touching the shell or support effect itself. You can keep it",
-     "open to the side while selecting other entries. 'Override Site' fires the",
-     "entry from another launch site, for shells and support effects."],
+/** The help of the sequence tab's Entry Overrides window, shown by its '?' button. */
+export const overridesHelpPage: TutorialPage = [
+    ["Overrides change how one selected sequence entry fires, without touching",
+     "the shell or support effect itself, so one firework can be reused in other",
+     "colours and from other launch sites. 'Override Site' fires the entry from",
+     "another launch site, for shells and support effects."],
     ["Colour overrides replace the colours marked 'Overrideable' in the effects.",
      "In manual mode you get 10 numbered colours: tick 'Override enabled' for the",
      "ones to use, and an effect colour with 'Pull From' 3 takes colour 3. In",
@@ -280,14 +273,18 @@ export const tutorialPages: { image: Parameters<typeof tab>[0]["image"]; page: T
     { image: customImageFor("shellTab"), page: shellsPage },
     { image: customImageFor("groundEffectTab"), page: groundEffectsPage },
     { image: customImageFor("sequenceTab"), page: sequencePage },
-    { image: { frameBase: 5221, frameCount: 8, frameDuration: 4 }, page: overridesPage },
     { image: customImageFor("showTab"), page: showPage },
     { image: { frameBase: 5201, frameCount: 4, frameDuration: 4 }, page: configPage }
 ];
 
+/** One label for every paragraph of the page, to put in a vertical box with tutorialParagraphGap as spacing. */
+export function paragraphLabels(page: TutorialPage) {
+    return page.map(lines => label({ text: lines.join("\n"), height: lines.length * lineHeight, width: "1w" }));
+}
+
 function pageHeight(page: TutorialPage): number {
     const lines = page.reduce((total, paragraph) => total + paragraph.length, 0);
-    return windowChrome + lines * lineHeight + (page.length - 1) * paragraphGap;
+    return windowChrome + lines * lineHeight + (page.length - 1) * tutorialParagraphGap;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -314,19 +311,19 @@ export function openTutorialWindow(): void {
 
     tutorialWindowHandle = openPopupTabWindow("tutorial", {
         title: "Fireworks - Tutorial",
-        width: windowWidth,
+        width: tutorialWindowWidth,
         height: pageHeight(aboutPage),
         colours: [Colour.DarkBlue, Colour.OliveDark],
         position: "center",
         padding: 8,
         startingTab: 0,
         tabs: tutorialPages.map(({ image, page }) => tab({
-            onOpen: () => resizeTutorialWindow(windowWidth, pageHeight(page)),
+            onOpen: () => resizeTutorialWindow(tutorialWindowWidth, pageHeight(page)),
             image,
             content: [flexible({
                 direction: LayoutDirection.Vertical,
-                spacing: paragraphGap,
-                content: page.map(lines => label({ text: lines.join("\n"), height: lines.length * lineHeight, width: "1w" }))
+                spacing: tutorialParagraphGap,
+                content: paragraphLabels(page)
             })]
         }))
     });
