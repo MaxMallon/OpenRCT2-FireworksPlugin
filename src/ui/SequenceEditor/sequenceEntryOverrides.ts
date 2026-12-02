@@ -119,26 +119,35 @@ export function openSequenceEntryOverridesPopup(options: SequenceEntryOverridesO
         options.syncItems();
         loadColours();
     };
+    // The columns have fixed widths, so they stay under their headers when a row has no "Pull From" spinner
+    const enabledWidth = 60, overridableWidth = 72, slotRowHeight = 24;
+    const manualOnly = compute(colourMode, mode => mode === "manual" ? "visible" : "none");
+    const slotHeaders = flexible({ direction: LayoutDirection.Horizontal, height: compute(manualOnly, value => value === "visible" ? 16 : 0), content: [
+        label({ text: "Colour", width: 39, visibility: manualOnly }),
+        label({ text: "Override", width: enabledWidth, visibility: manualOnly }),
+        label({ text: "Overrideable", width: overridableWidth, visibility: manualOnly }),
+        label({ text: "Pull From", width: 51, visibility: manualOnly })
+    ] });
     const createSlotRow = (valueStore: ReturnType<typeof store<ColourOverrideSlot>>, position: number) => {
         const colour = store(valueStore.get().colour);
         const overridable = store(valueStore.get().overridable);
         const enabled = store(valueStore.get().enabled);
         const index = store(valueStore.get().index);
-        const visible = compute(colourMode, mode => mode === "manual" ? "visible" : "none");
+        const visible = manualOnly;
         const update = () => valueStore.set(new ColourOverrideSlot(colour.get(), overridable.get(), enabled.get(), index.get()));
         valueStore.subscribe(value => { colour.set(value.colour); overridable.set(value.overridable); enabled.set(value.enabled); index.set(value.index); });
-        return flexible({ direction: LayoutDirection.Horizontal, height: compute(visible, value => value === "visible" ? 21 : 0), content: [
+        return flexible({ direction: LayoutDirection.Horizontal, height: compute(visible, value => value === "visible" ? slotRowHeight : 0), content: [
             label({ text: String(position), width: 14, height: 21, visibility: visible }),
             colourPicker({ colour, width: 21, height: 21, visibility: visible, onChange: value => { colour.set(value); update(); } }),
-            checkbox({ text: "", isChecked: enabled, width: "1w", visibility: visible, onChange: value => { enabled.set(value); update(); } }),
-            checkbox({ text: "", isChecked: overridable, width: "1w", visibility: visible, onChange: value => { overridable.set(value); update(); } }),
+            checkbox({ text: "", isChecked: enabled, width: enabledWidth, visibility: visible, onChange: value => { enabled.set(value); update(); } }),
+            checkbox({ text: "", isChecked: overridable, width: overridableWidth, visibility: visible, onChange: value => { overridable.set(value); update(); } }),
             numberInputSpinner({ valueStore: index, minimum: 1, maximum: 10, step: 1, width: 35, labelWidth: 0, visibility: compute(overridable, visible, (allow, shown) => allow && shown === "visible" ? "visible" : "none"), onChange: update })
         ] });
     };
 
     const mainPos = getMainWindowPosition();
     openPopupWindow(OVERRIDES_POPUP_KEY, {
-        title: "Sequence Entry Overrides", width: 250, height: 460, padding: 8,
+        title: "Sequence Entry Overrides", width: 250, height: "auto", padding: 8,
         onClose: () => unsubscribers.forEach(unsubscribe => unsubscribe()),
         position: mainPos ? { x: mainPos.x + 20, y: mainPos.y + 20 } : "center",
         colours: [Colour.LightPurple, Colour.LightPurple], direction: LayoutDirection.Vertical,
@@ -155,7 +164,8 @@ export function openSequenceEntryOverridesPopup(options: SequenceEntryOverridesO
                 dropdown({ items: ["manual", "colour sequence"], selectedIndex: compute(colourMode, value => value === "manual" ? 0 : 1), width: 105, onChange: index => colourMode.set(index === 0 ? "manual" : "colour sequence") })
             ] }),
             dropdown({ items: compute(colourSequences, sequences => ["No sequence", ...sequences.map(sequence => sequence.name)]), selectedIndex: compute(colourSequences, colourSequenceName, (sequences, name) => Math.max(0, sequences.map(sequence => sequence.name).indexOf(name) + 1)), width: 190, height: 14, visibility: compute(colourMode, value => value === "colour sequence" ? "visible" : "none"), onChange: index => colourSequenceName.set(index <= 0 ? "" : colourSequences.get()[index - 1]?.name ?? "") }),
-            flexible({ direction: LayoutDirection.Vertical, content: colourValues.map((value, index) => createSlotRow(value, index + 1)) }),
+            // No spacing, as hidden rows would still leave their gaps; the rows carry it in their height
+            flexible({ direction: LayoutDirection.Vertical, spacing: 0, content: [slotHeaders, ...colourValues.map((value, index) => createSlotRow(value, index + 1))] }),
             flexible({ direction: LayoutDirection.Horizontal, height: 20, content: [
                 colouredButton({ text: "Set Colours", width: 100, height: 18, colour: Colour.LightPurple, colourDark: Colour.DarkPurple, colourLight: Colour.BrightPurple, disabled, onClick: setColours }),
                 colouredButton({ text: "Clear Colours", width: 100, height: 18, colour: Colour.LightPurple, colourDark: Colour.DarkPurple, colourLight: Colour.BrightPurple, disabled, onClick: clearColours })
