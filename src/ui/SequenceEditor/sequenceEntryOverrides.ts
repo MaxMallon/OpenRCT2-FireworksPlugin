@@ -122,11 +122,11 @@ export function openSequenceEntryOverridesPopup(options: SequenceEntryOverridesO
     // The columns have fixed widths, so they stay under their headers when a row has no "Pull From" spinner
     const enabledWidth = 60, overridableWidth = 72, slotRowHeight = 24;
     const manualOnly = compute(colourMode, mode => mode === "manual" ? "visible" : "none");
-    const slotHeaders = flexible({ direction: LayoutDirection.Horizontal, height: compute(manualOnly, value => value === "visible" ? 16 : 0), content: [
-        label({ text: "Colour", width: 39, visibility: manualOnly }),
-        label({ text: "Override", width: enabledWidth, visibility: manualOnly }),
-        label({ text: "Overrideable", width: overridableWidth, visibility: manualOnly }),
-        label({ text: "Pull From", width: 51, visibility: manualOnly })
+    // Two lines each; the second header spans its checkbox and the "pull from" spinner next to it
+    const slotHeaders = flexible({ direction: LayoutDirection.Horizontal, height: compute(manualOnly, value => value === "visible" ? 28 : 0), content: [
+        label({ text: "", width: 39, visibility: manualOnly }),
+        label({ text: "Override\nenabled", width: enabledWidth, height: 24, visibility: manualOnly }),
+        label({ text: "Double override -\npull from", width: 127, height: 24, visibility: manualOnly })
     ] });
     const createSlotRow = (valueStore: ReturnType<typeof store<ColourOverrideSlot>>, position: number) => {
         const colour = store(valueStore.get().colour);
