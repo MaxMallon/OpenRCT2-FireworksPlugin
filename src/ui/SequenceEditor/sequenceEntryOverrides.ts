@@ -146,8 +146,8 @@ export function openSequenceEntryOverridesPopup(options: SequenceEntryOverridesO
             label({ text: "Select items in the sequence tab to load\ntheir override settings here.\nYou can keep this window open to the side.", height: 60 }),
             label({ text: compute(siteLabel, options.textColour, (site, colour) => `${colour}${site}`) }),
             flexible({ direction: LayoutDirection.Horizontal, height: 18, content: [
-                colouredButton({ text: "Override Site", width: 100, height: 18, colour: Colour.DarkPurple, colourDark: Colour.Black, colourLight: Colour.LightPurple, disabled: siteDisabled, onClick: setSite }),
-                colouredButton({ text: "Clear Site", width: 75, height: 18, colour: Colour.DarkPurple, colourDark: Colour.Black, colourLight: Colour.LightPurple, disabled: siteDisabled, onClick: clearSite })
+                colouredButton({ text: "Override Site", width: 100, height: 18, colour: Colour.LightPurple, colourDark: Colour.DarkPurple, colourLight: Colour.BrightPurple, disabled: siteDisabled, onClick: setSite }),
+                colouredButton({ text: "Clear Site", width: 75, height: 18, colour: Colour.LightPurple, colourDark: Colour.DarkPurple, colourLight: Colour.BrightPurple, disabled: siteDisabled, onClick: clearSite })
             ] }),
             label({ text: compute(colourLabel, options.textColour, (value, colour) => `${colour}${value}`) }),
             flexible({ direction: LayoutDirection.Horizontal, height: 18, content: [
@@ -157,8 +157,8 @@ export function openSequenceEntryOverridesPopup(options: SequenceEntryOverridesO
             dropdown({ items: compute(colourSequences, sequences => ["No sequence", ...sequences.map(sequence => sequence.name)]), selectedIndex: compute(colourSequences, colourSequenceName, (sequences, name) => Math.max(0, sequences.map(sequence => sequence.name).indexOf(name) + 1)), width: 190, height: 14, visibility: compute(colourMode, value => value === "colour sequence" ? "visible" : "none"), onChange: index => colourSequenceName.set(index <= 0 ? "" : colourSequences.get()[index - 1]?.name ?? "") }),
             flexible({ direction: LayoutDirection.Vertical, content: colourValues.map((value, index) => createSlotRow(value, index + 1)) }),
             flexible({ direction: LayoutDirection.Horizontal, height: 20, content: [
-                colouredButton({ text: "Set Colours", width: 100, height: 18, colour: Colour.DarkPurple, colourDark: Colour.Black, colourLight: Colour.LightPurple, disabled, onClick: setColours }),
-                colouredButton({ text: "Clear Colours", width: 100, height: 18, colour: Colour.DarkPurple, colourDark: Colour.Black, colourLight: Colour.LightPurple, disabled, onClick: clearColours })
+                colouredButton({ text: "Set Colours", width: 100, height: 18, colour: Colour.LightPurple, colourDark: Colour.DarkPurple, colourLight: Colour.BrightPurple, disabled, onClick: setColours }),
+                colouredButton({ text: "Clear Colours", width: 100, height: 18, colour: Colour.LightPurple, colourDark: Colour.DarkPurple, colourLight: Colour.BrightPurple, disabled, onClick: clearColours })
             ] })
         ]
     });
