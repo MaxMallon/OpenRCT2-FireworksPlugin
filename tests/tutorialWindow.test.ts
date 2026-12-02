@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("../src/img/images", () => ({ customImageFor: () => 0 }));
+// As in the game when the plugin starts: the images are not loaded yet, so asking for one fails
+vi.mock("../src/img/images", () => ({ customImageFor: () => { throw new Error("asked before loadCustomSprites"); } }));
 
 import { overridesHelpPage, tutorialPages } from "../src/ui/tutorialWindow";
 
