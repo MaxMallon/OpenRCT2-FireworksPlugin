@@ -333,10 +333,14 @@ export function saveParkState(): void
 	}
 	storedStateUnreadable = false;
 
-	// Overwrite any previously saved data so older parks get cleaned.
+	// Nothing is defined: a park without stored data stays without. Data stored earlier, by "Delete all data" or a
+	// version that stored its defaults in every park, is emptied, as park storage cannot delete a key.
 	if (!pluginUsed)
 	{
-		storage.set(parkStorageKey, "");
+		if (storage.get<string>(parkStorageKey))
+		{
+			storage.set(parkStorageKey, "");
+		}
 		return;
 	}
 

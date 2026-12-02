@@ -82,7 +82,31 @@ describe("park state load and save", () => {
 		expect(JSON.parse(storage.get(KEY) as string).launchSites).toHaveLength(1);
 	});
 
-	it("still clears the stored state of a park where nothing was ever defined", () => {
+	it("stores nothing in a park where nothing was ever defined", () => {
+		persistent.loadParkState();
+		persistent.saveParkState();
+
+		expect(storage.has(KEY)).toBe(false);
+	});
+
+	it("empties the stored state once everything is deleted, so it does not come back", () => {
+		persistent.setLaunchSites([new LaunchSite("pad", { x: 1, y: 2, z: 3 }, undefined)]);
+		persistent.saveParkState();
+		expect(JSON.parse(storage.get(KEY) as string).launchSites).toHaveLength(1);
+
+		persistent.resetPersistentStateToDefaults();
+		persistent.saveParkState();
+
+		expect(storage.get(KEY)).toBe("");
+	});
+
+	it("empties the defaults an older version stored in a park that defines nothing", () => {
+		persistent.setLaunchSites([new LaunchSite("pad", { x: 1, y: 2, z: 3 }, undefined)]);
+		persistent.saveParkState();
+		const defaultsOnly = JSON.parse(storage.get(KEY) as string);
+		defaultsOnly.launchSites = [];
+		storage.set(KEY, JSON.stringify(defaultsOnly));
+
 		persistent.loadParkState();
 		persistent.saveParkState();
 
