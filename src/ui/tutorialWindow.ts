@@ -265,17 +265,8 @@ const configPage: TutorialPage = [
      "currently reading. You can always open it up again for some help!"]
 ];
 
-/** The pages in the order of the editor's tabs, each with the image of its tab; asked for when the window opens, as the images are not loaded yet when the plugin starts. */
-export const tutorialPages: { image: () => Parameters<typeof tab>[0]["image"]; page: TutorialPage }[] = [
-    { image: () => ({ frameBase: 5367, frameCount: 8, frameDuration: 4 }), page: aboutPage },
-    { image: () => customImageFor("launchSiteTab"), page: launchSitesPage },
-    { image: () => customImageFor("loadTab"), page: loadsPage },
-    { image: () => customImageFor("shellTab"), page: shellsPage },
-    { image: () => customImageFor("groundEffectTab"), page: groundEffectsPage },
-    { image: () => customImageFor("sequenceTab"), page: sequencePage },
-    { image: () => customImageFor("showTab"), page: showPage },
-    { image: () => ({ frameBase: 5201, frameCount: 4, frameDuration: 4 }), page: configPage }
-];
+/** The pages in the order of the editor's tabs. */
+export const tutorialPages: TutorialPage[] = [aboutPage, launchSitesPage, loadsPage, shellsPage, groundEffectsPage, sequencePage, showPage, configPage];
 
 /** One label for every paragraph of the page, to put in a vertical box with tutorialParagraphGap as spacing. */
 export function paragraphLabels(page: TutorialPage) {
@@ -309,6 +300,18 @@ export function resizeTutorialWindow(width: number, height: number): void {
 export function openTutorialWindow(): void {
     if (typeof ui === "undefined") return;
 
+    // One for every page, in the same order
+    const tabImages = [
+        { frameBase: 5367, frameCount: 8, frameDuration: 4 },
+        customImageFor("launchSiteTab"),
+        customImageFor("loadTab"),
+        customImageFor("shellTab"),
+        customImageFor("groundEffectTab"),
+        customImageFor("sequenceTab"),
+        customImageFor("showTab"),
+        { frameBase: 5201, frameCount: 4, frameDuration: 4 }
+    ];
+
     tutorialWindowHandle = openPopupTabWindow("tutorial", {
         title: "Fireworks - Tutorial",
         width: tutorialWindowWidth,
@@ -317,9 +320,9 @@ export function openTutorialWindow(): void {
         position: "center",
         padding: 8,
         startingTab: 0,
-        tabs: tutorialPages.map(({ image, page }) => tab({
+        tabs: tutorialPages.map((page, index) => tab({
             onOpen: () => resizeTutorialWindow(tutorialWindowWidth, pageHeight(page)),
-            image: image(),
+            image: tabImages[index],
             content: [flexible({
                 direction: LayoutDirection.Vertical,
                 spacing: tutorialParagraphGap,

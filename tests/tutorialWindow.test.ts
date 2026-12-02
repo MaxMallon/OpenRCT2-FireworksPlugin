@@ -10,7 +10,7 @@ const maxParagraphLength = 368;
 const maxLineLength = 80;
 
 describe("the tutorial's texts", () => {
-	const paragraphs = [...tutorialPages.map(({ page }) => page), overridesHelpPage].flat();
+	const paragraphs = [...tutorialPages, overridesHelpPage].flat();
 
 	it("keeps every paragraph within the string length the game shows", () => {
 		const tooLong = paragraphs.map(lines => lines.join("\n")).filter(text => text.length > maxParagraphLength);
