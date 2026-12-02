@@ -145,7 +145,7 @@ The configuration tab also has the **Tutorial** button. It opens the in-game tut
 
 ## Debugger and Particle Limits
 
-OpenRCT2 has a hard limit of 3,200 miscellaneous entities at one time. This pool is shared by the crashed-vehicle particles which form the fireworks and other effects, including balloons, litter, money effects, ducks, explosions, steam-train smoke, and water splashes.
+OpenRCT2 has a hard limit of 6,400 miscellaneous entities at one time. This pool is shared by the crashed-vehicle particles which form the fireworks and other effects, including balloons, litter, money effects, ducks, explosions, steam-train smoke, and water splashes.
 
 The debugger helps keep a show within that limit. It records the number of particles attempted, successful spawns, failed spawns, and affected fireworks. Testing a firework or sequence resets the debugger and begins a new measurement. A failed shell launch is also counted as delayed or skipped according to the show's settings.
 
@@ -168,7 +168,7 @@ You may be zoomed too far out. Particles are visible only on the lower three zoo
 
 ### Why are parts of my effects missing?
 
-The park may have reached the 3,200-particle limit. Fireworks share this limit with litter, balloons, and other miscellaneous entities.
+The park may have reached the 6,400-particle limit. Fireworks share this limit with litter, balloons, and other miscellaneous entities.
 
 ### I clicked Test, but I cannot see my load.
 
