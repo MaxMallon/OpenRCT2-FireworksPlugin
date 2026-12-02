@@ -512,9 +512,13 @@ function applyLoadRotation<T extends Effect>(effect: T, loadAzimuth: number, loa
 	return rotated as unknown as T;
 }
 
-export function explodeLoad(load: Load, posOri: CoordsXYZ, velocity: CoordsXYZ, loadAzimuth: number = 0, loadTilt: number = 0, siteOrientation?: EntityOrientation): void {
-	load.effects.forEach(effect => {
-		const localEffect = applyLoadRotation(effect, loadAzimuth, loadTilt);
+/**
+ * Fires effects from a position: those of a load that bursts, or of a support effect. They are turned by the azimuth
+ * and tilt, and by the orientation of what their launch site is attached to.
+ */
+export function fireEffects(effects: Effect[], posOri: CoordsXYZ, velocity: CoordsXYZ, azimuth: number = 0, tilt: number = 0, siteOrientation?: EntityOrientation): void {
+	effects.forEach(effect => {
+		const localEffect = applyLoadRotation(effect, azimuth, tilt);
 		const rotatedEffect = siteOrientation
 			? applyLoadRotation(localEffect, siteOrientation.azimuth, siteOrientation.tilt, siteOrientation.roll, true)
 			: localEffect;
@@ -561,10 +565,10 @@ function explodeShellLoad(shellLoad: ShellLoad): void {
 	burstLoad(load, { x: particle.x, y: particle.y, z: particle.z }, { x: velocity.x, y: velocity.y, z: velocity.z }, shellLoad.loadAzimuth, shellLoad.loadTilt, shellLoad.siteOrientation);
 }
 
-/** Bursts a load in the air with its bang. The effects of a support effect go through explodeLoad() alone and make their own sounds. */
+/** Bursts a load in the air: its bang, then its effects. */
 export function burstLoad(load: Load, position: CoordsXYZ, velocity: CoordsXYZ, loadAzimuth: number = 0, loadTilt: number = 0, siteOrientation?: EntityOrientation): void {
 	if (load.hasBurst()) fireworkAudio.playShellBurst(load.getSize(), position);
-	explodeLoad(load, position, velocity, loadAzimuth, loadTilt, siteOrientation);
+	fireEffects(load.effects, position, velocity, loadAzimuth, loadTilt, siteOrientation);
 }
 
 function lightShell(shell: Shell): boolean {
@@ -740,7 +744,7 @@ function tryLightGroundEffect(groundEffect: GroundEffect): ShotResult {
 	}
 	if (!pos)
 		return ShotResult.Invalid;
-	explodeLoad(new Load(groundEffect.effects), pos, { x: 0, y: 0, z: 0 }, 0, 0, orientation);
+	fireEffects(groundEffect.effects, pos, { x: 0, y: 0, z: 0 }, 0, 0, orientation);
 	return ShotResult.Fired;
 }
 

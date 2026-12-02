@@ -12,7 +12,7 @@ import { SprayFanEffect } from "../src/fireworks/structures/effects/burstEffects
 import { DEFAULT_FAN_SETTINGS, FanLaunchMode } from "../src/fireworks/structures/effects/sequenceEffects/fanEffect";
 import { BatteryEffect, BatteryProjectile } from "../src/fireworks/structures/effects/sequenceEffects/batteryEffect";
 import { FountainEffect, FountainEffectPhase } from "../src/fireworks/structures/effects/EmitterEffects/fountainEffect";
-import { explodeLoad, getEmittersSnapshot, getExplosionsSnapshot, MakeContinousFireworks, MakeLaunchedFireworks, restorePlayersFromSnapshot, Stop } from "../src/fireworks/fireworksEffectsPlayer";
+import { fireEffects, getEmittersSnapshot, getExplosionsSnapshot, MakeContinousFireworks, MakeLaunchedFireworks, restorePlayersFromSnapshot, Stop } from "../src/fireworks/fireworksEffectsPlayer";
 
 const state = vi.hoisted(() => ({
 	orientation: { azimuth: 0, tilt: 0, roll: 0 },
@@ -80,7 +80,7 @@ describe("vehicle orientation playback", () => {
 
 	it("applies shell load and vehicle rotations separately and leaves random effect angles unchanged", () => {
 		const load = new Load([new DirectionEffect(0, 90), new DirectionEffect(0, 90, true)]);
-		explodeLoad(load, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, 90, 0, { azimuth: 0, tilt: 0, roll: 90 });
+		fireEffects(load.effects, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, 90, 0, { azimuth: 0, tilt: 0, roll: 90 });
 		expect(state.made.mock.calls[0][1]).toBeCloseTo(0);
 		expect(state.made.mock.calls[1]).toEqual([0, 90]);
 	});

@@ -7,7 +7,7 @@ import { Sequence, SequenceEntry, SequenceItemType } from "../src/fireworks/stru
 import { ShellLoad } from "../src/fireworks/structures/ShellLoad";
 import {
 	AddFireworkToEmit, AddFireworkToExplode, AddFireworksPlayer, FireWorksLoop, getExplosionsSnapshot, getPlayersSnapshot,
-	burstLoad, explodeLoad, isFireworksActivityInProgress, LoadFireworks, MakeContinousFireworks, MakeLaunchedFireworks, restorePlayersFromSnapshot, Stop
+	burstLoad, fireEffects, isFireworksActivityInProgress, LoadFireworks, MakeContinousFireworks, MakeLaunchedFireworks, restorePlayersFromSnapshot, Stop
 } from "../src/fireworks/fireworksEffectsPlayer";
 
 const state = vi.hoisted(() => ({
@@ -272,7 +272,7 @@ describe("fireworks playback robustness", () => {
 		expect(state.made).toHaveBeenCalledWith("tested", 7);
 
 		state.burstSound.mockClear();
-		explodeLoad(load, position, { x: 0, y: 0, z: 0 });
+		fireEffects(load.effects, position, { x: 0, y: 0, z: 0 });
 		expect(state.burstSound).not.toHaveBeenCalled();
 	});
 

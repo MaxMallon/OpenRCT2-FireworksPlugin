@@ -1,7 +1,7 @@
 ﻿import { box, Colour, compute, dropdown, flexible, groupbox, label, LayoutDirection, listview, store, textbox } from "openrct2-flexui";
 import { cloneEffect, cloneGroundEffect } from "../../fireworks/cloneHelpers";
 import { openEffectEditorWindowForEffect, openEffectEditorWindowForType } from "../EffectDefineWindows/registry";
-import { Play, Stop, explodeLoad, getLaunchSiteOrientation } from "../../fireworks/fireworksEffectsPlayer";
+import { Play, Stop, fireEffects, getLaunchSiteOrientation } from "../../fireworks/fireworksEffectsPlayer";
 import { ResetCounts } from "../../fireworks/particleSpawner";
 import { getGroundEffectList, getGroundEffectMap, getGroundEffectToEdit, setGroundEffectList, setGroundEffectToEdit, launchSites, launchSitesRevision, definedGroundEffects } from "../../fireworks/persistent";
 import { resolveLaunchSitePosition } from "../../fireworks/persistent";
@@ -11,7 +11,6 @@ import { ReferenceKind } from "../../fireworks/structures/Reference";
 import { openUsageWarningWindow } from "../usageWarningWindow";
 import { Effect, EffectType, EmitterEffect, SequenceProducingEffect } from "../../fireworks/structures/Effect";
 import { GroundEffect } from "../../fireworks/structures/Firework";
-import { Load } from "../../fireworks/structures/Load";
 import { GetColouredEffectSprite, sprite } from "../../img/images";
 import { colouredButton } from "../ColouredButton";
 import { beginPaletteTest } from "../../fireworks/testPaletteMode";
@@ -173,9 +172,8 @@ function onTestGroundEffectButtonClick(): void {
 		}
 		return cloned;
 	});
-	const testLoad = new Load(effectsForTest);
-	explodeLoad(testLoad, testPos, { x: 0, y: 0, z: 0 }, 0, 0, getLaunchSiteOrientation(launchSiteName));
-	beginPaletteTest(testLoad.getDuration());
+	fireEffects(effectsForTest, testPos, { x: 0, y: 0, z: 0 }, 0, 0, getLaunchSiteOrientation(launchSiteName));
+	beginPaletteTest(Math.max(0, ...effectsForTest.map(effect => effect.getDuration())));
 }
 
 function onStopClick(): void {

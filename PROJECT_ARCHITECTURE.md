@@ -350,7 +350,7 @@ sequenceDiagram
 
     T->>FP: FireWorksLoop()
     FP->>FP: MakeLaunchedFireworks()
-    FP->>E: explodeLoad() / effect.Make()
+    FP->>E: burstLoad() / fireEffects() / effect.Make()
     FP->>FP: MakeContinousFireworks()
     FP->>E: emitter.Make(position, velocity)
     FP->>Q: playerTick()
