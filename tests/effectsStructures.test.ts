@@ -617,11 +617,13 @@ describe("load size", () => {
 		expect(new Load([star(4), star(4), star(4), star(2.5)]).getSize()).toBeCloseTo(4.42);
 	});
 
-	it("adds up micro bursts the same way", () => {
+	it("adds up micro bursts with half the size of each after the first, five sounding like S to M", () => {
 		const colours = new LoadColours();
 		const microBursts = (count: number) => Array.from({ length: count }, () => new MicroBurstEffect(colours, 3));
 		expect(new Load(microBursts(1)).getSize()).toBeCloseTo(0.67);
-		expect(new Load(microBursts(5)).getSize()).toBeCloseTo(0.7772);
+		expect(new Load(microBursts(5)).getSize()).toBeCloseTo(2.01);
+		// Next to a bigger effect, the micro bursts count as one effect
+		expect(new Load([new StarEffect(50, 4, 10, colours, 20), ...microBursts(5)]).getSize()).toBeCloseTo(4.0804);
 	});
 
 	it("sizes a flying fish at 3/4, a shell of shells at 0.6 and a precision burst by what it shoots out", () => {

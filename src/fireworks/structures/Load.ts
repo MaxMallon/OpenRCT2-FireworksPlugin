@@ -19,6 +19,8 @@ export class Load extends PersistentDataObject {
 	static readonly microBurstSize = 0.67;
 	/** The share of its size each effect after the biggest adds to the load's: a little, as a load does not look much bigger for it. */
 	static readonly stackedSizeShare = 0.04;
+	/** The share each micro burst after the first adds: they are so small that more of them do sound bigger. */
+	static readonly stackedMicroBurstShare = 0.5;
 
 	constructor(public effects: Effect[] = [], public name: string = "") {
 		super();
@@ -66,17 +68,24 @@ export class Load extends PersistentDataObject {
 
 	/**
 	 * How big the load bursts, on the scale of the effects' Size setting (about 1 to 6): its biggest bursting effect, plus
-	 * a small share of the size of each other one. Crackles have a sound of their own and
+	 * a small share of the size of each other one. Micro bursts count together as one effect, each after the first adding
+	 * half its size. Crackles have a sound of their own and
 	 * only count in a load of nothing else. The M preset when no effect has a size.
 	 */
 	getSize(): number {
 		const bursting: number[] = [];
 		const crackles: number[] = [];
+		let microBursts = 0;
 		for (const effect of this.effects) {
-			const size = effect.type === EffectType.MicroBurst ? Load.microBurstSize : effect.getSize();
+			if (effect.type === EffectType.MicroBurst) {
+				microBursts++;
+				continue;
+			}
+			const size = effect.getSize();
 			if (size === undefined) continue;
 			(effect.type === EffectType.Crackle ? crackles : bursting).push(size);
 		}
+		if (microBursts > 0) bursting.push(Load.microBurstSize * (1 + Load.stackedMicroBurstShare * (microBursts - 1)));
 		if (bursting.length > 0) {
 			bursting.sort((a, b) => b - a);
 			let size = bursting[0];
