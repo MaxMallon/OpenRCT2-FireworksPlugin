@@ -451,6 +451,7 @@ A shell containing smaller shells. The smaller shells are shot outwards and each
 | Size | 3–10, step 0.25 | 8 | Physical size over which the sub shells are launched. |
 | Sub Shells | 3–70 | 30 | Exact number of sub shells. |
 | Extra Longevity | 0–100 | 10 | Added to the lifetime of the sub shells' sphere or star bursts. Not used with custom-load. |
+| Average Delay | 20–200 | 110 | Ticks the sub shells fly before they pop, 10 more or less at random. They start to fall after about 75 ticks, so a long delay makes them pop lower. |
 | Preset | S, M, L, XL | – | See [Size presets](#size-presets). |
 | Heads | colour | invisible | Colour of the launched sub shells while they fly. See [Colour pickers](#colour-pickers). |
 | Colour 1 – Colour 6 | colour | invisible | The colours the sub shell bursts choose from. Not shown with custom-load. |

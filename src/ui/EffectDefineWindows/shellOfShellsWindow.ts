@@ -21,6 +21,7 @@ const explanation: ExplanationParagraph[] = [
 	{ term: "Size", description: "Physical Size over which sub shells are\nlaunched", height: 28 },
 	{ term: "Sub Shells", description: "Exact number of sub shells", height: 14 },
 	{ term: "Extra Longevity", description: "Additional persistence in ticks of the sub\nshell bursts. Not used with custom-load", height: 28 },
+	{ term: "Average Delay", description: "Ticks the sub shells fly before they pop,\n10 more or less at random. They fall from 75.", height: 28 },
 	{ term: "Heads", description: "Colour of the the launched subshells", height: 14 },
 ];
 
@@ -48,6 +49,7 @@ export function openShellOfShellsEffectWindow(effect: ShellOfShellsEffect | unde
 	const physicalSize = store(effect?.physicalSize ?? 8);
 	const numberSubShots = store(effect?.numberSubShots ?? 30);
 	const extraLongevity = store(effect?.extraLongevity ?? 10);
+	const averageDelay = store(effect?.averageDelay ?? 110);
 	const sizePresets: ShellOfShellsSizePreset[] = [
 		{ label: "S", subSize: 	50, subPhysicalSize: 3, physicalSize: 3, numberSubShots: 3, extraLongevity: 50 },
 		{ label: "M", subSize: 40, subPhysicalSize: 2.2, physicalSize: 5, numberSubShots: 10, extraLongevity: 30 },
@@ -83,7 +85,7 @@ export function openShellOfShellsEffectWindow(effect: ShellOfShellsEffect | unde
 		applyLoadColoursEditor(colours);
 		isReopening = true;
 		handle?.close();
-		openShellOfShellsEffectWindow(new ShellOfShellsEffect(subSize.get(), subPhysicalSize.get(), physicalSize.get(), numberSubShots.get(), extraLongevity.get(), colours.colours, subLoads.get().map(cloneShellLoad)), onSave, onClose, isEditing);
+		openShellOfShellsEffectWindow(new ShellOfShellsEffect(subSize.get(), subPhysicalSize.get(), physicalSize.get(), numberSubShots.get(), extraLongevity.get(), colours.colours, subLoads.get().map(cloneShellLoad), averageDelay.get()), onSave, onClose, isEditing);
 	};
 
 	const addCustomLoad = (): void => {
@@ -134,6 +136,7 @@ export function openShellOfShellsEffectWindow(effect: ShellOfShellsEffect | unde
 			createNumberRow("Size", physicalSize, 3, 10, 0.25),
 			createNumberRow("Sub Shells", numberSubShots, 3, 70),
 			createNumberRow("Extra Longevity", extraLongevity, 0, 100),
+			createNumberRow("Average Delay", averageDelay, 20, 200),
 			createEffectSizePresetRow(sizePresets, applyPreset),
 			...colourRows,
 			...(pattern === "custom-load" ? [
@@ -174,7 +177,7 @@ export function openShellOfShellsEffectWindow(effect: ShellOfShellsEffect | unde
 			}
 
 			applyLoadColoursEditor(colours, false);
-			onSave(new ShellOfShellsEffect(subSize.get(), subPhysicalSize.get(), physicalSize.get(), numberSubShots.get(), extraLongevity.get(), colours.colours, subLoads.get().map(cloneShellLoad)));
+			onSave(new ShellOfShellsEffect(subSize.get(), subPhysicalSize.get(), physicalSize.get(), numberSubShots.get(), extraLongevity.get(), colours.colours, subLoads.get().map(cloneShellLoad), averageDelay.get()));
 			return true;
 		}
 	});

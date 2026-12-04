@@ -16,7 +16,10 @@ import { Colour } from "openrct2-flexui";
 export class ShellOfShellsEffect extends BurstEffect {
 	override readonly className: string = "ShellOfShellsEffect";
 
-	constructor(public subSize: number, public subPhysicalSize: number, physicalSize: number, public numberSubShots: number, extraLongevity: number, colours: LoadColours, public subLoads: ShellLoad[] = []) {
+	/** How far the ticks the sub shells fly before they pop may differ from averageDelay, either way. */
+	static readonly delaySpread = 10;
+
+	constructor(public subSize: number, public subPhysicalSize: number, physicalSize: number, public numberSubShots: number, extraLongevity: number, colours: LoadColours, public subLoads: ShellLoad[] = [], public averageDelay: number = 110) {
 		super(EffectType.ShellOfShells, 0, physicalSize, extraLongevity, colours);
 		// Rebuild colourList from the named colours (excluding "heads") every time so
 		// edits to the colours in the editor are always reflected in random selection.
@@ -84,7 +87,8 @@ export class ShellOfShellsEffect extends BurstEffect {
 			effect?.numberSubShots ?? 0,
 			effect?.extraLongevity ?? 0,
 			LoadColours.fromParkData(effect?.colours),
-			(effect?.subLoads ?? []).map((entry: any) => ShellLoad.fromParkData(entry))
+			(effect?.subLoads ?? []).map((entry: any) => ShellLoad.fromParkData(entry)),
+			effect?.averageDelay ?? 110
 		);
 	}
 
@@ -100,9 +104,8 @@ export class ShellOfShellsEffect extends BurstEffect {
 	}
 
 	override getDuration(): number {
-		// Make() spends the extra longevity on the first sub-shot's burst only; every
-		// sub-shot's ascent delay is a flat 100 + up to 20.
-		const subShotDelay = 120;
+		// The last sub shell pops at the longest delay; the extra longevity goes to their bursts.
+		const subShotDelay = this.averageDelay + ShellOfShellsEffect.delaySpread;
 
 		let effectDuration = this.extraLongevity + this.subPhysicalSize * 35;
 		if (this.colours.pattern === "mono-colour-stars" || this.colours.pattern === "duo-colour-stars") {
@@ -162,7 +165,7 @@ export class ShellOfShellsEffect extends BurstEffect {
 
 			const shell = Shell.fromBurst("", load, [], ShotHeadType.Small, false, 0, 0, posOri, new ShellColours(this.colours.getColour("heads")), 
 			{ x: tilePerSecond * x, y: tilePerSecond * y, z: 1.5 * counterGravity1sec + tilePerSecond * z }, 
-				100 + Math.random() * 20);
+				this.averageDelay + ShellOfShellsEffect.delaySpread * (2 * Math.random() - 1));
 			shell.Light();
 		}
 		return undefined;
