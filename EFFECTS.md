@@ -787,10 +787,11 @@ Multiple spray mines combine to form a fan, launched as a sequence.
 | Setting | Range | Default | What it does |
 | --- | --- | --- | --- |
 | Preset | S, M, L, XL | – | See [Size presets](#size-presets). |
-| Amount | 8–50 | 15 | Exact number of particles per spray. |
+| Amount | 8–100 | 15 | Exact number of particles per spray. |
 | Fan settings | – | – | Launch Sites to Profile Depth (%). See [Settings shared by the fan effects](#settings-shared-by-the-fan-effects). The shot count is labelled **Number Sprays**. |
 | Extra Longevity | 0–50 | 0 | See [Extra Longevity](#extra-longevity). |
 | Time Till Stall | 20–50 | 38 | See [Time Till Stall](#time-till-stall). |
+| Vertical Spread | 0–1, step 0.01 | 0.8 | How densely clustered each spray is along its direction, as for the [Spray Mine](#spray-mine). |
 | Colour Pattern | see below | solid | See [Colour Pattern](#colour-pattern). |
 | Colour Sequence | sequences, No sequence | No sequence | Shown for patterns that use one. See [Colour Sequence](#colour-sequences). |
 | Colour pickers | – | invisible | The pickers the chosen pattern uses. See [Colour pickers](#colour-pickers). |

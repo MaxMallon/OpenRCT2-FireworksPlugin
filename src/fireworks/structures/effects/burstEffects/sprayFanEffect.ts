@@ -9,15 +9,17 @@ import { GetColouredEffectSprite, sprite } from "../../../../img/images";
 export class SprayFanEffect extends FanEffect
 {
 	override readonly className: string = "SprayFanEffect";
+	static readonly defaultVerticalSpread = 0.8;
 
-	constructor(public amount: number, extraLongevity: number, timeTillStall: number, colours: LoadColours, settings?: FanSettings)
+	/** verticalSpread is that of every spray: see SprayEffectFromGround. */
+	constructor(public amount: number, extraLongevity: number, timeTillStall: number, colours: LoadColours, settings?: FanSettings, public verticalSpread: number = SprayFanEffect.defaultVerticalSpread)
 	{
 		super(EffectType.SprayFan, colours, extraLongevity, timeTillStall, settings ?? parseFanSettings(undefined));
 	}
 
 	static fromParkData(effect: any): SprayFanEffect
 	{
-		const fan = new SprayFanEffect(effect?.amount ?? 0, effect?.extraLongevity ?? 0, effect?.timeTillStall ?? 0, LoadColours.fromParkData(effect?.colours), parseFanSettings(effect, effect?.numberSprays));
+		const fan = new SprayFanEffect(effect?.amount ?? 0, effect?.extraLongevity ?? 0, effect?.timeTillStall ?? 0, LoadColours.fromParkData(effect?.colours), parseFanSettings(effect, effect?.numberSprays), effect?.verticalSpread);
 		fan.launchSite = effect?.launchSite;
 		return fan;
 	}
@@ -35,11 +37,11 @@ export class SprayFanEffect extends FanEffect
 			// Layers sit 4 ticks of stall apart, closer together when the list is long, so the lowest keeps at least half the stall time
 			const layerSpacing = SprayFanEffect.layerSpacing(timeTillStall, list.length);
 			for (let j = 0; j < list.length; j++) {
-				effects.push(new SprayEffectFromGround(Math.ceil(this.amount / list.length), azimuth, tilt, timeTillStall - layerSpacing * (list.length - j), 0.9, this.extraLongevity, list[list.length - 1 - j]));
+				effects.push(new SprayEffectFromGround(Math.ceil(this.amount / list.length), azimuth, tilt, timeTillStall - layerSpacing * (list.length - j), this.verticalSpread, this.extraLongevity, list[list.length - 1 - j]));
 			}
 		}
 		else {
-			effects.push(new SprayEffectFromGround(this.amount, azimuth, tilt, timeTillStall, 0.8, this.extraLongevity, this.colourForShot(index, shotCount)));
+			effects.push(new SprayEffectFromGround(this.amount, azimuth, tilt, timeTillStall, this.verticalSpread, this.extraLongevity, this.colourForShot(index, shotCount)));
 		}
 		return FanEffect.groundEffectAt(effects, position, offset);
 	}

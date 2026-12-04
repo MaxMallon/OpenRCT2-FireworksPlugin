@@ -10,6 +10,7 @@ const explanation: ExplanationParagraph[] = [
 	...createFanExplanation("Number Sprays"),
 	{ term: "Extra Longevity", description: "Additional persistence in ticks", height: 14 },
 	{ term: "Time Till Stall", description: "The number of ticks before the particles reach\ntheir max height. Affects life time of particles.", height: 28 },
+	{ term: "Vertical Spread", description: "How densely clustered each spray is\nlongitudinally.", height: 28 },
 	{ term: "Colour pattern", description: "Determines the sequence and arrangement\nof colours", height: 28 },
 	{ term: "   solid", description: "Fan is one colour", height: 14 },
 	{ term: "   2-col-alternating", description: "Sprays alternate in colour for stripes", height: 14 },
@@ -23,6 +24,7 @@ export function openSprayFanEffectWindow(effect: SprayFanEffect | undefined, onS
 	const fan = createFanModel(effect);
 	const extraLongevity = store(effect?.extraLongevity ?? 0);
 	const timeTillStall = store(effect?.timeTillStall ?? 38);
+	const verticalSpread = store(effect?.verticalSpread ?? SprayFanEffect.defaultVerticalSpread);
 	const colours = createLoadColoursEditor(effect?.colours, ["colour1", "colour2"]);
 	const patternOptions = ["solid", "2-col-alternating", "colour-sequence-layered", "colour-sequence"];
 	const pattern = normalizePatternSelection(colours.pattern, patternOptions);
@@ -43,7 +45,7 @@ export function openSprayFanEffectWindow(effect: SprayFanEffect | undefined, onS
 		{ label: "XL", size: 40, physicalSize: 10, extraLongevity: 50, spikeLength: 60 }
 	];
 
-	const build = (): SprayFanEffect => new SprayFanEffect(amount.get(), extraLongevity.get(), timeTillStall.get(), colours.colours, fan.toSettings());
+	const build = (): SprayFanEffect => new SprayFanEffect(amount.get(), extraLongevity.get(), timeTillStall.get(), colours.colours, fan.toSettings(), verticalSpread.get());
 
 	const reopenForPatternChange = (): void => {
 		if (isClosed) return;
@@ -76,10 +78,11 @@ export function openSprayFanEffectWindow(effect: SprayFanEffect | undefined, onS
 				extraLongevity.set(0);
 				setFanAngle(fan, preset.spikeLength ?? 45, reopenForPatternChange);
 			}),
-			createNumberRow("Amount", amount, 8, 50),
+			createNumberRow("Amount", amount, 8, 100),
 			...createFanRows(fan, { shotsLabel: "Number Sprays", shotsMin: 1, shotsMax: 40, onLayoutChange: reopenForPatternChange }),
 			createNumberRow("Extra Longevity", extraLongevity, 0, 50),
 			createNumberRow("Time Till Stall", timeTillStall, 20, 50),
+			createNumberRow("Vertical Spread", verticalSpread, 0, 1, 0.01),
 			createPatternDropdownRow(colours.pattern, patternOptions, reopenForPatternChange),
 			...(usesSequence ? [createSequenceDropdownRowWithReverse(colours.sequenceName, colours.reverseSequence)] : []),
 			...colourRows
