@@ -1,7 +1,7 @@
 // The sounds of the fireworks, in the order the Fireworks Sounds plugin loads them; that plugin bundles the files, this
 // one only knows the names. Add a sound by dropping an uncompressed 16 bit PCM .wav under src/audio and adding its name
 // here, and install both plugins from the same build, as the handles go by this order. The names decide what a sound
-// is for: <launch|burst|crackle><Tiny|Small|Medium|Large|Huge><number>, or rocketLaunch, screamer or fountain <number>.
+// is for: <launch|burst|crackle><Tiny|Small|Medium|Large|Huge|Biggest><number>, or rocketLaunch, screamer or fountain <number>.
 
 export enum SoundMoniker {
     "launchTiny1",

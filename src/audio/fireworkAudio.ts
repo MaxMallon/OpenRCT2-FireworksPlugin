@@ -13,7 +13,8 @@ export enum SoundTier {
 	Small = "Small",
 	Medium = "Medium",
 	Large = "Large",
-	Huge = "Huge"
+	Huge = "Huge",
+	Biggest = "Biggest"
 }
 
 /** How far the main view is zoomed out, which picks the variant of a sound. */
@@ -32,14 +33,14 @@ export enum FireworkSoundEvent {
 	Fountain = "fountain"
 }
 
-const tiers = [SoundTier.Tiny, SoundTier.Small, SoundTier.Medium, SoundTier.Large, SoundTier.Huge];
+const tiers = [SoundTier.Tiny, SoundTier.Small, SoundTier.Medium, SoundTier.Large, SoundTier.Huge, SoundTier.Biggest];
 const bands = [ZoomBand.Near, ZoomBand.Mid, ZoomBand.Far];
 
 
-/** Where each tier above Tiny starts, by load size: the S, M, L and XL presets (1.5, 2.5, 4, 5) fall in Small to Huge. */
-const sizeTierStarts = [1, 2, 3.25, 4.5];
-/** Where each tier above Tiny starts, by time till stall: the shell presets (55, 75, 95, 115) fall in Small to Huge. */
-const stallTierStarts = [45, 65, 85, 105];
+// Where each tier above Tiny starts. The presets fall in Small to Huge: the S, M, L and XL load sizes (1.5, 2.5, 4, 5)
+// and the shell heights (55, 75, 95, 115). Biggest starts one Large wide above Huge, so for now no preset reaches it.
+const sizeTierStarts = [1, 2, 3.25, 4.5, 5.75];
+const stallTierStarts = [45, 65, 85, 105, 125];
 
 /** How much the playback rate changes across a tier: its small end plays this much faster, its big end this much slower. */
 const tierRateSpread = 0.08;
@@ -56,7 +57,7 @@ function tierIndex(value: number, starts: number[]): number {
 	return index;
 }
 
-/** How far a value is through the tiers, ex. 1.5 is halfway through Small. Huge is taken as wide as Large. */
+/** How far a value is through the tiers, ex. 1.5 is halfway through Small. The top tier is taken as wide as the one below. */
 function tierLevel(value: number, starts: number[]): number {
 	const index = tierIndex(value, starts);
 	const lower = index === 0 ? 0 : starts[index - 1];
@@ -91,7 +92,10 @@ export function playbackRate(level: number, random: number): number {
 	return 1 + tierRateSpread * (1 - 2 * position) + randomRateSpread * (2 * random - 1);
 }
 
-/** How many times the loudest sound (the top of the Huge tier) is played at once by default. */
+/** The level that plays loudest and carries furthest: the top of Huge, so Biggest plays as loud for now. */
+const loudestLevel = tiers.indexOf(SoundTier.Biggest);
+
+/** How many times the loudest sound is played at once by default. */
 export const defaultMaxAmpCopies = 10;
 /** The highest volume the game takes: 4 times normal, which only boosts sounds the game made quieter by distance. */
 export const fullVolume = 4;
@@ -100,7 +104,7 @@ export const fountainFullHeight = 65;
 
 const tileSize = 32;
 
-/** In tiles, how far away ducks hear a sound, from the bottom of Tiny to the top of Huge: a burst high up carries far. */
+/** In tiles, how far away ducks hear a sound, from the bottom of Tiny to the loudest level: a burst high up carries far. */
 const burstDuckRange = { smallest: 8, biggest: 100 };
 /** Launches, comets, sprays and crackles carry less far than bursts. */
 const launchDuckRange = { smallest: 4, biggest: 30 };
@@ -110,9 +114,9 @@ const screamerDuckRange = 10;
 /** A fountain from no height to its full height. */
 const fountainDuckRange = { smallest: 3, biggest: 8 };
 
-/** From the smallest to the biggest range by level (0 to 5 across the tiers), growing by the same factor per tier. */
+/** From the smallest to the biggest range by level, growing by the same factor per tier up to the loudest level. */
 function rangeByLevel(range: { smallest: number; biggest: number }, level: number): number {
-	return range.smallest * Math.pow(range.biggest / range.smallest, clamp01(level / tiers.length));
+	return range.smallest * Math.pow(range.biggest / range.smallest, clamp01(level / loudestLevel));
 }
 
 /** How far away, in tiles across the map, ducks hear a sound of the event at the level and fly away. */
@@ -149,7 +153,7 @@ export function awayOrientation(from: CoordsXY, duck: CoordsXY): number {
 
 /** How many copies of a sound to play at once: 1 for the quietest, up to maxCopies for the biggest, by level. */
 export function ampCopies(level: number, maxCopies: number): number {
-	return Math.max(1, Math.round(1 + clamp01(level / tiers.length) * (Math.floor(maxCopies) - 1)));
+	return Math.max(1, Math.round(1 + clamp01(level / loudestLevel) * (Math.floor(maxCopies) - 1)));
 }
 
 /** The band for a zoom level, where 0 is 1:1, 1 is 2:1, 2 is 4:1 and so on. */
@@ -163,7 +167,7 @@ function mainViewZoom(): number | undefined {
 	return typeof ui === "undefined" ? undefined : ui.mainViewport.zoom;
 }
 
-const soundNamePattern = /^(launch|burst|crackle)(Tiny|Small|Medium|Large|Huge)\d*$/;
+const soundNamePattern = /^(launch|burst|crackle)(Tiny|Small|Medium|Large|Huge|Biggest)\d*$/;
 const untieredSoundPattern = /^(rocketLaunch|screamer|fountain)\d*$/;
 /** The tier the sounds without tiers, of rockets, screamers and fountains, are kept and played in. */
 const untieredTier = SoundTier.Medium;
