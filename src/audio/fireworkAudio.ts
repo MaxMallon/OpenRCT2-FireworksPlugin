@@ -1,6 +1,6 @@
 import { handlesPerSound, soundNames } from "./sounds";
 import { ReceiveSoundsArgs, receiveSoundsAction, sendSoundsAction } from "./soundPackLoader";
-import { getScareDucks } from "../fireworks/globalSettings";
+import { getFireworkVolume, getScareDucks } from "../fireworks/globalSettings";
 
 // The sounds of the fireworks. A sound is chosen by how big the firework is (its tier) and how far the view is zoomed
 // out (its band), from the sounds named <event><Tier><number>, ex. launchSmall1 or burstHuge2; rockets, screamers and
@@ -319,9 +319,13 @@ export class FireworkAudio {
 		const id = this.pickSound(event, tierOf(level), zoomBand(zoom));
 		if (id === undefined) return;
 		const rate = playbackRate(level, Math.random());
-		// The game's volume only goes so far, so louder sounds are played several times at once
-		for (let copy = 0; copy < loudness.copies; copy++) {
-			audio.playSound(id, position, rate, loudness.volume);
+		// The game's volume only goes so far, so louder sounds are played several times at once. The Firework Volume
+		// setting plays fewer copies, and the rest of it as volume.
+		const wanted = loudness.copies * getFireworkVolume() / 100;
+		if (wanted <= 0) return;
+		const copies = Math.max(1, Math.round(wanted));
+		for (let copy = 0; copy < copies; copy++) {
+			audio.playSound(id, position, rate, loudness.volume * wanted / copies);
 		}
 	}
 

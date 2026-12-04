@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { awayOrientation, burstLevel, duckRangeTiles, fountainDuckRangeTiles, FireworkAudio, FireworkSoundEvent, fountainFullHeight, fullVolume, launchLevel, playbackRate, smallLaunchLevel, SoundTier, tierOf, ZoomBand, zoomBand } from "../src/audio/fireworkAudio";
 
-const state = vi.hoisted(() => ({ names: [] as string[], scaring: true }));
+const state = vi.hoisted(() => ({ names: [] as string[], scaring: true, volume: 100 }));
 
 vi.mock("../src/audio/sounds", () => ({ soundNames: state.names, handlesPerSound: 3 }));
-vi.mock("../src/fireworks/globalSettings", () => ({ getScareDucks: () => state.scaring }));
+vi.mock("../src/fireworks/globalSettings", () => ({ getScareDucks: () => state.scaring, getFireworkVolume: () => state.volume }));
 
 interface Game {
 	/** One entry for every sound played, however many copies of it. */
@@ -22,6 +22,7 @@ function output(names: string[], zoom: number | null = 0, random = 0): Game {
 	const game: Game = { played: [], loudness: [], requests: 0, ticks: 0, duckList: [], duckLookups: 0 };
 	state.names.splice(0, state.names.length, ...names);
 	state.scaring = true;
+	state.volume = 100;
 	vi.stubGlobal("ui", zoom === null ? undefined : { mainViewport: { zoom } });
 	vi.stubGlobal("date", { get ticksElapsed() { return game.ticks; } });
 	vi.stubGlobal("map", { getAllEntities: () => { game.duckLookups++; return game.duckList; } });
@@ -260,6 +261,21 @@ describe("playing", () => {
 		expect(game.loudness[1].volume).toBe(fullVolume);
 		expect(game.loudness[1].copies).toBeGreaterThan(game.loudness[0].copies);
 		expect(game.loudness[2]).toEqual({ copies: 1, volume: fullVolume });
+	});
+
+	it("plays fewer copies, and the rest as volume, with the firework volume turned down, and nothing at 0", () => {
+		const game = output(["burstHuge1", "rocketLaunch1"]);
+		const audio = prepared();
+		state.volume = 50;
+
+		audio.playShellBurst(6, at);
+		audio.playRocketLaunch(at);
+		state.volume = 0;
+		audio.playShellBurst(6, at);
+
+		expect(game.loudness.length).toBe(2);
+		expect(game.loudness[0].copies * game.loudness[0].volume).toBeCloseTo(fullVolume * 10 / 2);
+		expect(game.loudness[1]).toEqual({ copies: 1, volume: fullVolume / 2 });
 	});
 
 	it("plays a rocket's launch once and a screamer's whistle twice, at full volume", () => {

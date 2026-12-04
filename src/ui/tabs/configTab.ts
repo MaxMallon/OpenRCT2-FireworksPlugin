@@ -1,5 +1,5 @@
 ﻿import { checkbox, colourPicker, compute, flexible, groupbox, label, LayoutDirection, listview, store, textbox, Colour } from "openrct2-flexui";
-import { getScareDucks, setScareDucks } from "../../fireworks/globalSettings";
+import { getFireworkVolume, getScareDucks, setFireworkVolume, setScareDucks } from "../../fireworks/globalSettings";
 import type { OpenWindow } from "openrct2-flexui";
 import { numberInputSpinner } from "../numberInputSpinner";
 import { ColourSequence, maxColourSequenceLength } from "../../fireworks/structures/ColourStructures";
@@ -379,6 +379,16 @@ export function createConfigTab()
 							isChecked: getScareDucks(),
 							onChange: setScareDucks,
 							height: 14
+						}),
+						numberInputSpinner({
+							labelText: "Firework volume",
+							labelWidth: 100,
+							value: store(getFireworkVolume()),
+							onChange: setFireworkVolume,
+							width: 70,
+							step: 5,
+							minimum: 0,
+							maximum: 100
 						}),
 						colouredButton({
 							width: 290,
