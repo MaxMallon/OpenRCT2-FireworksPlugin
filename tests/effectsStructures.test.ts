@@ -7,6 +7,7 @@ import { Load } from "../src/fireworks/structures/Load";
 import { ShellLoad } from "../src/fireworks/structures/ShellLoad";
 import { CometEffect } from "../src/fireworks/structures/effects/burstEffects/cometEffect";
 import { CometFanEffect } from "../src/fireworks/structures/effects/burstEffects/cometFanEffect";
+import { FlyingFishEffect } from "../src/fireworks/structures/effects/burstEffects/flyingFishEffect";
 import { createPrecisionBurstItem, PrecisionBurstEffect } from "../src/fireworks/structures/effects/burstEffects/precisionBurstEffect";
 import { RingEffect } from "../src/fireworks/structures/effects/burstEffects/ringEffect";
 import { ShellOfShellsEffect } from "../src/fireworks/structures/effects/burstEffects/shellOfShellsEffect";
@@ -608,18 +609,35 @@ describe("load size", () => {
 		expect(new Load([]).getSize()).toBe(Load.defaultSize);
 	});
 
-	it("adds half the size of every other bursting effect to the biggest", () => {
+	it("adds a small share of the size of every other bursting effect to the biggest", () => {
 		const colours = new LoadColours();
 		const star = (size: number) => new StarEffect(50, size, 10, colours, 20);
-		expect(new Load([star(1.5), star(4)]).getSize()).toBeCloseTo(4.75);
-		expect(new Load([star(2.5), star(2.5), star(2.5)]).getSize()).toBeCloseTo(5);
+		expect(new Load([star(1.5), star(4)]).getSize()).toBeCloseTo(4.06);
+		// Three rings of 4 and a sphere of 2.5 stay Large (below 4.5)
+		expect(new Load([star(4), star(4), star(4), star(2.5)]).getSize()).toBeCloseTo(4.42);
 	});
 
-	it("adds up micro bursts the same way, five sounding like S to M", () => {
+	it("adds up micro bursts the same way", () => {
 		const colours = new LoadColours();
 		const microBursts = (count: number) => Array.from({ length: count }, () => new MicroBurstEffect(colours, 3));
 		expect(new Load(microBursts(1)).getSize()).toBeCloseTo(0.67);
-		expect(new Load(microBursts(5)).getSize()).toBeCloseTo(2.01);
+		expect(new Load(microBursts(5)).getSize()).toBeCloseTo(0.7772);
+	});
+
+	it("sizes a flying fish at 3/4, a shell of shells at 0.6 and a precision burst by what it shoots out", () => {
+		const colours = new LoadColours();
+		expect(new FlyingFishEffect(50, 4, 10, colours).getSize()).toBeCloseTo(3);
+		expect(new ShellOfShellsEffect(32, 1.8, 10, 30, 10, colours).getSize()).toBeCloseTo(6);
+		const spray = createPrecisionBurstItem("Spray");
+		spray.particleCount = 200;
+		expect(new PrecisionBurstEffect([spray]).getSize()).toBeCloseTo(Math.sqrt(200) / 5.7);
+		const comet = createPrecisionBurstItem("Comet");
+		comet.speed = 16;
+		// A big head counts 5, at twice the default speed
+		expect(new PrecisionBurstEffect([comet]).getSize()).toBeCloseTo(Math.sqrt(10) / 5.7);
+		spray.particleCount = 300;
+		spray.speed = 20;
+		expect(new PrecisionBurstEffect(Array.from({ length: 20 }, () => spray)).getSize()).toBe(6);
 	});
 
 	it("leaves crackles out next to bursting effects, as they have a sound of their own", () => {

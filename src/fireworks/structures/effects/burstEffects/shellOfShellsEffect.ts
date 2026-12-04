@@ -103,6 +103,11 @@ export class ShellOfShellsEffect extends BurstEffect {
 		}
 	}
 
+	/** Its Size (3 to 10) is how far the sub shells spread, not a burst: the break sounds like 1.8 to 6, the sub shells pop on their own. */
+	override getSize(): number {
+		return 0.6 * this.physicalSize;
+	}
+
 	override getDuration(): number {
 		// The last sub shell pops at the longest delay; the extra longevity goes to their bursts.
 		const subShotDelay = this.averageDelay + ShellOfShellsEffect.delaySpread;

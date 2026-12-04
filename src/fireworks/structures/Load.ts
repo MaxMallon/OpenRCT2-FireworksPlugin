@@ -17,8 +17,8 @@ export class Load extends PersistentDataObject {
 	static readonly defaultSize = 2.5;
 	/** The size of a micro burst, which has no Size setting: one pops like the smallest burst, five together sound like S to M. */
 	static readonly microBurstSize = 0.67;
-	/** The share of its size each effect after the biggest adds to the load's: two L bursts together sound bigger than one. */
-	static readonly stackedSizeShare = 0.5;
+	/** The share of its size each effect after the biggest adds to the load's: a little, as a load does not look much bigger for it. */
+	static readonly stackedSizeShare = 0.04;
 
 	constructor(public effects: Effect[] = [], public name: string = "") {
 		super();
@@ -66,7 +66,7 @@ export class Load extends PersistentDataObject {
 
 	/**
 	 * How big the load bursts, on the scale of the effects' Size setting (about 1 to 6): its biggest bursting effect, plus
-	 * half the size of each other one, as effects bursting together sound bigger. Crackles have a sound of their own and
+	 * a small share of the size of each other one. Crackles have a sound of their own and
 	 * only count in a load of nothing else. The M preset when no effect has a size.
 	 */
 	getSize(): number {

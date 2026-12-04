@@ -21,6 +21,11 @@ export class FlyingFishEffect extends BurstEffect {
 		return this.extraLongevity + this.physicalSize * 35;
 	}
 
+	/** The fish fly at half to all of the Size's speed, so the burst sounds three quarters of its Size. */
+	override getSize(): number {
+		return 0.75 * this.physicalSize;
+	}
+
 	override Make(posOri: CoordsXYZ, _velocity: CoordsXYZ): BurstEffect | undefined {
 		this.LoadColoursFromSequence();
 		let colour = Colour.Invisible;

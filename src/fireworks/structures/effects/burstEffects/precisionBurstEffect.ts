@@ -162,6 +162,20 @@ export class PrecisionBurstEffect extends Effect {
 		return new PrecisionBurstEffect(items);
 	}
 
+	/**
+	 * Sized like a sphere with as many particles (S has about 50, XL about 800): the square root of what it shoots out,
+	 * each weighted by its speed against the default 8. A spray counts its particles, a comet 1 or 5 with a big head, a
+	 * load 1 as it bursts with its own sound. At most 6, like the other effects.
+	 */
+	override getSize(): number | undefined {
+		if (this.items.length === 0) return undefined;
+		const weighted = this.items.reduce((sum, item) => {
+			const count = item.type === "Spray" ? item.particleCount : item.type === "Comet" && item.bigHead ? 5 : 1;
+			return sum + count * item.speed / 8;
+		}, 0);
+		return Math.min(6, Math.sqrt(weighted) / 5.7);
+	}
+
 	override getDuration(): number {
 		return this.items.reduce((duration, item) => {
 			if (item.type === "Load") {

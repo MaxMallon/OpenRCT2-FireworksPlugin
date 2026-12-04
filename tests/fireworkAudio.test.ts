@@ -68,7 +68,8 @@ describe("sound tiers", () => {
 		expect(tierOf(burstLevel(4))).toBe(SoundTier.Large);
 		expect(tierOf(burstLevel(5))).toBe(SoundTier.Huge);
 		expect(tierOf(burstLevel(5.5))).toBe(SoundTier.Huge);
-		expect(tierOf(burstLevel(6))).toBe(SoundTier.Biggest);
+		expect(tierOf(burstLevel(6))).toBe(SoundTier.Huge);
+		expect(tierOf(burstLevel(6.2))).toBe(SoundTier.Biggest);
 		expect(tierOf(burstLevel(10))).toBe(SoundTier.Biggest);
 	});
 
@@ -192,7 +193,7 @@ describe("playing", () => {
 
 		// Mid variants: launchSmall1 -> 2, burstHuge1 -> 5.
 		// The launch is in the middle of Small, the burst near the big end of Huge; random 0 takes 0.04 off both.
-		expect(game.played).toEqual([{ id: 2, position: at, rate: 0.96 }, { id: 5, position: at, rate: expect.closeTo(0.8864, 4) }]);
+		expect(game.played).toEqual([{ id: 2, position: at, rate: 0.96 }, { id: 5, position: at, rate: expect.closeTo(0.92706, 4) }]);
 	});
 
 	it("plays a crackle sized like a burst, once for all crackles starting in the same tick", () => {
