@@ -53,8 +53,8 @@ const launchSitesPage: TutorialPage = [
      "the unfollow button will detach the launch site from the entity. When you",
      "do follow an entity, the coordinates can be set to be relative to the entity,",
      "such as '20 units above'."],
-    ["A launch site on an entity also turns and tilts along with it, so fireworks",
-     "fired from a ride vehicle go the way the vehicle is pointing."]
+    ["A launch site on a peep also turns along with it, so fireworks fired from it",
+     "go the way the peep is facing."]
 ];
 
 const loadsPage: TutorialPage = [
