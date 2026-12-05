@@ -1,11 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ReceiveSoundsArgs, SoundPackHost, SoundPackLoader } from "../src/audio/soundPackLoader";
-import { base64ToBytes, readSamples, readWavLayout } from "../src/audio/wav";
-import { makeWav } from "./wavFixtures";
 
-/** A short .wav with a lot of high frequencies, so its muffled variants are clearly quieter. */
-const wav = makeWav(Array.from({ length: 2000 }, (_, index) => (index % 2 === 0 ? 10000 : -10000))).toString("base64");
-const notAWav = Buffer.from("not a wav").toString("base64");
+/** A sound with its Mid and Far variants, as the build bundles them. */
+const wav = ["near", "mid", "far"];
 
 type TestHost = SoundPackHost & {
 	loaded: string[];
@@ -17,7 +14,7 @@ type TestHost = SoundPackHost & {
 	runFrames(): void;
 };
 
-function host(sounds: { name: string; data: string }[], firstHandle = 10, step = 1): TestHost {
+function host(sounds: { name: string; data: string[] }[], firstHandle = 10, step = 1): TestHost {
 	const test: TestHost = {
 		loaded: [], sent: [], progress: [], paused: false, pending: [],
 		sounds: () => sounds,
@@ -38,14 +35,8 @@ function host(sounds: { name: string; data: string }[], firstHandle = 10, step =
 	return test;
 }
 
-function loudness(base64: string): number {
-	const bytes = base64ToBytes(base64);
-	const samples = readSamples(bytes, readWavLayout(bytes)!);
-	return Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length);
-}
-
 describe("the Fireworks Sounds plugin", () => {
-	it("pauses the game and has the loading window drawn before it makes the variants", () => {
+	it("pauses the game and has the loading window drawn before it loads the sounds", () => {
 		const game = host([{ name: "burstLarge1", data: wav }, { name: "launchSmall1", data: wav }]);
 		const loader = new SoundPackLoader(game);
 
@@ -60,23 +51,12 @@ describe("the Fireworks Sounds plugin", () => {
 		expect(game.sent).toEqual([{ firstHandle: 10, count: 6 }]);
 	});
 
-	it("loads every sound as it is, then its muffled Mid and Far variants, the Far one no quieter than the Mid one", () => {
-		const game = host([{ name: "burstLarge1", data: wav }]);
+	it("loads every sound as it is, then its Mid and Far variants", () => {
+		const game = host([{ name: "burstLarge1", data: wav }, { name: "launchSmall1", data: ["near2", "mid2", "far2"] }]);
 		new SoundPackLoader(game).request();
 		game.runFrames();
 
-		expect(game.loaded).toHaveLength(3);
-		expect(game.loaded[0]).toBe(wav);
-		expect(loudness(game.loaded[1])).toBeLessThan(loudness(wav) / 2);
-		expect(loudness(game.loaded[2])).toBeCloseTo(loudness(game.loaded[1]), 0);
-	});
-
-	it("uses a sound that cannot be filtered as its own variants", () => {
-		const game = host([{ name: "launchSmall1", data: notAWav }]);
-		new SoundPackLoader(game).request();
-		game.runFrames();
-
-		expect(game.loaded).toEqual([notAWav, notAWav, notAWav]);
+		expect(game.loaded).toEqual(["near", "mid", "far", "near2", "mid2", "far2"]);
 	});
 
 	it("loads only once, and sends the same handles when asked again, as for another park", () => {

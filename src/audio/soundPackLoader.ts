@@ -1,4 +1,3 @@
-import { lowpassWavVariants } from "./lowpass";
 import { handlesPerSound } from "./sounds";
 
 /** The custom game action the Fireworks plugin calls to ask the Fireworks Sounds plugin for its sounds. */
@@ -12,13 +11,10 @@ export interface ReceiveSoundsArgs {
 	count: number;
 }
 
-/** Cutoff frequencies in Hz of the lowpass that makes the Mid and Far variants: the further away, the more muffled. */
-export const variantCutoffs = [4000, 1500];
-
 /** What the loader needs from the game; tests replace it. */
 export interface SoundPackHost {
-	/** The names of the sounds with their base64 .wav, in the order they are loaded. */
-	sounds(): { name: string; data: string }[];
+	/** The names of the sounds with the base64 .wav of the sound and of its Mid and Far variants, in the order they are loaded. */
+	sounds(): { name: string; data: string[] }[];
 	loadSound(base64Wav: string): number;
 	/** Runs the function on a later frame, outside whatever runs now. */
 	later(run: () => void): void;
@@ -35,8 +31,8 @@ export interface SoundPackHost {
 
 /**
  * Loads the sounds once, for as long as the game runs, and hands them to the Fireworks plugin when it asks. The first
- * time it pauses the game, shows a window, makes the muffled variants (which takes seconds), and loads everything in
- * one go, so the handles follow one another.
+ * time it pauses the game, shows a window, and loads every sound and its variants in one go, so the handles follow one
+ * another.
  */
 export class SoundPackLoader {
 	private handles: ReceiveSoundsArgs | undefined;
@@ -61,16 +57,11 @@ export class SoundPackLoader {
 		const wasPaused = this.host.isPaused();
 		this.host.setPaused(true);
 		this.host.showLoading();
-		// The game draws nothing while the variants are made, so the window has to be on screen first
+		// The game draws nothing while the sounds load, so the window has to be on screen first
 		this.host.afterDraw(() => {
 			const started = this.host.now();
 			const sounds = this.host.sounds();
-			const variants = sounds.map(sound => {
-				// A file that cannot be filtered is used as itself for its variants, so every sound has the same number of handles
-				const muffled = lowpassWavVariants(sound.data, variantCutoffs) ?? variantCutoffs.map(() => sound.data);
-				return [sound.data, ...muffled];
-			});
-			this.handles = this.loadAll(variants);
+			this.handles = this.loadAll(sounds.map(sound => sound.data));
 			this.loading = false;
 			this.host.closeLoading();
 			this.host.setPaused(wasPaused);

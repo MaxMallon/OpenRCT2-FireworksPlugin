@@ -1,6 +1,9 @@
-/** Made at build time by the assetMonikers plugin in rollup.config.js: SoundMoniker name -> base64 .wav. */
+/**
+ * Made at build time by the assetMonikers plugin in rollup.config.js: SoundMoniker name -> base64 .wav of the sound as
+ * it is (Near), then of its muffled Mid and Far variants, made by tools/soundVariants.mjs.
+ */
 declare module "virtual:sounds" {
-	const sounds: Record<string, string>;
+	const sounds: Record<string, string[]>;
 	export default sounds;
 }
 

@@ -6,6 +6,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { homedir } from "node:os";
 import { promisify } from "node:util";
+import { muffledVariants } from "./tools/soundVariants.mjs";
 
 
 const options =
@@ -66,12 +67,13 @@ async function getOutput(filename)
  * Provides a virtual module (ex. "virtual:images"): an object with, for every name in an
  * enum (ex. ImageMoniker in src/img/images.ts), the base64 of the file <name><extension>
  * found anywhere under the folder. The build fails when a name has no file or more than
- * one, or when `check` returns an error message for a file.
+ * one, or when `check` returns an error message for a file. With `variants`, every name has a list instead: the base64
+ * of the file, then of each file `variants` makes from it.
  * @param {{ moduleId: string, folder: string, enumFile: string, enumName: string, extension: string,
- *   check?: (data: Buffer) => string | undefined }} options
+ *   check?: (data: Buffer) => string | undefined, variants?: (data: Buffer) => Buffer[] }} options
  * @returns {import("rollup").Plugin}
  */
-function assetMonikers({ moduleId, folder, enumFile, enumName, extension, check })
+function assetMonikers({ moduleId, folder, enumFile, enumName, extension, check, variants })
 {
 	const resolvedId = "\0" + moduleId;
 	const dir = path.resolve(folder);
@@ -117,7 +119,7 @@ function assetMonikers({ moduleId, folder, enumFile, enumName, extension, check 
 				{
 					this.error(`${matches[0]}: ${problem}`);
 				}
-				assets[name] = data.toString("base64");
+				assets[name] = variants ? [data, ...variants(data)].map(file => file.toString("base64")) : data.toString("base64");
 			}
 			return `export default ${JSON.stringify(assets)};`;
 		}
@@ -181,7 +183,7 @@ async function pluginConfig(input, filename, name)
 		treeshake: "smallest",
 		plugins: [
 			assetMonikers({ moduleId: "virtual:images", folder: "src/img", enumFile: "images.ts", enumName: "ImageMoniker", extension: ".png" }),
-			assetMonikers({ moduleId: "virtual:sounds", folder: "src/audio", enumFile: "sounds.ts", enumName: "SoundMoniker", extension: ".wav", check: checkWav }),
+			assetMonikers({ moduleId: "virtual:sounds", folder: "src/audio", enumFile: "sounds.ts", enumName: "SoundMoniker", extension: ".wav", check: checkWav, variants: muffledVariants }),
 			resolve(),
 			typescript(),
 			terser({
