@@ -38,13 +38,30 @@ OpenRCT2 0.5.8 brings three changes that make a big difference for fireworks:
 - Crackles and spray mines can have their colours overridden too.
 - The overrides window has column headers, fits its height to what it shows, and has a `?` button for help.
 
+### Fans
+
+Comet fans and spray fans are reworked and share one set of settings. A fan used to be a number of shots launched at once from one point; now it is launched as a sequence:
+
+- **Launch Sites**: fire every shot from one launch site, from **Offsets** (virtual sites spread out in a line along the fan), or from **Multi-site**, a list of launch sites ordered left to right, each firing one shot.
+- **Fan Azimuth** and **Fan Tilt** point the centre of the fan like a single shot, and **Fan Orientation** turns the plane the fan spreads out in. **Fan Angle** 0 gives parallel shots.
+- **Invert fan** makes the outer shots point towards the centre.
+- **Fire Order**: left to right, right to left, from the middle outwards, from the outside in, or random, with a **Delay** between firings (0 fires everything at once).
+- **Profile**: the shape drawn by the tops of the shots, flat, concave, convex, or rising to the left or right, picked with picture buttons, and a **Profile Depth** for how much height the lowest shots lose. Non-convex profiles can be used up to a fan angle of 30 degrees.
+- Comet fans have a **Trail Length**.
+- The spray fan has a **Vertical Spread** and up to 100 particles per spray (was 50).
+
+### Bursts
+
+- Sphere, star and flying fish bursts can be turned with **Tilt** and **Azimuth**, or a **Random Angle** for every burst.
+- The spray burst has an **Angle** for how wide each spray is, and a **Vertical Spread** for how much the spray speeds vary.
+- Comets have a **Trail Length**: comet mines, comet fans, and the comets of palms and rings.
+- Effect colours can be marked **Overrideable**, with a **Pull From** number for which override colour they take in a sequence.
+- The Shell of Shells has an **Average Delay** for when its sub shells pop.
+- Each phase of a fountain sprays in its own direction.
+
 ### Shells and effects
 
 - Shells have a **Trail Length**, and **Load Tilt** and **Load Azimuth** to turn the main load, with a random option.
-- Sphere, star, palm and flying fish effects, and fountain phases, can be turned with their own angles.
-- Comet fans and spray fans share one set of settings: launch modes (one site, offsets, several sites), fire orders, and the profile picked with picture buttons. Non-convex profiles are allowed up to a fan angle of 30 degrees.
-- The spray fan has a **Vertical Spread** and up to 100 particles per spray.
-- The Shell of Shells has an **Average Delay** for when its sub shells pop.
 - A launch site that follows a peep turns with it, so its fireworks go the way the peep is facing.
 - Ground Effects are now called Support Effects.
 
