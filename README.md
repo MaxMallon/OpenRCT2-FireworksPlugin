@@ -11,7 +11,9 @@ The plugin is currently single-player only. Multiplayer support is not technical
 ## Features
 
 - Create aerial and ground-based fireworks for sequences and shows.
-- Fifteen different base effects, all highly customizable
+- Twenty-one different base effects, all highly customizable
+- Firework sounds that follow the size of the firework, and sound muffled when zoomed out.
+- Reuse fireworks in other colours and from other launch sites with sequence entry overrides.
 - Combine effects into larger fireworks with controls for shape, size, trajectory, and colour.
 - Build reusable sequences, including sequences nested inside other sequences.
 - Schedule shows by date or at repeating daily, weekly, monthly, or timed intervals.
@@ -28,18 +30,20 @@ The plugin is currently single-player only. Multiplayer support is not technical
 
 ## Download
 ### Plugin
-Download the plugin from here: [Fireworks_Plugin.js](/dist/Fireworks_Plugin.js), and its sounds from here: [Fireworks_Sounds.js](/dist/Fireworks_Sounds.js)
+Download `Fireworks_Plugin.js` and its sounds, `Fireworks_Sounds.js`, from the [latest release](https://github.com/MaxMallon/OpenRCT2-FireworksPlugin/releases/latest): under **Assets**, click a file to download it.
+
+See the [changelog](CHANGELOG.md) for what is new.
 
 ### Showcase Park
 I made a little park to showcase some of the plugin's capabilities. Use it as inspiration!
 
-Download the showcase park here: [Fireworks_Plugin_Showcase.park](/dist/Fireworks_Plugin_Showcase.park)
+Download `Fireworks_Plugin_Showcase.park` from the [latest release](https://github.com/MaxMallon/OpenRCT2-FireworksPlugin/releases/latest) as well.
 
 
 
 ## Installation
 
-1. Make sure OpenRCT2 is up to date. The plugin requires the minimum OpenRCT2 version of 0.5.6 (which at the time of writing this isn't released yet, so the latest development version).
+1. Make sure OpenRCT2 is up to date. The plugin requires OpenRCT2 0.5.8 or newer.
 2. Download the `Fireworks_Plugin.js` and `Fireworks_Sounds.js` plugin files from the [latest release](https://github.com/MaxMallon/OpenRCT2-FireworksPlugin/releases). `Fireworks_Sounds.js` holds the sounds; without it the fireworks are silent.
 3. Copy both files into the `plugin` folder in your [OpenRCT2 user directory](#openrct2-user-directory).
 4. Start OpenRCT2 and open a scenario or saved park.
@@ -91,13 +95,14 @@ A shell launches a load from a launch site. Every shell needs a main load and a 
 
 Shell settings include:
 
-- Trail colour, thickness, and density.
+- Trail colour, thickness, density, and length.
 - Shell colour and head type.
-- Tilt and azimuth for angled launches.
+- Trajectory tilt and azimuth for angled launches.
 - Launch height and delay before the main load is triggered.
 - Random variation for the launch trajectory.
+- Load tilt and azimuth to turn the main load, or a random angle for every shot.
 
-Tilt is the angle away from straight up, while azimuth controls the direction around the map. Height controls how long the shell takes to reach its highest point, and delay controls how long it waits before triggering the main load. These values are normally kept synchronized, but they can be separated when a particular effect needs different launch and burst timing. The preset launch buttons provide a quick starting point and do not change the shell's loads.
+Trajectory tilt is the angle away from straight up, while trajectory azimuth controls the direction around the map. Load tilt and azimuth turn the main load as it bursts, so a ring or a palm can face another way than straight up; with **Ran.** checked, every shot turns its load at random. Height controls how long the shell takes to reach its highest point, and delay controls how long it waits before triggering the main load. These values are normally kept synchronized, but they can be separated when a particular effect needs different launch and burst timing. The preset launch buttons provide a quick starting point and do not change the shell's loads.
 
 ![Woah so many settings](readme_img/tab_shell.png "Shells")
 
@@ -120,6 +125,16 @@ The time and delay locks control how existing items move when something is inser
 
 Because a sequence has a duration, an item added after a nested sequence can be placed after the start or after the end of that nested sequence. Use the expanded view to inspect the complete sequence tree when needed, although editing is usually clearer in the collapsed view.
 
+#### Overrides
+
+Every entry in a sequence can override some settings of the shell or support effect it fires, so one firework can be reused in other colours and from other launch sites. Select an entry and press **Entry Overrides**:
+
+- **Override Site** fires the entry from another launch site.
+- **Colour overrides** replace the colours of its effects. In manual mode there are ten numbered colours: tick **Override enabled** for the ones to use, and set an effect colour's **Pull From** number to the colour it should take. In colour sequence mode the colours come from a colour sequence instead. Press **Set Colours** to apply them to the entry.
+- **Double override**: when an entry is in a sequence that is itself used inside a higher sequence, its colour can be pulled from the colour overrides set on that sequence there, by the number next to the checkmark. That way one sub-sequence can be reused in different colours. If nothing is set higher up, the entry's own colour is used.
+
+The `?` button in the overrides window explains this again.
+
 ![You should make a fibonici firework sequence](readme_img/tab_sequence.png "Sequences")
 
 ### Shows
@@ -138,6 +153,11 @@ The configuration tab contains tools and settings that apply to the editor as a 
 
 
 Use the import and export controls to move your fireworks data between parks. This is useful for reusing effects, loads, shells, sequences, shows, and colour sequences. Launch sites are tied to the map and do not transfer meaningfully between parks, so imported launch sites may appear underground or in the air and should be repositioned.
+
+Two settings apply to every park:
+
+- **Firework volume** sets how loud the firework sounds play, from 0 (silent) to 100.
+- **Ducks fly away from fireworks**: ducks near a firework fly off when they hear it, from further away the louder it is.
 
 The configuration tab also has the **Tutorial** button. It opens the in-game tutorial again whenever you need a reminder about a tab or workflow, even after the tutorial's automatic first opening.
 
@@ -161,10 +181,6 @@ Palette mode can be controlled manually from the configuration tab. In automatic
 ![Ofc it's matrix colours, why even ask](readme_img/win_debugger.png "Debugger")
 
 ## FAQ
-
-### I cannot see any effects. What is wrong?
-
-You may be zoomed too far out. Particles are visible only on the lower three zoom levels.
 
 ### Why are parts of my effects missing?
 
