@@ -416,7 +416,7 @@ export function restorePlayersFromSnapshot(playback: PlaybackState): void {
 			if (typeof e?.particleId !== "number" || e.particleId < 0) continue;
 			const entity = map.getEntity(e.particleId);
 			if (!entity) {
-				console.log(`Fireworks: the load "${e.loadName || "(inline)"}" of a shell saved in the air does not burst: its particle ${e.particleId} is not in the loaded park`);
+				// console.log(`Fireworks: the load "${e.loadName || "(inline)"}" of a shell saved in the air does not burst: its particle ${e.particleId} is not in the loaded park`);
 				continue;
 			}
 			const runtimeLoad = e.runtimeLoad ? Load.fromParkData(e.runtimeLoad, decodeEffect) : undefined;
@@ -544,21 +544,20 @@ export function fireEffects(effects: Effect[], posOri: CoordsXYZ, velocity: Coor
 	});
 }
 
-function logDroppedBurst(shellLoad: ShellLoad, reason: string): void {
-	console.log(`Fireworks: the load "${shellLoad.loadName || "(inline)"}" of a shell in the air does not burst: ${reason}`);
-}
+// function logDroppedBurst(shellLoad: ShellLoad, reason: string): void {
+// 	console.log(`Fireworks: the load "${shellLoad.loadName || "(inline)"}" of a shell in the air does not burst: ${reason}`);
+// }
 
 function explodeShellLoad(shellLoad: ShellLoad): void {
 	// Without its head particle the shell has no position to burst at, so the load is dropped.
 	const particle = shellLoad.particle;
-	const particleId = particle?.id;
 	if (!isParticleInGame(particle)) {
-		logDroppedBurst(shellLoad, `its particle ${particleId ?? "(none)"} is gone`);
+		// logDroppedBurst(shellLoad, `its particle ${particle?.id ?? "(none)"} is gone`);
 		return;
 	}
 	const load = shellLoad.runtimeLoad ?? persistent.loadMap.get(shellLoad.loadName);
 	if (!load) {
-		logDroppedBurst(shellLoad, "there is no load of that name");
+		// logDroppedBurst(shellLoad, "there is no load of that name");
 		return;
 	}
 	const velocity = particle.acceleration;

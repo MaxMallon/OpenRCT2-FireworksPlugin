@@ -88,7 +88,7 @@ export class LoadColours extends PersistentDataObject
 			return this.colourList[index].colour;
 		}
 
-		console.log(`LoadColours: missing colour key '${name}', using Colour.Invisible.`);
+		// console.log(`LoadColours: missing colour key '${name}', using Colour.Invisible.`);
 		return Colour.Invisible;
 	}
 

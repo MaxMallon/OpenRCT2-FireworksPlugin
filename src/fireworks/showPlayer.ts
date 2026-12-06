@@ -450,7 +450,10 @@ export function StartShowSequence(show: Show): void
 
     const { sequence } = show;
     const seq = persistent.sequenceMap.get(sequence);
-    if (!seq) { console.log("[StartShowSequence] sequence not found:", sequence); return; }
+    if (!seq) {
+        // console.log("[StartShowSequence] sequence not found:", sequence);
+        return;
+    }
     const startTick = persistent.effectTick;
     persistent.setInterruptWhenTooManyParticles(show.interruptWhenTooManyParticles);
     const seqClone  = cloneSequence(seq);

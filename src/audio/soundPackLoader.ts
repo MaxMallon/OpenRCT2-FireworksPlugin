@@ -59,13 +59,13 @@ export class SoundPackLoader {
 		this.host.showLoading();
 		// The game draws nothing while the sounds load, so the window has to be on screen first
 		this.host.afterDraw(() => {
-			const started = this.host.now();
+			// const started = this.host.now();
 			const sounds = this.host.sounds();
 			this.handles = this.loadAll(sounds.map(sound => sound.data));
 			this.loading = false;
 			this.host.closeLoading();
 			this.host.setPaused(wasPaused);
-			this.host.log(`Fireworks Sounds: loaded ${sounds.length} sound${sounds.length === 1 ? "" : "s"} in ${this.host.now() - started} ms`);
+			// this.host.log(`Fireworks Sounds: loaded ${sounds.length} sound${sounds.length === 1 ? "" : "s"} in ${this.host.now() - started} ms`);
 			this.host.send(this.handles);
 		});
 	}
