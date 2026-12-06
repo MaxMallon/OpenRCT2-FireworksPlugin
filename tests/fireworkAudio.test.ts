@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { awayOrientation, burstLevel, duckRangeTiles, fountainDuckRangeTiles, FireworkAudio, FireworkSoundEvent, fountainFullHeight, fullVolume, launchLevel, playbackRate, smallLaunchLevel, SoundTier, tierOf, ZoomBand, zoomBand } from "../src/audio/fireworkAudio";
+import { awayOrientation, burstLevel, duckRangeTiles, fountainDuckRangeTiles, FireworkAudio, FireworkSoundEvent, fountainFullHeight, fullVolume, launchLevel, playbackRate, smallLaunchLevel, SoundTier, tierOf, volumeGain, ZoomBand, zoomBand } from "../src/audio/fireworkAudio";
 
 const state = vi.hoisted(() => ({ names: [] as string[], scaring: true, volume: 100 }));
 
@@ -263,10 +263,18 @@ describe("playing", () => {
 		expect(game.loudness[2]).toEqual({ copies: 1, volume: fullVolume });
 	});
 
+	it("turns the firework volume down in decibels: a tenth at 50, about a hundredth at 1, silent at 0", () => {
+		expect(volumeGain(100)).toBe(1);
+		expect(volumeGain(75)).toBeCloseTo(0.3162);
+		expect(volumeGain(50)).toBeCloseTo(0.1);
+		expect(volumeGain(1)).toBeCloseTo(0.0105);
+		expect(volumeGain(0)).toBe(0);
+	});
+
 	it("plays fewer copies, and the rest as volume, with the firework volume turned down, and nothing at 0", () => {
 		const game = output(["burstHuge1", "rocketLaunch1"]);
 		const audio = prepared();
-		state.volume = 50;
+		state.volume = 75;
 
 		audio.playShellBurst(6, at);
 		audio.playRocketLaunch(at);
@@ -274,8 +282,11 @@ describe("playing", () => {
 		audio.playShellBurst(6, at);
 
 		expect(game.loudness.length).toBe(2);
-		expect(game.loudness[0].copies * game.loudness[0].volume).toBeCloseTo(fullVolume * 10 / 2);
-		expect(game.loudness[1]).toEqual({ copies: 1, volume: fullVolume / 2 });
+		expect(game.loudness[0].copies).toBe(3);
+		expect(game.loudness[0].copies * game.loudness[0].volume).toBeCloseTo(fullVolume * 10 * volumeGain(75));
+		// On its last copy a sound plays below volume 1, the most the game plays it at near the view
+		expect(game.loudness[1].copies).toBe(1);
+		expect(game.loudness[1].volume).toBeCloseTo(volumeGain(75));
 	});
 
 	it("plays a rocket's launch once and a screamer's whistle twice, at full volume", () => {

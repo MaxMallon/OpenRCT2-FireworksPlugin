@@ -100,6 +100,14 @@ const loudestLevel = tiers.indexOf(SoundTier.Biggest);
 export const defaultMaxAmpCopies = 10;
 /** The highest volume the game takes: 4 times normal, which only boosts sounds the game made quieter by distance. */
 export const fullVolume = 4;
+/** How many decibels quieter the Firework volume setting makes the sounds at 1 than at 100; at 0 they are silent. */
+const volumeRangeDb = 40;
+
+/** The share of their loudness the sounds play at with the Firework volume setting (0 to 100): the same step in decibels for every step, ex. a tenth at 50. */
+export function volumeGain(setting: number): number {
+	return setting <= 0 ? 0 : Math.pow(10, volumeRangeDb / 20 * (Math.min(100, setting) / 100 - 1));
+}
+
 /** The Max Height of a fountain that plays its sound at full volume: the top of its range. */
 export const fountainFullHeight = 65;
 
@@ -319,13 +327,15 @@ export class FireworkAudio {
 		const id = this.pickSound(event, tierOf(level), zoomBand(zoom));
 		if (id === undefined) return;
 		const rate = playbackRate(level, Math.random());
-		// The game's volume only goes so far, so louder sounds are played several times at once. The Firework Volume
-		// setting plays fewer copies, and the rest of it as volume.
-		const wanted = loudness.copies * getFireworkVolume() / 100;
+		// The game's volume only goes so far, so louder sounds are played several times at once. The Firework volume
+		// setting plays fewer copies, and the rest of it as volume. Near the view the game caps a sound at volume 1, so
+		// on its last copy a sound only gets quieter there below 1; it then loses the boost that lifts far sounds.
+		const wanted = loudness.copies * volumeGain(getFireworkVolume());
 		if (wanted <= 0) return;
 		const copies = Math.max(1, Math.round(wanted));
+		const volume = wanted < 1 ? Math.min(1, loudness.volume) * wanted : loudness.volume * wanted / copies;
 		for (let copy = 0; copy < copies; copy++) {
-			audio.playSound(id, position, rate, loudness.volume * wanted / copies);
+			audio.playSound(id, position, rate, volume);
 		}
 	}
 
