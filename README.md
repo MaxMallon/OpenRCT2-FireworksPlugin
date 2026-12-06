@@ -64,7 +64,7 @@ In **play mode**, the editor is replaced by the show-playing window. This window
 
 This distinction matters when opening somebody else's park. If the park was saved while a fireworks show programme was active, it will open in play mode and you will not see the editor. Stop the show programme from the show-playing window first; once the programme has stopped, the editor will be available again. Parks can still be opened safely by players who do not have the plugin, but the fireworks will not run for them.
 
-When creating a show from scratch, work through the editor from left to right. The tabs follow the order in which you will usually build a show: define where fireworks launch, create the effects, combine them into shells and ground effects, arrange those items in sequences, and finally schedule the sequences as shows.
+When creating a show from scratch, work through the editor from left to right. The tabs follow the order in which you will usually build a show: define where fireworks launch, create the effects, combine them into shells and support effects, arrange those items in sequences, and finally schedule the sequences as shows.
 
 ### Launch Sites
 
@@ -106,18 +106,18 @@ Trajectory tilt is the angle away from straight up, while trajectory azimuth con
 
 ![Woah so many settings](readme_img/tab_shell.png "Shells")
 
-### Ground Effects
+### Support Effects
 
-Ground effects are fired directly from a launch site rather than into the sky. They are useful for supporting a show with effects at ground level, and are configured in much the same way as loads and shells: create a named item, add effects, test it, and remove unwanted effects when needed.
+Support effects are fired straight from a launch site instead of being carried up in a shell. They are useful for supporting a show from the ground, and are configured in much the same way as loads and shells: create a named item, add effects, test it, and remove unwanted effects when needed.
 
-The available ground effects differ from the effects used in loads because they are designed for ground-level use. Some emit continuously for a period of time instead of ending after one burst.
+The available support effects differ from the effects used in loads because they start from the launch site itself. Some emit continuously for a period of time instead of ending after one burst.
 
 
-![This plugin is grounded in reality](readme_img/tab_groundeffect.png "Ground Effects")
+![This plugin is grounded in reality](readme_img/tab_groundeffect.png "Support Effects")
 
 ### Sequences
 
-A sequence is a timed list of shells and ground effects. Start by adding an item, then add later items either at an absolute time or after another item with a specified delay. Time values accept combinations such as `2m30s20t`, where `t` is a game tick. For example, `60t` equels 1.5 seconds and `1m` is one minute.
+A sequence is a timed list of shells and support effects. Start by adding an item, then add later items either at an absolute time or after another item with a specified delay. Time values accept combinations such as `2m30s20t`, where `t` is a game tick. For example, `60t` equels 1.5 seconds and `1m` is one minute.
 
 Sequences can contain other sequences, which makes it possible to build and reuse sections of a show. A sequence cannot contain itself. When adding an item, the index controls which existing item it follows; leaving the index empty adds it after the last item.
 
