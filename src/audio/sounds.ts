@@ -48,6 +48,7 @@ export enum SoundMoniker {
     "crackleSmall1",
     "crackleMedium1",
     "crackleLarge1",
+    "crackleHuge1",
     "rocketLaunch1",
     "rocketLaunch2",
     "screamer1",
