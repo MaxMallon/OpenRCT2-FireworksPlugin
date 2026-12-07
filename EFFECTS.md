@@ -170,12 +170,9 @@ In Multi-site mode the site list has a dropdown of all launch sites, **Add** to 
 
 A symmetrical sphere of particles.
 
-**Used in:** Loads. Can be a Rocket payload (size limit M).
+**Also Used in:** Rocket payload (size limit M).
 
-<!-- Screenshot: replace this block with the image once it exists.
-![Sphere](readme_img/effects/sphere.png "Sphere")
--->
-> **Screenshot placeholder:** `readme_img/effects/sphere.png`
+![Sphere](readme_img/effects/effectSphere.gif "Sphere")
 
 ### Settings
 
@@ -220,21 +217,15 @@ Every particle has two colours. In the patterns below the pickers come in pairs 
 | blinking-uniform-6zones | A blinking sphere of six zones, like a die. | Base Colour, Colour 1–6 |
 | colour-sequence-layered | The colours of the sequence are arranged in layers from one pole to the other. | Colour Sequence |
 
-### Notes
-
-- In the patterns other than the blinking ones, a particle is only created when neither of its two colours is invisible.
 
 <a id="star"></a>
 ## <img src="src/img/effects/effectStar.png" width="32" alt=""> Star
 
 A symmetrical star with spikes of particles coming from a middle point.
 
-**Used in:** Loads. Can be a Rocket payload (size limit M).
+**Also Used in:** Rocket payload (size limit M).
 
-<!-- Screenshot: replace this block with the image once it exists.
-![Star](readme_img/effects/star.png "Star")
--->
-> **Screenshot placeholder:** `readme_img/effects/star.png`
+![Star](readme_img/effects/effectStar.gif "Star")
 
 ### Settings
 
@@ -279,21 +270,15 @@ Every particle has two colours, so the pickers come in pairs.
 | colour-sequence-gumball | The colours of the sequence run along every spike from the inside out. | Colour Sequence |
 | colour-sequence-layered | The colours of the sequence are arranged in layers from one pole to the other. | Colour Sequence |
 
-### Notes
-
-- A particle is only created when neither of its two colours is invisible.
 
 <a id="ring"></a>
 ## <img src="src/img/effects/effectRing.png" width="32" alt=""> Ring
 
 A ring of clumps of particles, possibly with a trail, and possibly bursting at the end.
 
-**Used in:** Loads. Can be a Rocket payload (size limit M).
+**Also Used in:** Rocket payload (size limit M).
 
-<!-- Screenshot: replace this block with the image once it exists.
-![Ring](readme_img/effects/ring.png "Ring")
--->
-> **Screenshot placeholder:** `readme_img/effects/ring.png`
+![Ring](readme_img/effects/effectRing.gif "Ring")
 
 ### Settings
 
@@ -343,12 +328,9 @@ Trail 1 and Trail 2 are shown with every pattern; they are the two colours of th
 
 A cluster of comets fired outward, arcing down like the drooping leaves of a palm tree.
 
-**Used in:** Loads. Can be a Rocket payload (size limit S).
+**Also Used in:** Rocket payload (size limit S).
 
-<!-- Screenshot: replace this block with the image once it exists.
-![Palm](readme_img/effects/palm.png "Palm")
--->
-> **Screenshot placeholder:** `readme_img/effects/palm.png`
+![Palm](readme_img/effects/effectPalm.gif "Palm")
 
 ### Settings
 
@@ -395,12 +377,9 @@ A colour set is a head colour, two trail colours and the colour of the crackle.
 
 Sprays of various colours are launched outwards from a central point.
 
-**Used in:** Loads. Can be a Rocket payload (size limit S).
+**Also Used in:** Rocket payload (size limit S).
 
-<!-- Screenshot: replace this block with the image once it exists.
-![Spray Burst](readme_img/effects/spray-burst.png "Spray Burst")
--->
-> **Screenshot placeholder:** `readme_img/effects/spray-burst.png`
+![Spray Burst](readme_img/effects/effectBurst.gif "Spray Burst")
 
 ### Settings
 
@@ -434,12 +413,8 @@ The presets write Density, Size and Extra Longevity.
 
 A shell containing smaller shells. The smaller shells are shot outwards and each explodes its own burst.
 
-**Used in:** Loads.
 
-<!-- Screenshot: replace this block with the image once it exists.
-![Shell of Shells](readme_img/effects/shell-of-shells.png "Shell of Shells")
--->
-> **Screenshot placeholder:** `readme_img/effects/shell-of-shells.png`
+![Shell of Shells](readme_img/effects/effectShellOfShells.gif "Shell of Shells")
 
 ### Settings
 
@@ -461,7 +436,7 @@ With **custom-load** a **Custom Loads** box is added:
 | Setting | Range | Default | What it does |
 | --- | --- | --- | --- |
 | Load list | up to 4 loads | empty | The saved loads the sub shells carry. Each sub shell takes one of them at random. |
-| Add Load | – | – | Opens a list of saved loads, with a search field that matches the start of the name. Clicking a load adds it. |
+| Add Load | – | – | Opens a list of saved loads, with a search field that matches anywhere in the name. Clicking a load adds it. |
 | Remove Load | – | – | Removes the selected load from the list. |
 
 ### Size presets
@@ -500,12 +475,9 @@ The **Loads** dropdown takes the place of a colour pattern.
 
 A tiny burst of a handful of particles, suitable as a secondary pop or for small-scale fireworks.
 
-**Used in:** Loads. Can be a Rocket payload (no size limit).
+**Also Used in:** Rocket payload. Bursting of rings. Crackle in Fountains.
 
-<!-- Screenshot: replace this block with the image once it exists.
-![Micro Burst](readme_img/effects/micro-burst.png "Micro Burst")
--->
-> **Screenshot placeholder:** `readme_img/effects/micro-burst.png`
+![Micro Burst](readme_img/effects/effectMicroBurst.gif "Micro Burst")
 
 ### Settings
 
@@ -521,12 +493,9 @@ A tiny burst of a handful of particles, suitable as a secondary pop or for small
 
 A short burst of crackling particles popping in and out.
 
-**Used in:** Loads. Can be a Rocket payload (size limit M).
+**Also Used in:** Rocket payload (size limit M). Bursting of palms, rings, and batteries.
 
-<!-- Screenshot: replace this block with the image once it exists.
-![Crackle](readme_img/effects/crackle.png "Crackle")
--->
-> **Screenshot placeholder:** `readme_img/effects/crackle.png`
+![Crackle](readme_img/effects/effectCrackle.gif "Crackle")
 
 ### Settings
 
@@ -557,12 +526,9 @@ The presets write Size and a longevity value that has no field of its own. The c
 
 A burst of headless comets that starts off much like a palm, until the heads suddenly light up and the comets propel themselves in random directions, like a school of fish darting off.
 
-**Used in:** Loads. Can be a Rocket payload (size limit S).
+**Also Used in:** Rocket payload (size limit S).
 
-<!-- Screenshot: replace this block with the image once it exists.
-![Flying Fish](readme_img/effects/flying-fish.png "Flying Fish")
--->
-> **Screenshot placeholder:** `readme_img/effects/flying-fish.png`
+![Flying Fish](readme_img/effects/effectFlyingFish.gif "Flying Fish")
 
 ### Settings
 
@@ -606,12 +572,9 @@ Trail Colour is shown with every pattern; it is the colour of the trails the fis
 
 Two inverted half-spheres joined pole to pole at the origin.
 
-**Used in:** Loads. Can be a Rocket payload (size limit M).
+**Also Used in:**Rocket payload (size limit M).
 
-<!-- Screenshot: replace this block with the image once it exists.
-![Diabolo](readme_img/effects/diabolo.png "Diabolo")
--->
-> **Screenshot placeholder:** `readme_img/effects/diabolo.png`
+![Diabolo](readme_img/effects/effectDiabolo.gif "Diabolo")
 
 ### Settings
 
@@ -656,21 +619,13 @@ Every particle has two colours, so the pickers come in pairs.
 | blinking-uniform-6zones | A blinking diabolo of six zones. | Base Colour, Colour 1–6 |
 | colour-sequence-layered | The colours of the sequence are arranged in layers. | Colour Sequence |
 
-### Notes
-
-- In the patterns other than the blinking ones, a particle is only created when neither of its two colours is invisible.
 
 <a id="precision-burst"></a>
 ## <img src="src/img/effects/effectPrecisionBurst.png" width="32" alt=""> Precision Burst
 
 A burst built from a list of individually aimed items. Each item is a spray, a comet, or a comet that carries a saved load.
 
-**Used in:** Loads.
-
-<!-- Screenshot: replace this block with the image once it exists.
-![Precision Burst](readme_img/effects/precision-burst.png "Precision Burst")
--->
-> **Screenshot placeholder:** `readme_img/effects/precision-burst.png`
+![Precision Burst](readme_img/effects/effectPrecisionBurst.gif "Precision Burst")
 
 ### Settings
 
@@ -740,12 +695,9 @@ Load items also have:
 
 A burst of particles shot from a point in one direction.
 
-**Used in:** Support effects.
+**Also Used in:** Sprays of Bursts, Spray Fans.
 
-<!-- Screenshot: replace this block with the image once it exists.
-![Spray Mine](readme_img/effects/spray-mine.png "Spray Mine")
--->
-> **Screenshot placeholder:** `readme_img/effects/spray-mine.png`
+![Spray Mine](readme_img/effects/effectSpray.gif "Spray Mine")
 
 ### Settings
 
@@ -776,12 +728,7 @@ The presets write Amount, Time Till Stall, Extra Longevity and Vertical Spread.
 
 Multiple spray mines combine to form a fan, launched as a sequence.
 
-**Used in:** Support effects.
-
-<!-- Screenshot: replace this block with the image once it exists.
-![Spray Fan](readme_img/effects/spray-fan.png "Spray Fan")
--->
-> **Screenshot placeholder:** `readme_img/effects/spray-fan.png`
+![Spray Fan](readme_img/effects/effectSprayFan.gif "Spray Fan")
 
 ### Settings
 
@@ -826,12 +773,9 @@ The presets write Amount, Number Sprays, Time Till Stall and Fan Angle, and set 
 
 A single comet is launched from a point.
 
-**Used in:** Support effects.
+**Also Used in:** Comets of palms, Comet Fans, Batteries.
 
-<!-- Screenshot: replace this block with the image once it exists.
-![Comet Mine](readme_img/effects/comet-mine.png "Comet Mine")
--->
-> **Screenshot placeholder:** `readme_img/effects/comet-mine.png`
+![Comet Mine](readme_img/effects/effectComet.gif "Comet Mine")
 
 ### Settings
 
@@ -865,12 +809,7 @@ The presets write Time Till Stall, Trail Density and Trail Width, and set Extra 
 
 A fan of comets is launched as a sequence.
 
-**Used in:** Support effects.
-
-<!-- Screenshot: replace this block with the image once it exists.
-![Comet Fan](readme_img/effects/comet-fan.png "Comet Fan")
--->
-> **Screenshot placeholder:** `readme_img/effects/comet-fan.png`
+![Comet Fan](readme_img/effects/effectCometFan.gif "Comet Fan")
 
 ### Settings
 
@@ -917,12 +856,7 @@ The presets write Number Comets, Time Till Stall, Trail Density, Trail Width and
 
 A continuous spray of particles made up of one or more phases played back to back. Each phase gradually transitions into the next, including the direction it sprays towards.
 
-**Used in:** Support effects.
-
-<!-- Screenshot: replace this block with the image once it exists.
-![Fountain](readme_img/effects/fountain.png "Fountain")
--->
-> **Screenshot placeholder:** `readme_img/effects/fountain.png`
+![Fountain](readme_img/effects/effectFountain.gif "Fountain")
 
 ### Settings
 
@@ -966,12 +900,7 @@ The **Fountain Phase** window has the settings of one phase:
 
 Fires a cluster of particles every so many ticks, like a roman candle.
 
-**Used in:** Support effects.
-
-<!-- Screenshot: replace this block with the image once it exists.
-![Roman Candle](readme_img/effects/roman-candle.png "Roman Candle")
--->
-> **Screenshot placeholder:** `readme_img/effects/roman-candle.png`
+![Roman Candle](readme_img/effects/effectRomanCandle.gif "Roman Candle")
 
 ### Settings
 
@@ -1015,12 +944,7 @@ The presets write Number, Interval, Time Till Stall and Extra Longevity.
 
 A wisp-like effect rises slowly from the ground, leaving a short cone of particles. The wisp flies up and slows down repeatedly as it wanders away.
 
-**Used in:** Support effects.
-
-<!-- Screenshot: replace this block with the image once it exists.
-![Tourbillion Rising Wisp](readme_img/effects/tourbillion-rising-wisp.png "Tourbillion Rising Wisp")
--->
-> **Screenshot placeholder:** `readme_img/effects/tourbillion-rising-wisp.png`
+![Tourbillion Rising Wisp](readme_img/effects/effectWisp.gif "Tourbillion Rising Wisp")
 
 ### Settings
 
@@ -1038,12 +962,9 @@ A wisp-like effect rises slowly from the ground, leaving a short cone of particl
 
 A small rocket that accelerates upwards and bursts into a single effect at the end of its flight.
 
-**Used in:** Support effects.
+**Also Used in:** Batteries.
 
-<!-- Screenshot: replace this block with the image once it exists.
-![Rocket](readme_img/effects/rocket.png "Rocket")
--->
-> **Screenshot placeholder:** `readme_img/effects/rocket.png`
+![Rocket](readme_img/effects/effectRocket.gif "Rocket")
 
 ### Settings
 
@@ -1097,12 +1018,9 @@ See [Size limits](#size-limits) for what a limit does in the payload's window.
 
 A small rocket that whistles as it shoots up. It flies like a [Rocket](#rocket), with twice the thrust (6g), and burns out without a payload. Instead of the rocket's flight settings it has one, **Height**, on the scale of a shell's [Time Till Stall](#time-till-stall): it climbs about as high as a shell of that height.
 
-**Used in:** Support effects, and as the projectile of a [Battery](#battery).
+**Also Used in:** [Battery](#battery).
 
-<!-- Screenshot: replace this block with the image once it exists.
-![Screamer](readme_img/effects/screamer.png "Screamer")
--->
-> **Screenshot placeholder:** `readme_img/effects/screamer.png`
+![Screamer](readme_img/effects/effectScreamer.gif "Screamer")
 
 ### Settings
 
@@ -1139,12 +1057,7 @@ A small rocket that whistles as it shoots up. It flies like a [Rocket](#rocket),
 
 A grid of comets, rockets or screamers launched one by one from around a launch point.
 
-**Used in:** Support effects.
-
-<!-- Screenshot: replace this block with the image once it exists.
-![Battery](readme_img/effects/battery.png "Battery")
--->
-> **Screenshot placeholder:** `readme_img/effects/battery.png`
+![Battery](readme_img/effects/effectBattery.gif "Battery")
 
 ### Settings
 

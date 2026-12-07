@@ -1,4 +1,4 @@
-# OpenRCT2 Fireworks Plugin
+# OpenRCT2 Fireworks Plugin - V1.1
 A plugin for OpenRCT2 that allows you create and run your own firework shows, and easily share them with others.
 
 ![Nice banner with fireworks](readme_img/banner.png "Banner")
@@ -8,16 +8,25 @@ The plugin provides an editor for creating your own fireworks and combining them
 
 The plugin is currently single-player only. Multiplayer support is not technically feasible at this time.
 
+# V1.1 Changelog tldr version:
+- New effects!
+- Sounds!
+- Easier to make sequences!
+- New options!
+- Bugs fixed!
+
+See full changelog: [changelog](CHANGELOG.md)
+
 ## Features
 
 - Create aerial and ground-based fireworks for sequences and shows.
 - Twenty-one different base effects, all highly customizable
-- Firework sounds that follow the size of the firework, and sound muffled when zoomed out.
 - Reuse fireworks in other colours and from other launch sites with sequence entry overrides.
 - Combine effects into larger fireworks with controls for shape, size, trajectory, and colour.
 - Build reusable sequences, including sequences nested inside other sequences.
-- Schedule shows by date or at repeating daily, weekly, monthly, or timed intervals.
+- Schedule shows by date or at repeating daily, weekly, monthly, or timed intervals, or from external plugin.
 - Synchronize a show with a ride's music.
+- Realistic sounds.
 - Save fireworks data in park files so it can travel with a park.
 - Export and import fireworks data for reuse in other parks.
 - Use the built-in tutorial and debugger while designing shows.
@@ -32,7 +41,6 @@ The plugin is currently single-player only. Multiplayer support is not technical
 ### Plugin
 Download `Fireworks_Plugin.js` and its sounds, `Fireworks_Sounds.js`, from the [latest release](https://github.com/MaxMallon/OpenRCT2-FireworksPlugin/releases/latest): under **Assets**, click a file to download it.
 
-See the [changelog](CHANGELOG.md) for what is new.
 
 ### Showcase Park
 I made a little park to showcase some of the plugin's capabilities. Use it as inspiration!
@@ -87,6 +95,8 @@ Add effects with the effect selector, then configure them in the effect window t
 
 Keep an eye on the particle budget while building loads. Large loads with many effects can reach OpenRCT2's particle limit quickly; the debugger is available while testing to help you measure this.
 
+See a full list of effects: [effects](EFFECTS.md)
+
 ![Get a load of this](readme_img/tab_load.png "Loads")
 
 ### Shells
@@ -125,6 +135,8 @@ The time and delay locks control how existing items move when something is inser
 
 Because a sequence has a duration, an item added after a nested sequence can be placed after the start or after the end of that nested sequence. Use the expanded view to inspect the complete sequence tree when needed, although editing is usually clearer in the collapsed view.
 
+![You should make a fibonici firework sequence](readme_img/tab_sequence.png "Sequences")
+
 #### Overrides
 
 Every entry in a sequence can override some settings of the shell or support effect it fires, so one firework can be reused in other colours and from other launch sites. Select an entry and press **Entry Overrides**:
@@ -135,7 +147,7 @@ Every entry in a sequence can override some settings of the shell or support eff
 
 The `?` button in the overrides window explains this again.
 
-![You should make a fibonici firework sequence](readme_img/tab_sequence.png "Sequences")
+![You should make a fibonici firework sequence](readme_img/win_override.png "Sequences")
 
 ### Shows
 
@@ -205,10 +217,10 @@ The crashed vehicle particles were never meant for fireworks and use wonky integ
 
 ## (Sort of) Planned Features
 
-- Additional firework effects.
-- Fireworks that turn and tilt with the ride vehicle their launch site follows, once the OpenRCT2 scripting API gives the vehicle's orientation (v1.2).
 - A non-sandbox mode with costs, ride integration, excitement bonuses, and guests gathering to watch.
 - More suitable particles.
+- Fireworks that turn and tilt with the ride vehicle their launch site follows, once the OpenRCT2 scripting API gives the vehicle's orientation (v1.2).
+- Foreign language support
 - Maybe one day multiplayer support.
 
 ## Special Thanks
