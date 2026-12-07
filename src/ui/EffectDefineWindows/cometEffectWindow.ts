@@ -65,7 +65,7 @@ export function openCometEffectWindow(effect: CometEffect | undefined, onSave: (
 			...colourRows
 		],
 		onSave: () => {
-			applyLoadColoursEditor(colours);
+			applyLoadColoursEditor(colours, false);
 			onSave(new CometEffect(extraLongevity.get(), colours.colours, timeTillStall.get(), trailDensity.get(), trailWidth.get(), tilt.get(), azimuth.get(), trailLength.get()));
 		}
 	});

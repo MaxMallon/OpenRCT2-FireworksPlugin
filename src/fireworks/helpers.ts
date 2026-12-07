@@ -28,7 +28,14 @@ export function deepEqual(left: unknown, right: unknown): boolean
 	return true;
 }
 
+const editingPaletteIdentifier = "rct2.water.wtrcyan";
+
+// The park's own water object while the plugin has the editing palette loaded in its place.
 let storedWaterIdentifier: string | undefined = undefined;
+// Whether the editing palette is meant to be showing instead of the park's own.
+let editingPaletteWanted = false;
+// Whether the loaded editing palette was put there by the plugin, rather than being the park's own water.
+let editingPaletteLoadedByPlugin = false;
 
 function getLoadedWaterIdentifier(): string | undefined
 {
@@ -36,37 +43,68 @@ function getLoadedWaterIdentifier(): string | undefined
 	return currentWater ? currentWater.identifier : undefined;
 }
 
+function swapWaterObject(identifier: string): void
+{
+	objectManager.unload("water", 0);
+	objectManager.load(identifier);
+}
+
+function showEditingPalette(): void
+{
+	// Whatever is loaded is the park's own water, unless the plugin loaded the editing palette itself.
+	// The park's water may have changed since the editing palette was last shown.
+	if (!editingPaletteLoadedByPlugin)
+	{
+		const loaded = getLoadedWaterIdentifier();
+		storedWaterIdentifier = loaded === editingPaletteIdentifier ? undefined : loaded;
+	}
+
+	if (storedWaterIdentifier !== undefined)
+	{
+		swapWaterObject(editingPaletteIdentifier);
+		editingPaletteLoadedByPlugin = true;
+	}
+}
+
+/** Puts the park's own water object back; returns whether the editing palette was showing in its place. */
+function showParkPalette(): boolean
+{
+	if (!editingPaletteLoadedByPlugin || !storedWaterIdentifier) return false;
+	swapWaterObject(storedWaterIdentifier);
+	editingPaletteLoadedByPlugin = false;
+	return true;
+}
+
 export function loadDefaultPalette(): void
 {
-	// Only capture the original water once, so repeated calls don't overwrite it with the palette's own identifier.
-	if (storedWaterIdentifier === undefined)
-	{
-		storedWaterIdentifier = getLoadedWaterIdentifier();
-	}
-
-	if (getLoadedWaterIdentifier() === "rct2.water.wtrcyan")
-	{
-		return;
-	}
-
-	objectManager.unload("water", 0);
-	objectManager.load("rct2.water.wtrcyan");
+	editingPaletteWanted = true;
+	showEditingPalette();
 }
 
 export function restorePalette(): void
 {
-	if (!storedWaterIdentifier || getLoadedWaterIdentifier() === storedWaterIdentifier)
-	{
-		return;
-	}
-
-	objectManager.unload("water", 0);
-	objectManager.load(storedWaterIdentifier);
+	editingPaletteWanted = false;
+	showParkPalette();
 }
 
 export function canRestorePalette(): boolean
 {
-	return storedWaterIdentifier !== undefined && getLoadedWaterIdentifier() !== storedWaterIdentifier;
+	return editingPaletteLoadedByPlugin && storedWaterIdentifier !== undefined;
+}
+
+/**
+ * Puts the park's own palette back for the duration of a save, so the park is never stored with the editing palette.
+ * Returns whether resumeEditingPaletteAfterSave() has to be called once the save is done.
+ */
+export function suspendEditingPaletteForSave(): boolean
+{
+	if (!editingPaletteWanted || !canRestorePalette()) return false;
+	return showParkPalette();
+}
+
+export function resumeEditingPaletteAfterSave(): void
+{
+	if (editingPaletteWanted) showEditingPalette();
 }
 
 export function AddNewsMessage(message: string, target: number): void
@@ -118,13 +156,42 @@ export function RadToDegree(angle: number): number {
 	return angle * 180 / Math.PI;
 }
 
+export interface EntityOrientation {
+	azimuth: number;
+	tilt: number;
+	roll: number;
+}
+
+// Vehicle orientation is not exposed by the scripting API yet. Replace these
+// neutral values (or hardcode test angles) when its conventions are known.
+export function GetAzimuthFromVehicle(_id: number): number { return 0; }
+export function GetTiltFromVehicle(_id: number): number { return 0; }
+export function GetRollFromVehicle(_id: number): number { return 0; }
+
+/** Reads the heading of a peep, or the vehicle orientation adapter for a ride car. */
+export function getEntityOrientation(entity: Entity): EntityOrientation | undefined
+{
+	if (entity.type === "car" && entity.id !== null) {
+		return {
+			azimuth: GetAzimuthFromVehicle(entity.id),
+			tilt: GetTiltFromVehicle(entity.id),
+			roll: GetRollFromVehicle(entity.id)
+		};
+	}
+	const direction = (entity as Entity & { direction?: unknown }).direction;
+	if (typeof direction === "number" && isFinite(direction)) {
+		return { azimuth: (1 - direction) * 90, tilt: 0, roll: 0 };
+	}
+	return undefined;
+}
+
 /**
  * Rotates a direction given as (azimuth, tilt) - using the spherical convention of
  * tilt = angle from straight up, azimuth = angle around it -
- * by an additional azimuth/tilt, via a proper 3D rotation (tilt around X, then azimuth around Z).
+ * by a 3D rotation (roll around Y, tilt around X, then azimuth around Z).
  */
-export function RotatePolarAngles(azimuthDeg: number, tiltDeg: number, addAzimuthDeg: number, addTiltDeg: number): { azimuth: number; tilt: number } {
-	if (addAzimuthDeg === 0 && addTiltDeg === 0) {
+export function RotatePolarAngles(azimuthDeg: number, tiltDeg: number, addAzimuthDeg: number, addTiltDeg: number, addRollDeg: number = 0): { azimuth: number; tilt: number } {
+	if (addAzimuthDeg === 0 && addTiltDeg === 0 && addRollDeg === 0) {
 		return { azimuth: azimuthDeg, tilt: tiltDeg };
 	}
 
@@ -134,18 +201,27 @@ export function RotatePolarAngles(azimuthDeg: number, tiltDeg: number, addAzimut
 	const y = Math.cos(azimuthRad) * Math.sin(tiltRad);
 	const z = Math.cos(tiltRad);
 
-	const addTiltRad = DegreeToRad(addTiltDeg);
-	const addAzimuthRad = DegreeToRad(addAzimuthDeg);
-	const y2 = y * Math.cos(addTiltRad) - z * Math.sin(addTiltRad);
-	const z2 = y * Math.sin(addTiltRad) + z * Math.cos(addTiltRad);
-	const x2 = x;
-	const x3 = x2 * Math.cos(addAzimuthRad) - y2 * Math.sin(addAzimuthRad);
-	const y3 = x2 * Math.sin(addAzimuthRad) + y2 * Math.cos(addAzimuthRad);
-	const z3 = z2;
+	const rotated = RotateVectorByPolarAngles({ x, y, z }, addAzimuthDeg, addTiltDeg, addRollDeg);
 
 	return {
-		azimuth: RadToDegree(Math.atan2(x3, y3)),
-		tilt: RadToDegree(Math.acos(Math.max(-1, Math.min(1, z3))))
+		azimuth: RadToDegree(Math.atan2(rotated.x, rotated.y)),
+		tilt: RadToDegree(Math.acos(Math.max(-1, Math.min(1, rotated.z))))
+	};
+}
+
+/** Vehicle-local roll around Y, tilt around X, then azimuth around Z, all in degrees. */
+export function RotateVectorByPolarAngles(vector: CoordsXYZ, addAzimuthDeg: number, addTiltDeg: number, addRollDeg: number = 0): CoordsXYZ {
+	const tilt = DegreeToRad(addTiltDeg);
+	const azimuth = DegreeToRad(addAzimuthDeg);
+	const roll = DegreeToRad(addRollDeg);
+	const x1 = vector.x * Math.cos(roll) + vector.z * Math.sin(roll);
+	const z1 = -vector.x * Math.sin(roll) + vector.z * Math.cos(roll);
+	const y2 = vector.y * Math.cos(tilt) - z1 * Math.sin(tilt);
+	const z2 = vector.y * Math.sin(tilt) + z1 * Math.cos(tilt);
+	return {
+		x: x1 * Math.cos(azimuth) - y2 * Math.sin(azimuth),
+		y: x1 * Math.sin(azimuth) + y2 * Math.cos(azimuth),
+		z: z2
 	};
 }
 

@@ -108,3 +108,9 @@ typings/
 # Visual Studio
 .vs/
 /.copilot-instructions.md
+
+# The full OpenRCT2 API definitions, kept locally for reference
+/openrct2.d.ts
+
+# Full videos
+/readme_img/effects/vids

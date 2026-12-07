@@ -1,9 +1,10 @@
 import { Colour } from "openrct2-flexui";
 import { counterGravity1sec, DegreeToRad, zScaleOffset } from "../../../helpers";
-import { LoadColours } from "../../ColourStructures";
+import { ColourOverridable, LoadColours } from "../../ColourStructures";
 import { SpawnLight } from "../../../particleSpawner";
-import { BurstEffect, EffectType, Effect } from "../../Effect";
+import { BurstEffect, ColourOverrideResolver, EffectType, Effect } from "../../Effect";
 import { GetColouredEffectSprite, sprite } from "../../../../img/images";
+import { fireworkAudio } from "../../../../audio/fireworkAudio";
 
 export class SprayEffect extends BurstEffect {
 	constructor(public amount: number, extraLongevity: number) {
@@ -15,8 +16,16 @@ export class SprayEffect extends BurstEffect {
 export class SprayEffectFromGround extends SprayEffect {
 	override readonly className: string = "SprayEffectFromGround";
 
-	constructor(amount: number, public azimuthBase: number, public tiltBase: number, public timeTillStall: number, public verticalSpread: number, extraLongevity: number, public colour: Colour) {
+	/** Overridable by sequence entries when the spray is an effect of its own; a plain colour when a spray fan makes it. */
+	public colour: ColourOverridable;
+
+	constructor(amount: number, public azimuthBase: number, public tiltBase: number, public timeTillStall: number, public verticalSpread: number, extraLongevity: number, colour: Colour | ColourOverridable) {
 		super(amount, extraLongevity);
+		this.colour = ColourOverridable.fromParkData(colour);
+	}
+
+	override applyColourOverride(resolve: ColourOverrideResolver): void {
+		this.colour = resolve(this.colour);
 	}
 
 	static fromParkData(effect: any): SprayEffectFromGround {
@@ -36,7 +45,8 @@ export class SprayEffectFromGround extends SprayEffect {
 		const cosTilt = Math.cos(tiltRad);
 		const sinAz = Math.sin(azimuthRad);
 		const cosAz = Math.cos(azimuthRad);
-		
+
+		if (this.amount > 0) fireworkAudio.playSmallLaunch(this.timeTillStall, posOri);
 		for (let i = 0; i < this.amount; i++) {
 			// Sample a random deviation within a cone around the spray axis in local space.
 			const devTilt = Math.random() * spreadRad;
@@ -54,12 +64,12 @@ export class SprayEffectFromGround extends SprayEffect {
 			const vx = dx * speed;
 			const vy = dy * speed;
 			const vz = dz * speed;
-			SpawnLight(posOri, { x: vx, y: vy, z: vz }, this.colour, this.colour, this.extraLongevity + this.timeTillStall + Math.random() * 30);
+			SpawnLight(posOri, { x: vx, y: vy, z: vz }, this.colour.colour, this.colour.colour, this.extraLongevity + this.timeTillStall + Math.random() * 30);
 		}
 		return undefined;
 	}
 	override GetSpriteString(): string {
-		return sprite(GetColouredEffectSprite("effectSprayMine", this.colour));
+		return sprite(GetColouredEffectSprite("effectSprayMine", this.colour.colour));
 	}
 }
 
@@ -75,7 +85,8 @@ export class SprayEffectFromAir extends SprayEffect {
 	}
 
 	override getDuration(): number {
-		return this.lifeTime;
+		// Particles live up to 30 ticks beyond the configured life time
+		return this.lifeTime + 30;
 	}
 
 

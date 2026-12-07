@@ -1,14 +1,32 @@
-﻿import { GetGroundEffectByName, GetShellByName } from "../persistent";
-import { ValidationContext, ValidationIssue } from "../usageChecker";
+﻿import { getGroundEffect, getShell } from "./lookups";
+import type { ValidationContext, ValidationIssue } from "./Validation";
 import { Firework, Shell } from "./Firework";
 import { PersistentDataObject } from "./PersistentDataObject";
 import { ColourOverrideSlot } from "./ColourStructures";
+import { Reference, ReferenceKind, refersTo } from "./Reference";
+import { readName } from "../naming";
 
 export type SequenceEntryItem = Firework | Sequence;
 export enum SequenceItemType {
 	Shell = "shell",
 	GroundEffect = "groundEffect",
 	Sequence = "sequence"
+}
+
+/** The entry item type a reference names, or undefined when entries do not hold that kind of definition. */
+function entryItemTypeOf(ref: Reference): SequenceItemType | undefined {
+	if (ref.kind === ReferenceKind.Shell) return SequenceItemType.Shell;
+	if (ref.kind === ReferenceKind.GroundEffect) return SequenceItemType.GroundEffect;
+	if (ref.kind === ReferenceKind.Sequence) return SequenceItemType.Sequence;
+	return undefined;
+}
+
+function entryUses(entry: SequenceEntry, ref: Reference): boolean {
+	const itemType = entryItemTypeOf(ref);
+	if (itemType !== undefined) return entry.itemType === itemType && refersTo(entry.itemName, ref);
+	if (ref.kind === ReferenceKind.LaunchSite) return refersTo(entry.positionOverride, ref);
+	if (ref.kind === ReferenceKind.ColourSequence) return entry.colourOverrideMode === "colour sequence" && refersTo(entry.colourOverrideSequenceName, ref);
+	return false;
 }
 
 
@@ -40,16 +58,16 @@ export class SequenceEntry extends PersistentDataObject {
 
     static fromParkData(entry: any): SequenceEntry {
         return new SequenceEntry(
-            String(entry?.itemName ?? ""),
+            readName(entry?.itemName),
             entry?.itemType ?? SequenceItemType.Shell,
             entry?.timeTillLight ?? 0,
             entry?.cumulativeTimeTillLight ?? 0,
             entry?.nextItemAfterEnd ?? true,
             undefined,
-            String(entry?.positionOverride ?? ""),
+            readName(entry?.positionOverride),
             (entry?.colourOverrides ?? []).map((value: ColourOverrideSlot, index: number) => ColourOverrideSlot.fromParkData(value, index + 1)),
             entry?.colourOverrideMode === "colour sequence" ? "colour sequence" : "manual",
-            String(entry?.colourOverrideSequenceName ?? ""),
+            readName(entry?.colourOverrideSequenceName),
             entry?.runtimeRebuild
         );
     }
@@ -57,9 +75,9 @@ export class SequenceEntry extends PersistentDataObject {
     GetSpriteString(): string {
         switch (this.itemType) {
             case SequenceItemType.Shell:
-                return GetShellByName(this.itemName.trim())?.GetSpriteString() ?? "";
+                return getShell(this.itemName)?.GetSpriteString() ?? "";
             case SequenceItemType.GroundEffect:
-                return GetGroundEffectByName(this.itemName.trim())?.GetSpriteString() ?? "";
+                return getGroundEffect(this.itemName)?.GetSpriteString() ?? "";
             default:
                 return "";
         }}
@@ -84,7 +102,7 @@ export class Sequence extends PersistentDataObject {
     }
 
     static fromParkData(sequence: any): Sequence {
-        const revived = new Sequence(String(sequence?.name ?? ""), []);
+        const revived = new Sequence(readName(sequence?.name), []);
         revived.items = (sequence?.items ?? []).map((entry: any) => SequenceEntry.fromParkData(entry));
         revived.recalculateCumulativeTimes();
         return revived;
@@ -115,8 +133,15 @@ export class Sequence extends PersistentDataObject {
         entry.cumulativeTimeTillLight = absoluteTime;
     }
 
-    containsSequenceWithName(name: string, lookup: (sequenceName: string) => Sequence | undefined): boolean
+    /** `visited` holds the sequences already searched, so a sequence that (indirectly) contains itself is only walked once. */
+    containsSequenceWithName(name: string, lookup: (sequenceName: string) => Sequence | undefined, visited: Set<string> = new Set<string>()): boolean
     {
+        if (visited.has(this.name))
+        {
+            return false;
+        }
+        visited.add(this.name);
+
         for (let index = 0; index < this.items.length; index++)
         {
             const entry = this.items[index];
@@ -129,7 +154,7 @@ export class Sequence extends PersistentDataObject {
                 return true;
             }
             const nested = lookup(entry.itemName);
-            if (nested && nested.containsSequenceWithName(name, lookup))
+            if (nested && nested.containsSequenceWithName(name, lookup, visited))
             {
                 return true;
             }
@@ -137,8 +162,132 @@ export class Sequence extends PersistentDataObject {
         return false;
     }
 
-    getEndCumulativeTime(lookup?: (sequenceName: string) => Sequence | undefined): number
+    /** Whether the sequence called `startName` is, or (indirectly) contains, the sequence called `targetName`. */
+    static reaches(startName: string, targetName: string, lookup: (sequenceName: string) => Sequence | undefined): boolean
     {
+        if (!startName || !targetName)
+        {
+            return false;
+        }
+        if (startName === targetName)
+        {
+            return true;
+        }
+        const sequence = lookup(startName);
+        return sequence !== undefined && sequence.containsSequenceWithName(targetName, lookup);
+    }
+
+    /**
+     * Name of the first sub-sequence entry that would make this sequence, saved under any of `ownNames`,
+     * contain itself, or undefined when there is none.
+     */
+    findSelfContainingEntry(ownNames: string[], lookup: (sequenceName: string) => Sequence | undefined): string | undefined
+    {
+        for (const entry of this.items)
+        {
+            if (entry.itemType === SequenceItemType.Sequence && ownNames.some(ownName => Sequence.reaches(entry.itemName, ownName, lookup)))
+            {
+                return entry.itemName;
+            }
+        }
+        return undefined;
+    }
+
+    /** Uses shells, support effects and sequences as entries, and launch sites and colour sequences as entry overrides. */
+    uses(ref: Reference): boolean
+    {
+        return this.items.some(entry => entryUses(entry, ref));
+    }
+
+    mentions(ref: Reference): boolean
+    {
+        return this.uses(ref);
+    }
+
+    describeUse(ref: Reference): string | undefined
+    {
+        if (!this.uses(ref)) return undefined;
+        if (ref.kind === ReferenceKind.LaunchSite) return "launch site override";
+        if (ref.kind === ReferenceKind.ColourSequence) return "colour sequence override";
+        return undefined;
+    }
+
+    /**
+     * Clears the reference. Entries of a deleted shell, support effect or sequence are removed while the
+     * other entries keep their absolute times, leaving a gap; overrides of a deleted launch site or colour
+     * sequence are cleared. A sequence is never lost.
+     */
+    removeReference(ref: Reference, lookup?: (sequenceName: string) => Sequence | undefined): boolean
+    {
+        const itemType = entryItemTypeOf(ref);
+        if (itemType !== undefined)
+        {
+            const indices: number[] = [];
+            this.items.forEach((entry, index) => {
+                if (entry.itemType === itemType && refersTo(entry.itemName, ref)) indices.push(index);
+            });
+            if (indices.length > 0)
+            {
+                this.recalculateCumulativeTimes(0, lookup);
+                this.removeEntriesKeepingTimes(indices, lookup);
+            }
+        }
+        else if (ref.kind === ReferenceKind.LaunchSite)
+        {
+            this.items.forEach(entry => { if (refersTo(entry.positionOverride, ref)) entry.positionOverride = ""; });
+        }
+        else if (ref.kind === ReferenceKind.ColourSequence)
+        {
+            this.items.forEach(entry => {
+                if (refersTo(entry.colourOverrideSequenceName, ref))
+                {
+                    entry.colourOverrideMode = "manual";
+                    entry.colourOverrideSequenceName = "";
+                }
+            });
+        }
+        return false;
+    }
+
+    /** Removes the entries at `indices` while every other entry keeps its absolute time. */
+    removeEntriesKeepingTimes(indices: number[], lookup?: (sequenceName: string) => Sequence | undefined): void
+    {
+        // Highest index first, so the lower indices stay valid.
+        const sorted = [...indices].sort((a, b) => b - a);
+        for (const row of sorted)
+        {
+            if (row < 0 || row >= this.items.length) continue;
+            if (row + 1 >= this.items.length)
+            {
+                this.removeItemAt(row, lookup);
+                continue;
+            }
+            const savedCumulativeBelow = this.items[row + 1].cumulativeTimeTillLight;
+            this.removeItemAt(row, lookup);
+            let effectiveBase = row === 0 ? 0 : this.items[row - 1].cumulativeTimeTillLight;
+            if (row > 0)
+            {
+                const previousEntry = this.items[row - 1];
+                if (previousEntry.itemType === SequenceItemType.Sequence && previousEntry.nextItemAfterEnd)
+                {
+                    const previousSequence = lookup?.(previousEntry.itemName);
+                    if (previousSequence) effectiveBase += previousSequence.getEndCumulativeTime(lookup);
+                }
+            }
+            this.items[row].timeTillLight = Math.max(0, savedCumulativeBelow - effectiveBase);
+            this.recalculateCumulativeTimesFromIndex(row, 0, lookup);
+        }
+    }
+
+    /** `visiting` holds the sequences currently being measured; one that (indirectly) contains itself counts as empty there. */
+    getEndCumulativeTime(lookup?: (sequenceName: string) => Sequence | undefined, visiting: Set<string> = new Set<string>()): number
+    {
+        if (visiting.has(this.name))
+        {
+            return 0;
+        }
+        visiting.add(this.name);
+
         let endTime = 0;
 
         for (let index = 0; index < this.items.length; index++)
@@ -149,7 +298,7 @@ export class Sequence extends PersistentDataObject {
                 const nested = lookup(entry.itemName);
                 if (nested)
                 {
-                    const nestedEnd = entry.cumulativeTimeTillLight + nested.getEndCumulativeTime(lookup);
+                    const nestedEnd = entry.cumulativeTimeTillLight + nested.getEndCumulativeTime(lookup, visiting);
                     if (nestedEnd > endTime) endTime = nestedEnd;
                     continue;
                 }
@@ -160,6 +309,7 @@ export class Sequence extends PersistentDataObject {
             }
         }
 
+        visiting.delete(this.name);
         return endTime;
     }
 
@@ -270,14 +420,17 @@ export class Sequence extends PersistentDataObject {
 
     isValid(ctx: ValidationContext, issues: ValidationIssue[], path: string): boolean {
         if (!ctx._visitedSequences) { ctx._visitedSequences = new Set<string>(); }
-        if (ctx._visitedSequences.has(this.name)) { return true; }
+        if (ctx._visitedSequences.has(this.name)) {
+            issues.push({ path, problem: `Sequence "${this.name}" contains itself` });
+            return false;
+        }
         ctx._visitedSequences.add(this.name);
         let valid = true;
         for (let i = 0; i < this.items.length; i++) {
             const entry = this.items[i];
             const entryPath = `${path} > Entry ${i + 1} ("${entry.itemName}")`;
             if (entry.itemType === SequenceItemType.Shell) {
-                const shell = ctx.shellMap.get(entry.itemName.trim());
+                const shell = ctx.shellMap.get(entry.itemName);
                 if (!shell) {
                     issues.push({ path: entryPath, problem: `Shell "${entry.itemName}" not found` });
                     valid = false;
@@ -286,7 +439,7 @@ export class Sequence extends PersistentDataObject {
                 }
                 valid = this.isPositionOverrideValid(ctx, issues, entryPath, entry) && valid;
             } else if (entry.itemType === SequenceItemType.GroundEffect) {
-                const ge = ctx.groundEffectMap.get(entry.itemName.trim());
+                const ge = ctx.groundEffectMap.get(entry.itemName);
                 if (!ge) {
                     issues.push({ path: entryPath, problem: `Support effect "${entry.itemName}" not found` });
                     valid = false;
@@ -295,7 +448,7 @@ export class Sequence extends PersistentDataObject {
                 }
                 valid = this.isPositionOverrideValid(ctx, issues, entryPath, entry) && valid;
             } else if (entry.itemType === SequenceItemType.Sequence) {
-                const nested = ctx.sequenceMap.get(entry.itemName.trim());
+                const nested = ctx.sequenceMap.get(entry.itemName);
                 if (!nested) {
                     issues.push({ path: entryPath, problem: `Sequence "${entry.itemName}" not found` });
                     valid = false;
@@ -309,7 +462,7 @@ export class Sequence extends PersistentDataObject {
     }
 
     private isPositionOverrideValid(ctx: ValidationContext, issues: ValidationIssue[], entryPath: string, entry: SequenceEntry): boolean {
-        const overrideName = entry.positionOverride.trim();
+        const overrideName = entry.positionOverride;
         if (!overrideName) { return true; }
         if (!ctx.launchSites.some(s => s.name === overrideName)) {
             issues.push({ path: entryPath, problem: `Launch site override "${overrideName}" not found` });

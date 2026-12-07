@@ -151,15 +151,15 @@ export function deleteSequenceEntry(row: number, lockOnTime: boolean, syncItems:
 
 export function getSequenceEntryLaunchSiteName(entry: SequenceEntry): string {
     if (entry.itemType === SequenceItemType.Sequence) return "-";
-    const overrideName = entry.positionOverride.trim();
+    const overrideName = entry.positionOverride;
     if (overrideName) return overrideName;
     if (entry.itemType === SequenceItemType.Shell) {
         const shell = getShellList().find((item: Shell) => item.name === entry.itemName);
-        return shell && typeof shell.position === "string" && shell.position.trim() ? shell.position.trim() : "-";
+        return shell && typeof shell.position === "string" && shell.position ? shell.position : "-";
     }
     if (entry.itemType === SequenceItemType.GroundEffect) {
         const groundEffect = getGroundEffectList().find((item: GroundEffect) => item.name === entry.itemName);
-        return groundEffect?.position.trim() || "-";
+        return groundEffect?.position || "-";
     }
     return "-";
 }

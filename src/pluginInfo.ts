@@ -1,4 +1,4 @@
-export const pluginVersion = "1.1-{BABYBLUE}BETA";
+export const pluginVersion = "1.1";
 export const pluginName    = "Fireworks";
 export const pluginAuthor  = "MaxArceus";
 export const downloadURL  = "https://github.com/MaxMallon/OpenRCT2-FireworksPlugin";

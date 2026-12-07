@@ -39,7 +39,7 @@ export function openPictEffectWindow(effect: PictEffect | undefined, onSave: (ef
 			})
 		],
 		onSave: () => {
-			applyLoadColoursEditor(colours);
+			applyLoadColoursEditor(colours, false);
 			onSave(new PictEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours));
 		}
 	});

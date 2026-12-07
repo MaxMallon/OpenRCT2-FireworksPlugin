@@ -1,61 +1,116 @@
 import { showFireworksWindow } from "./ui/fireworksEditorWindow";
 import { loadParkState, saveParkState, showPositionTarget, getHasSeenTutorial, setHasSeenTutorial } from "./fireworks/persistent";
-import { initCustomSprites } from "./img/images";
-import { AddNewsMessage, RemoveNewsMessageIfMessageCorrect } from "./fireworks/helpers";
-import { initPlayerCallbacks } from "./fireworks/fireworksEffectsPlayer";
+import { AddNewsMessage, RemoveNewsMessageIfMessageCorrect, resumeEditingPaletteAfterSave, suspendEditingPaletteForSave } from "./fireworks/helpers";
+import { initPlayerCallbacks, isFireworksActivityInProgress } from "./fireworks/fireworksEffectsPlayer";
 import { initShowPlayerCallbacks, isShowProgrammeRunning } from "./fireworks/showPlayer";
 import { UpdateLaunchSiteMapResize } from "./fireworks/persistent";
 import { openTutorialWindow } from "./ui/tutorialWindow";
 import { downloadURL } from "./pluginInfo";
-import { initCustomSounds } from "./audio/sounds";
+import { fireworkAudio, registerSoundReceiver } from "./audio/fireworkAudio";
+import { isHoldingSpecialColourSchemes, toggleSpecialColourSchemes } from "./fireworks/specialColourSchemes";
 
-let wereSpecialColourSchemesEnabled: boolean = false;
 function onClickMenuItem()
 {
 	showFireworksWindow();
 }
 
-export function toggleSpecialColourSchemes(on: boolean = true)
+const GetPluginMessage : string = "This park has been made with a Fireworks Show currently playing, made with the Fireworks Plugin. Please download the plugin to view the show at: " + downloadURL;
+// Whether the message above is in the park's news list, waiting to be taken out after the save.
+let pluginMessagePosted = false;
+function addParkMessageIfShowsRunning()
 {
-	if (typeof cheats !== "undefined")
-	{
-		if (on){
-		wereSpecialColourSchemesEnabled = cheats.allowSpecialColourSchemes;
-		cheats.allowSpecialColourSchemes = true;
-		}
-		else
-			cheats.allowSpecialColourSchemes = wereSpecialColourSchemesEnabled;
+	if (isShowProgrammeRunning() && !pluginMessagePosted) {
+		AddNewsMessage(GetPluginMessage, showPositionTarget);
+		pluginMessagePosted = true;
 	}
 }
 
-const GetPluginMessage : string = "This park has been made with a Fireworks Show currently playing, made with the Fireworks Plugin. Please download the plugin to view the show at: " + downloadURL;
-let removeMessageAgain: any;
-function addParkMessageIfShowsRunning()
+// What the save handler changed for the duration of the save and has to put back once it is written.
+let afterSavePending = false;
+let resumeEditingPalette = false;
+let resumeSpecialColourSchemes = false;
+
+function onAfterSave()
 {
-	if (isShowProgrammeRunning()) {
-		AddNewsMessage(GetPluginMessage, showPositionTarget);
-		removeMessageAgain = context.subscribe("interval.tick", () => {
+	afterSavePending = false;
+	try
+	{
+		if (pluginMessagePosted)
+		{
+			pluginMessagePosted = false;
 			RemoveNewsMessageIfMessageCorrect(GetPluginMessage);
-			removeMessageAgain.dispose();
-			removeMessageAgain = undefined;
-		});
+		}
+	}
+	finally
+	{
+		if (resumeSpecialColourSchemes)
+		{
+			resumeSpecialColourSchemes = false;
+			toggleSpecialColourSchemes(true);
+		}
+		if (resumeEditingPalette)
+		{
+			resumeEditingPalette = false;
+			resumeEditingPaletteAfterSave();
+		}
+	}
+}
+
+/** Runs onAfterSave() once the save in progress has been written; several saves before then share one run. */
+function scheduleAfterSave()
+{
+	if (afterSavePending)
+	{
+		return;
+	}
+	afterSavePending = true;
+
+	// A timeout also runs while the game is paused; game ticks do not.
+	context.setTimeout(onAfterSave, 0);
+}
+
+/** Stores the plugin state in the park and makes sure the park is saved with its own palette and cheat setting. */
+function onMapSave()
+{
+	if (suspendEditingPaletteForSave())
+	{
+		resumeEditingPalette = true;
+	}
+	// The park is saved with the player's own setting
+	if (isHoldingSpecialColourSchemes())
+	{
+		toggleSpecialColourSchemes(false);
+		resumeSpecialColourSchemes = true;
+	}
+
+	try
+	{
+		saveParkState();
+		addParkMessageIfShowsRunning();
+	}
+	finally
+	{
+		scheduleAfterSave();
 	}
 }
 
 export function startup()
 {
-	initCustomSprites();
-	initCustomSounds();
 	initPlayerCallbacks();
 	initShowPlayerCallbacks();
 	
 	context.subscribe("map.resize", (e: MapChangeSizeArgs) => UpdateLaunchSiteMapResize(e.shiftX, e.shiftY));
 	loadParkState();
+	registerSoundReceiver();
+	// Sounds are asked for when the editor first opens, unless the park is already playing fireworks.
+	if (isShowProgrammeRunning() || isFireworksActivityInProgress())
+	{
+		fireworkAudio.requestSounds();
+	}
 
 	if (typeof context !== "undefined")
 	{
-		context.subscribe("map.save", () => saveParkState());
-		context.subscribe("map.save", () => addParkMessageIfShowsRunning());
+		context.subscribe("map.save", () => onMapSave());
 	}
 
 	if (typeof ui !== "undefined")

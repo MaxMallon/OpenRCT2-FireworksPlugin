@@ -2,9 +2,8 @@ import { Colour } from "openrct2-flexui";
 import { LoadColours } from "../../ColourStructures";
 import { counterGravity1sec, DegreeToRad, tilePerSecond } from "../../../helpers";
 import { SpawnLight } from "../../../particleSpawner";
-import { AddFireworkToEmit, AddTrailToEmit } from "../../../fireworksEffectsPlayer";
 import { SingularFishEffect } from "../EmitterEffects/singularFishEffect";
-import { BurstEffect, EffectType } from "../../Effect";
+import { BurstEffect, EffectType, emitterRuntime } from "../../Effect";
 import { GetColouredEffectSprite, sprite } from "../../../../img/images";
 
 export class FlyingFishEffect extends BurstEffect {
@@ -20,6 +19,11 @@ export class FlyingFishEffect extends BurstEffect {
 
 	override getDuration(): number {
 		return this.extraLongevity + this.physicalSize * 35;
+	}
+
+	/** The fish fly at half to all of the Size's speed, so the burst sounds three quarters of its Size. */
+	override getSize(): number {
+		return 0.75 * this.physicalSize;
 	}
 
 	override Make(posOri: CoordsXYZ, _velocity: CoordsXYZ): BurstEffect | undefined {
@@ -100,10 +104,10 @@ export class FlyingFishEffect extends BurstEffect {
 					particle.colours = { body: Colour.Invisible, trim: Colour.Invisible };
 					if (firstInCluster) {
 						const trailColour = this.colours.getColour("trailColour");
-						AddTrailToEmit(Math.floor(longevity), 2, 0.15, trailColour, trailColour, particle);
+						emitterRuntime().addTrail(Math.floor(longevity), 2, 0.15, trailColour, trailColour, particle);
 						firstInCluster = false;
 					}
-					AddFireworkToEmit(new SingularFishEffect(
+					emitterRuntime().addEmitter(new SingularFishEffect(
 						Math.floor(longevity), swimDelay, colour,
 						{ x: perpX, y: perpY, z: 0 },
 						accLength, accLength,

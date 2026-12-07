@@ -8,6 +8,8 @@ import { Shell, ShotHeadType } from "../../Firework";
 import { ShellLoad } from "../../ShellLoad";
 import { Load } from "../../Load";
 import { GetColouredEffectSprite, sprite } from "../../../../img/images";
+import type { ValidationContext, ValidationIssue } from "../../Validation";
+import { fireworkAudio } from "../../../../audio/fireworkAudio";
 export class FountainEffectPhase{
 	public colour1: ColourOverridable;
 	public colour2: ColourOverridable;
@@ -37,8 +39,27 @@ export class FountainEffectPhase{
 export class FountainEffect extends EmitterEffect {
 	override readonly className: string = "FountainEffect";
 
-	constructor(public phases: FountainEffectPhase[], timeLeft: number, position: string | CoordsXYZ, public currentPhaseIndex: number = -1) {
-		super(EffectType.Fountain, phases[0].duration, timeLeft,  0 as unknown as LoadColours, position);
+	/** Ticks between plays of the fountain's looping sound: half a second, so the one second plays overlap. */
+	static readonly SOUND_INTERVAL = 20;
+
+	/** Ticks until the fountain's sound is played again. */
+	public ticksUntilSound: number = 0;
+
+	constructor(public phases: FountainEffectPhase[] = [], timeLeft: number, position: string | CoordsXYZ, public currentPhaseIndex: number = -1) {
+		super(EffectType.Fountain, phases[0]?.duration ?? 0, timeLeft,  0 as unknown as LoadColours, position);
+	}
+
+	protected override getDirtyCheckExcludedFields(): readonly string[] {
+		return ["position", "ticksUntilSound"];
+	}
+
+	override isValid(ctx: ValidationContext, issues: ValidationIssue[], path: string): boolean {
+		let valid = super.isValid(ctx, issues, path);
+		if (this.phases.length === 0) {
+			issues.push({ path, problem: "Fountain has no phases" });
+			valid = false;
+		}
+		return valid;
 	}
 
 	override applyColourOverride(resolve: ColourOverrideResolver): void {
@@ -61,10 +82,10 @@ export class FountainEffect extends EmitterEffect {
 
 	static fromParkData(effect: any): FountainEffect {
 		// v1.0 saves stored a single tilt/azimuth for the whole effect instead of per-phase - apply it to every phase.
-		const legacyTilt = effect.tilt ?? 0;
-		const legacyAzimuth = effect.azimuth ?? 0;
-		const phases = effect.phases.map((phase: any) => new FountainEffectPhase(phase.density, phase.maxHeight, phase.colour1, phase.colour2, phase.colour3, phase.crackleColour, phase.crackle, phase.angularSize, phase.tilt ?? legacyTilt, phase.azimuth ?? legacyAzimuth, phase.duration));
-		const fe = new FountainEffect(phases, effect.timeLeft, effect.position, effect.currentPhaseIndex ?? -1);
+		const legacyTilt = effect?.tilt ?? 0;
+		const legacyAzimuth = effect?.azimuth ?? 0;
+		const phases = (Array.isArray(effect?.phases) ? effect.phases : []).map((phase: any) => new FountainEffectPhase(phase.density, phase.maxHeight, phase.colour1, phase.colour2, phase.colour3, phase.crackleColour, phase.crackle, phase.angularSize, phase.tilt ?? legacyTilt, phase.azimuth ?? legacyAzimuth, phase.duration));
+		const fe = new FountainEffect(phases, effect?.timeLeft, effect?.position, effect?.currentPhaseIndex ?? -1);
 		if (fe.currentPhaseIndex >= 0 && fe.currentPhaseIndex < fe.phases.length) {
 			fe.duration = fe.phases[fe.currentPhaseIndex].duration;
 		}
@@ -99,6 +120,11 @@ export class FountainEffect extends EmitterEffect {
 	}
 
 	override Make(_posOri: CoordsXYZ, _velocity: CoordsXYZ): EmitterEffect | undefined {
+		// A fountain without phases has nothing to emit
+		if (this.phases.length === 0) {
+			this.timeLeft = 0;
+			return undefined;
+		}
 		if (this.currentPhaseIndex == -1){
 			this.currentPhaseIndex = 0;
 			this.timeLeft = this.phases[0].duration;
@@ -131,6 +157,12 @@ export class FountainEffect extends EmitterEffect {
 			const cosAz = Math.cos(azimuthRad);
 			const speed = interpolatedPhase.maxHeight / 20 * counterGravity1sec;
 
+			if (this.ticksUntilSound <= 0) {
+				if (interpolatedPhase.density > 0) fireworkAudio.playFountain(interpolatedPhase.maxHeight, _posOri);
+				this.ticksUntilSound = FountainEffect.SOUND_INTERVAL;
+			}
+			this.ticksUntilSound--;
+
 			for (let i = 0; i < interpolatedPhase.density; i++) {
 				// Sample a random deviation within the cone in local frame (+Z = spray axis)
 				const devTilt = Math.random() * spreadRad;
@@ -152,7 +184,9 @@ export class FountainEffect extends EmitterEffect {
 
 				if (interpolatedPhase.crackle && Math.random() < 0.2) {
 					const loadColours = new LoadColours([interpolatedPhase.crackleColour, interpolatedPhase.crackleColour, interpolatedPhase.crackleColour], "", false, "");
-					const load = new ShellLoad("", ShellLoad.explodeAtEnd, undefined, new Load([new MicroBurstEffect(loadColours, 3)]));
+					const pop = new MicroBurstEffect(loadColours, 3);
+					pop.crackleSound = true;
+					const load = new ShellLoad("", ShellLoad.explodeAtEnd, undefined, new Load([pop]));
 					// Floor and clamp at 1 — the engine stores timeToLive as an int and only despawns at
 					// exactly 0, so a fractional value here would leave an immortal particle behind.
 					const crackleLife = Math.max(1, Math.floor((interpolatedPhase.maxHeight + Math.random() * 30) * (Math.random() * 0.75 + 0.25)));
@@ -174,7 +208,7 @@ export class FountainEffect extends EmitterEffect {
 		return undefined;
 	}
 	override GetSpriteString(): string {
-		return sprite(GetColouredEffectSprite("effectFountain", this.phases[0].colour1.colour));
+		return sprite(GetColouredEffectSprite("effectFountain", this.phases[0]?.colour1.colour ?? Colour.Invisible));
 	}
 }
 

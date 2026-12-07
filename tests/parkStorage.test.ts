@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { Colour } from "openrct2-flexui";
-import { deserializeParkState, serializeParkState } from "../src/fireworks/parkStorage";
+import { defaultColourSequences, deserializeParkState, serializeParkState } from "../src/fireworks/parkStorage";
 import { ColourOverrideSlot, ColourSequence } from "../src/fireworks/structures/ColourStructures";
 import { CrackleEffect } from "../src/fireworks/structures/effects/EmitterEffects/crackleEffect";
 import { TrailEffect } from "../src/fireworks/structures/effects/EmitterEffects/trailEffect";
@@ -26,6 +26,50 @@ vi.mock("../src/fireworks/persistent", () => ({
 }));
 
 describe("park state persistence", () => {
+	it("does not treat legacy default-only data as user-defined fireworks", () => {
+		const serializeState = (
+			launchSites: LaunchSite[],
+			colourSequences: ColourSequence[] = defaultColourSequences()
+		) => serializeParkState({
+			launchSites,
+			loadMap: new Map(),
+			shellMap: new Map(),
+			groundEffectMap: new Map(),
+			sequenceMap: new Map(),
+			shotShowMap: new Map(),
+			colourSequences,
+			playback: {
+				ticks: 0,
+				fireworkEffectsActive: false,
+				interruptWhenTooManyParticles: true,
+				players: []
+			}
+		});
+		const readDefinedDataFlag = (serialized: string): boolean | undefined => {
+			let hasDefinedData: boolean | undefined;
+			deserializeParkState(serialized, {
+				setLaunchSites: () => {},
+				setLoadMap: () => {},
+				setShellMap: () => {},
+				setGroundEffectMap: () => {},
+				setSequenceMap: () => {},
+				setShotShowMap: () => {},
+				setColourSequences: () => {},
+				resetTransientState: () => {},
+				onPluginVersionLoaded: (_version, hasData) => { hasDefinedData = hasData; }
+			});
+			return hasDefinedData;
+		};
+
+		expect(readDefinedDataFlag(serializeState([]))).toBe(false);
+		expect(readDefinedDataFlag(serializeState([
+			new LaunchSite("Site", { x: 1, y: 2, z: 3 }, undefined)
+		]))).toBe(true);
+		expect(readDefinedDataFlag(serializeState([], [
+			new ColourSequence("Custom", [Colour.BrightRed])
+		]))).toBe(true);
+	});
+
 	it("round-trips effects, nested timing, and sequence colour overrides", () => {
 		const futureEffectData = {
 			className: "FutureEffect",

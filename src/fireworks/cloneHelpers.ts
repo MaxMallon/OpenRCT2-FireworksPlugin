@@ -55,7 +55,7 @@ export function cloneLoad(load: Load): Load
 
 export function cloneShellLoad(shellLoad: ShellLoad): ShellLoad
 {
-	return new ShellLoad(shellLoad.loadName, shellLoad.timeTillExplode, shellLoad.particle, shellLoad.runtimeLoad ? cloneLoad(shellLoad.runtimeLoad) : undefined, shellLoad.loadAzimuth, shellLoad.loadTilt);
+	return new ShellLoad(shellLoad.loadName, shellLoad.timeTillExplode, shellLoad.particle, shellLoad.runtimeLoad ? cloneLoad(shellLoad.runtimeLoad) : undefined, shellLoad.loadAzimuth, shellLoad.loadTilt, shellLoad.siteOrientation ? { ...shellLoad.siteOrientation } : undefined);
 }
 
 export function cloneSequence(sequence: Sequence): Sequence
@@ -139,5 +139,6 @@ export function cloneShellBlueprint(shell: Shell): Shell
 		shell.trailLength
 	);
 	if (shell.positionOffset) clone.positionOffset = { x: shell.positionOffset.x, y: shell.positionOffset.y, z: shell.positionOffset.z };
+	clone.isComet = shell.isComet;
 	return clone;
 }

@@ -1,10 +1,12 @@
-import { checkbox, dropdown, flexible, label, LayoutDirection, store } from "openrct2-flexui";
+import { button, checkbox, compute, dropdown, flexible, label, LayoutDirection, store } from "openrct2-flexui";
+import { customImageFor, ImageStringNames } from "../../img/images";
 import { BatteryEffect, BatteryFireOrder, BatteryProjectile } from "../../fireworks/structures/effects/sequenceEffects/batteryEffect";
 import { openEffectWindow, applyLoadColoursEditor, createLoadColoursEditor, createNamedColourPickerRows, createNumberRow, createPatternDropdownRow, createSequenceDropdownRowWithReverse, ExplanationParagraph, normalizePatternSelection } from "./effectWindowTemplate";
 import { Effect } from "../../fireworks/structures/Effect";
+import { ScreamerEffect } from "../../fireworks/structures/effects/EmitterEffects/screamerEffect";
 
 const explanation: ExplanationParagraph[] = [
-	{ text: "A grid of comets or rockets launched one by one\nfrom around a launch point.", height: 28 },
+	{ text: "A grid of comets, rockets or screamers launched\none by one from around a launch point.", height: 28 },
 	{ term: "Rows / Columns", description: "Size of the grid of launch tubes", height: 14 },
 	{ term: "Spacing", description: "Distance between neighbouring tubes", height: 14 },
 	{ term: "Interval", description: "Ticks between each shot", height: 14 },
@@ -12,14 +14,15 @@ const explanation: ExplanationParagraph[] = [
 	{ term: "Spreading Angle", description: "Total cone of trajectories without randomness.\nThe outermost tubes lean out to the cone's edge", height: 28 },
 	{ term: "Base Tilt", description: "Tilts the whole battery. 0 = up", height: 14 },
 	{ term: "Base Azimuth", description: "Rotates the whole battery on the ground", height: 14 },
-	{ term: "Projectile", description: "Fire comets or rockets", height: 14 },
-	{ term: "Randomness", description: "Comets 0-20, rockets 0-100: random\ndeviation of each launch, like in the shell tab", height: 28 },
-	{ term: "Crackle", description: "Each projectile ends with a crackle", height: 14 },
+	{ term: "Projectile", description: "Fire comets, rockets or screamers", height: 14 },
+	{ term: "Randomness", description: "Comets 0-20, others 0-100: random\ndeviation of each launch, like in the shell tab", height: 28 },
+	{ term: "Crackle", description: "Each comet or rocket ends with a crackle", height: 14 },
 	{ term: "Time Till Stall", description: "Comets: ticks before reaching max height", height: 14 },
 	{ term: "Extra Longevity", description: "Comets: additional persistence in ticks", height: 14 },
 	{ term: "Thrust Build Time", description: "Rockets: ticks for thrust to build to its peak", height: 14 },
 	{ term: "Burn Time", description: "Rockets: ticks of thrust, trail emitting", height: 14 },
 	{ term: "Coast Time", description: "Rockets: ticks of unpowered climb", height: 14 },
+	{ term: "Height", description: "Screamers: how high they fly, like a shell's\nTime Till Stall", height: 28 },
 	{ term: "Trail Density", description: "Controls the density of the trails", height: 14 },
 	{ term: "Trail Width", description: "Controls the width of the trails", height: 14 },
 	{ term: "Trail Length", description: "Lifetime of trail particles (5-40 ticks)", height: 14 },
@@ -34,7 +37,24 @@ const explanation: ExplanationParagraph[] = [
 ];
 
 const fireOrderOptions: string[] = Object.keys(BatteryFireOrder).map(k => (BatteryFireOrder as any)[k] as string);
-const projectileOptions = ["Comets", "Rockets"];
+/** The fire order picture buttons, in two rows: the straight orders and random, then the spirals. */
+const fireOrderButtonRows: [BatteryFireOrder, ImageStringNames][][] = [
+	[
+		[BatteryFireOrder.RowByRow, "batteryRowByRow"],
+		[BatteryFireOrder.RowByRowAlternating, "batteryRowByRowAlternating"],
+		[BatteryFireOrder.ColumnByColumn, "batteryColumnByColumn"],
+		[BatteryFireOrder.ColumnByColumnAlternating, "batteryColumnByColumnAlternating"],
+		[BatteryFireOrder.Random, "batteryRandom"]
+	],
+	[
+		[BatteryFireOrder.SpiralInLeft, "batterySpiralInLeft"],
+		[BatteryFireOrder.SpiralInRight, "batterySpiralInRight"],
+		[BatteryFireOrder.SpiralOutLeft, "batterySpiralOutLeft"],
+		[BatteryFireOrder.SpiralOutRight, "batterySpiralOutRight"]
+	]
+];
+const projectileOptions = ["Comets", "Rockets", "Screamers"];
+const projectiles = [BatteryProjectile.Comet, BatteryProjectile.Rocket, BatteryProjectile.Screamer];
 
 export function openBatteryEffectWindow(effect: BatteryEffect | undefined, onSave: (effect: Effect) => void, isEditing: boolean = effect !== undefined, onClose?: () => void): void
 {
@@ -55,9 +75,10 @@ export function openBatteryEffectWindow(effect: BatteryEffect | undefined, onSav
 	const thrustBuildTime = store(effect?.thrustBuildTime ?? 10);
 	const burnTime = store(effect?.burnTime ?? 60);
 	const coastTime = store(effect?.coastTime ?? 40);
+	const screamerHeight = store(effect?.screamerHeight ?? ScreamerEffect.DEFAULT_HEIGHT);
 	const fireOrderIndex = store(Math.max(0, fireOrderOptions.indexOf(effect?.fireOrder ?? BatteryFireOrder.RowByRow)));
-	const isRocket = effect?.projectile === BatteryProjectile.Rocket;
-	const projectileIndex = store(isRocket ? 1 : 0);
+	const projectile = effect?.projectile ?? BatteryProjectile.Comet;
+	const projectileIndex = store(projectiles.indexOf(projectile));
 
 	const colours = createLoadColoursEditor(effect?.colours, ["head", "trail1", "trail2", "headA", "trail1A", "trail2A", "headB", "trail1B", "trail2B"]);
 	const patternOptions = ["solid", "2-col-alternating", "colour-sequence-trail", "colour-sequence-head", "colour-sequence"];
@@ -79,28 +100,34 @@ export function openBatteryEffectWindow(effect: BatteryEffect | undefined, onSav
 
 	const build = (): BatteryEffect => new BatteryEffect(
 		colours.colours, rows.get(), columns.get(), spacing.get(), interval.get(),
-		projectileIndex.get() === 1 ? BatteryProjectile.Rocket : BatteryProjectile.Comet,
+		projectiles[projectileIndex.get()],
 		spreadAngle.get(), randomness.get(), tilt.get(), azimuth.get(), crackle.get(),
 		trailDensity.get(), trailWidth.get(), trailLength.get(),
 		timeTillStall.get(), extraLongevity.get(), thrustBuildTime.get(), burnTime.get(), coastTime.get(),
-		fireOrderOptions[fireOrderIndex.get()] as BatteryFireOrder
+		fireOrderOptions[fireOrderIndex.get()] as BatteryFireOrder,
+		screamerHeight.get()
 	);
 
-	// Randomness ranges differ per projectile, so the window is rebuilt with the new range and flight rows
+	// Ranges differ per projectile, so the window is rebuilt with the new ranges and flight rows
 	const reopen = (): void => {
 		applyLoadColoursEditor(colours);
 		const snapshot = build();
-		snapshot.randomness = Math.min(snapshot.randomness, snapshot.projectile === BatteryProjectile.Rocket ? 100 : 20);
+		snapshot.randomness = Math.min(snapshot.randomness, snapshot.projectile === BatteryProjectile.Comet ? 20 : 100);
 		isReopening = true;
 		handle?.close();
 		openBatteryEffectWindow(snapshot, onSave, isEditing, onClose);
 	};
 
-	const flightRows = isRocket
+	const flightRows = projectile === BatteryProjectile.Rocket
 		? [
 			createNumberRow("Thrust Build Time", thrustBuildTime, 1, 20),
 			createNumberRow("Burn Time", burnTime, 40, 80),
 			createNumberRow("Coast Time", coastTime, 0, 80),
+			createNumberRow("Randomness", randomness, 0, 100)
+		]
+		: projectile === BatteryProjectile.Screamer
+		? [
+			createNumberRow("Height", screamerHeight, ScreamerEffect.MIN_HEIGHT, ScreamerEffect.MAX_HEIGHT),
 			createNumberRow("Randomness", randomness, 0, 100)
 		]
 		: [
@@ -112,7 +139,7 @@ export function openBatteryEffectWindow(effect: BatteryEffect | undefined, onSav
 	handle = openEffectWindow({
 		title: "Battery Effect",
 		width: 340,
-		height: 520,
+		height: 620,
 		saveText: isEditing ? "Update Effect" : "Add Effect",
 		explanation,
 		onClose: () => {
@@ -127,14 +154,20 @@ export function openBatteryEffectWindow(effect: BatteryEffect | undefined, onSav
 			createNumberRow("Columns", columns, 1, 100),
 			createNumberRow("Spacing", spacing, 0, 32, 1),
 			createNumberRow("Interval", interval, 1, 20),
-			flexible({
+			label({ text: "Fire Order", height: 14 }),
+			...fireOrderButtonRows.map(row => flexible({
 				direction: LayoutDirection.Horizontal,
-				height: 14,
-				content: [
-					label({ text: "Fire Order", width: 140, height: 14 }),
-					dropdown({ items: fireOrderOptions, selectedIndex: fireOrderIndex, onChange: index => fireOrderIndex.set(index), width: 160, height: 14 })
-				]
-			}),
+				height: 50,
+				content: row.map(([order, image]) => {
+					const index = fireOrderOptions.indexOf(order);
+					return button({
+						image: customImageFor(image),
+						border: true, width: 50, height: 50, tooltip: order,
+						isPressed: compute(fireOrderIndex, selected => selected === index),
+						onClick: () => fireOrderIndex.set(index)
+					});
+				})
+			})),
 			createNumberRow("Spreading Angle", spreadAngle, 0, 20, 1),
 			createNumberRow("Base Tilt", tilt, 0, 90, 1),
 			createNumberRow("Base Azimuth", azimuth, -360, 360, 5),
@@ -156,7 +189,8 @@ export function openBatteryEffectWindow(effect: BatteryEffect | undefined, onSav
 				]
 			}),
 			...flightRows,
-			checkbox({ text: "Crackle", isChecked: crackle, onChange: value => crackle.set(value), height: 14 }),
+			// A screamer burns out without a crackle
+			...(projectile !== BatteryProjectile.Screamer ? [checkbox({ text: "Crackle", isChecked: crackle, onChange: value => crackle.set(value), height: 14 })] : []),
 			createNumberRow("Trail Density", trailDensity, 0, 1, 0.05),
 			createNumberRow("Trail Width", trailWidth, 0, 10, 0.5),
 			createNumberRow("Trail Length", trailLength, 5, 40, 1),
@@ -165,7 +199,7 @@ export function openBatteryEffectWindow(effect: BatteryEffect | undefined, onSav
 			...colourRows
 		],
 		onSave: () => {
-			applyLoadColoursEditor(colours);
+			applyLoadColoursEditor(colours, usesSequence);
 			onSave(build());
 		}
 	});

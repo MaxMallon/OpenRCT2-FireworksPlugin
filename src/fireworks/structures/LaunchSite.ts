@@ -1,4 +1,5 @@
 import { PersistentDataObject } from "./PersistentDataObject";
+import { readName } from "../naming";
 
 export class LaunchSite extends PersistentDataObject
 {
@@ -22,6 +23,6 @@ export class LaunchSite extends PersistentDataObject
 
     static fromParkData(site: any): LaunchSite {
         const position = site?.position ?? { x: 0, y: 0, z: 0 };
-        return new LaunchSite(String(site?.name ?? ""), { x: position.x, y: position.y, z: position.z }, site?.entityId);
+        return new LaunchSite(readName(site?.name), { x: position.x, y: position.y, z: position.z }, site?.entityId);
     }
 }

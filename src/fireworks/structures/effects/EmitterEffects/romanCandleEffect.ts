@@ -4,6 +4,7 @@ import { counterGravity1sec, DegreeToRad } from "../../../helpers";
 import { SpawnLightCluster } from "../../../particleSpawner";
 import { EmitterEffect, EffectType } from "../../Effect";
 import { GetColouredEffectSprite, sprite } from "../../../../img/images";
+import { fireworkAudio } from "../../../../audio/fireworkAudio";
 
 export class RomanCandleEffect extends EmitterEffect {
 	override readonly className: string = "RomanCandleEffect";
@@ -42,6 +43,10 @@ export class RomanCandleEffect extends EmitterEffect {
 		);
 	}
 
+	protected override getDirtyCheckExcludedFields(): readonly string[] {
+		return ["shotsFired", "ticksUntilNextShot", "timeLeft", "position"];
+	}
+
 	private getShotColour(): Colour {
 		const sequenceColours = this.colours.getColourList();
 		if (this.colours.pattern === "colour-sequence" && sequenceColours.length > 0 && this.shotCount > 0) {
@@ -57,7 +62,11 @@ export class RomanCandleEffect extends EmitterEffect {
 		this.timeLeft--;
 
 		if (this.shotsFired < this.shotCount) {
+			// The first shot fires on the first tick, every following one `interval` ticks after the previous
+			this.ticksUntilNextShot--;
 			if (this.ticksUntilNextShot <= 0) {
+				// The colours are taken from the sequence once, when the candle is lit
+				if (this.shotsFired === 0) this.LoadColoursFromSequence();
 				const colour = this.getShotColour();
 				const angularSize = 6;
 				const spreadRad = DegreeToRad(angularSize / 2);
@@ -82,12 +91,10 @@ export class RomanCandleEffect extends EmitterEffect {
 				const velocity = { x: dx * speed, y: dy * speed, z: dz * speed };
 
 				SpawnLightCluster(posOri, velocity, colour, this.extraLongevity + this.timeTillStall + Math.random() * 20, 2);
+				fireworkAudio.playTinyLaunch(posOri);
 
 				this.shotsFired++;
 				this.ticksUntilNextShot = this.interval;
-			}
-			else {
-				this.ticksUntilNextShot--;
 			}
 		}
 

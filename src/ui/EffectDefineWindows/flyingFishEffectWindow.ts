@@ -4,7 +4,7 @@ import { openEffectWindow, applyLoadColoursEditor, createEffectSizePresetRow, cr
 import { Effect } from "../../fireworks/structures/Effect";
 
 const explanation: ExplanationParagraph[] = [
-	{ text: "A burst of headless comets that starts of much like a palm,\nuntil the heads suddenly light up, and the comets proppel themselves\nin random directions, like a school of fish darting off.", height: 40 },
+	{ text: "A burst of headless comets that starts of much like a palm,\nuntil the heads suddenly light up, and the comets proppel themselves\nin random directions, like a school of fish darting off.", height: 42 },
 	{ term: "Density", description: "Affects number of particles", height: 14 },
 	{ term: "Size", description: "Physical size of effect, affects duration\nof the effect", height: 28 },
 	{ term: "Extra Longevity", description: "Additional persistence in ticks", height: 14 },
@@ -15,7 +15,7 @@ const explanation: ExplanationParagraph[] = [
 	{ term: "   one-colour", description: "One colour for the fish", height: 14 },
 	{ term: "   two-colours", description: "Two colours for the fish", height: 14 },
 	{ term: "   three-colours", description: "Three colours for the fish", height: 14 },
-	{ term: "   colour-sequence", description: "Using a colour sequence in random order\nfor the fish", height: 28 },
+	{ term: "   colour-sequence", description: "Spreads a colour sequence over the fish,\nin sequence order", height: 28 },
 	{ term: "Trail Colour", description: "Colour of the trails the fish leave behind", height: 14 },
 ];
 
@@ -90,7 +90,7 @@ export function openFlyingFishEffectWindow(effect: FlyingFishEffect | undefined,
 			...colourRows
 		],
 		onSave: () => {
-			applyLoadColoursEditor(colours);
+			applyLoadColoursEditor(colours, usesSequence);
 			onSave(new FlyingFishEffect(size.get(), physicalSize.get(), extraLongevity.get(), colours.colours, azimuth.get(), tilt.get(), randomAngle.get()));
 		}
 	});

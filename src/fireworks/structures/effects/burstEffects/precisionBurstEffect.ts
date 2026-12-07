@@ -2,15 +2,17 @@ import { Colour } from "openrct2-flexui";
 import { counterGravity1sec, DegreeToRad, tilePerSecond } from "../../../helpers";
 import { SpawnLight } from "../../../particleSpawner";
 import { ColourOverridable, LoadColours, ShellColours } from "../../ColourStructures";
-import { ColourOverrideResolver, Effect, EffectType } from "../../Effect";
+import { ColourOverrideResolver, Effect, EffectCloneLoad, EffectType } from "../../Effect";
 import { Shell, ShotHeadType } from "../../Firework";
 import { Load } from "../../Load";
 import { ShellLoad } from "../../ShellLoad";
 import { CrackleEffect } from "../EmitterEffects/crackleEffect";
 import { SprayEffectFromAir } from "./sprayEffect";
 import { GetColouredEffectSprite, sprite } from "../../../../img/images";
-import { GetLoadByName } from "../../../persistent";
-import { ValidationContext, ValidationIssue } from "../../../usageChecker";
+import { getLoad } from "../../lookups";
+import type { ValidationContext, ValidationIssue } from "../../Validation";
+import { Reference, ReferenceKind, refersTo } from "../../Reference";
+import { readName } from "../../../naming";
 
 export type PrecisionBurstItemType = "Spray" | "Comet" | "Load";
 
@@ -35,6 +37,7 @@ export interface PrecisionBurstItem {
 	loadAzimuth: number;
 	loadTilt: number;
 	loadRandomAngle: boolean;
+	runtimeLoad?: Load; // Not persisted; an overridden copy of the load to launch instead of the stored one
 }
 
 export function createPrecisionBurstItem(type: PrecisionBurstItemType): PrecisionBurstItem {
@@ -64,7 +67,7 @@ export function createPrecisionBurstItem(type: PrecisionBurstItemType): Precisio
 
 export function precisionBurstItemSprite(item: PrecisionBurstItem): string {
 	if (item.type === "Load") {
-		const load = GetLoadByName(item.loadName);
+		const load = getLoad(item.loadName);
 		return load ? load.GetSpriteString() : sprite(GetColouredEffectSprite("effectCometMine", item.colour.colour));
 	}
 	const icon = item.type === "Spray" ? "effectSprayMine" : "effectCometMine";
@@ -104,23 +107,49 @@ export class PrecisionBurstEffect extends Effect {
 		}
 	}
 
-	override cloneNestedState(clone: Effect): void {
-		(clone as PrecisionBurstEffect).items = this.items.map(item => ({
-			...item,
-			colour: ColourOverridable.fromParkData(item.colour),
-			trailColour: ColourOverridable.fromParkData(item.trailColour),
-			crackleColour: ColourOverridable.fromParkData(item.crackleColour)
-		}));
+	override cloneNestedState(clone: Effect, cloneLoad: EffectCloneLoad): void {
+		(clone as PrecisionBurstEffect).items = this.items.map(item => {
+			const copy: PrecisionBurstItem = {
+				...item,
+				colour: ColourOverridable.fromParkData(item.colour),
+				trailColour: ColourOverridable.fromParkData(item.trailColour),
+				crackleColour: ColourOverridable.fromParkData(item.crackleColour)
+			};
+			if (item.runtimeLoad) copy.runtimeLoad = cloneLoad(item.runtimeLoad);
+			return copy;
+		});
+	}
+
+	override applyNestedLoadOverrides(resolveLoad: (name: string) => Load | undefined, applyLoad: (load: Load) => Load): void {
+		for (const item of this.items) {
+			if (item.type !== "Load") continue;
+			const sourceLoad = item.runtimeLoad ?? resolveLoad(item.loadName);
+			if (sourceLoad) item.runtimeLoad = applyLoad(sourceLoad);
+		}
+	}
+
+	override toParkData(): any {
+		return {
+			...super.toParkData(),
+			items: this.items.map(PrecisionBurstEffect.withoutRuntimeLoad)
+		};
+	}
+
+	private static withoutRuntimeLoad(item: PrecisionBurstItem): PrecisionBurstItem {
+		const persisted = { ...item };
+		delete persisted.runtimeLoad;
+		return persisted;
 	}
 
 	static fromParkData(effect: any): PrecisionBurstEffect {
 		const items = Array.isArray(effect?.items) ? effect.items.map((item: any) => {
 			const type: PrecisionBurstItemType = item?.type === "Spray" ? "Spray" : item?.type === "Load" ? "Load" : "Comet";
 			const legacySingleParticle = item?.type === "Single Particle";
-			return {
+			return PrecisionBurstEffect.withoutRuntimeLoad({
 				...createPrecisionBurstItem(type),
 				...item,
 				type,
+				loadName: readName(item?.loadName),
 				colour: ColourOverridable.fromParkData(item?.colour),
 				trailColour: ColourOverridable.fromParkData(item?.trailColour),
 				crackleColour: ColourOverridable.fromParkData(item?.crackleColour),
@@ -128,18 +157,55 @@ export class PrecisionBurstEffect extends Effect {
 				trail: legacySingleParticle ? false : item?.trail ?? true,
 				trailLength: item?.trailLength ?? 40,
 				particleCount: item?.particleCount ?? 12
-			};
+			});
 		}) : [];
 		return new PrecisionBurstEffect(items);
+	}
+
+	/**
+	 * Sized like a sphere with as many particles (S has about 50, XL about 800): the square root of what it shoots out,
+	 * each weighted by its speed against the default 8. A spray counts its particles, a comet 1 or 5 with a big head, a
+	 * load 1 as it bursts with its own sound. At most 6, like the other effects.
+	 */
+	override getSize(): number | undefined {
+		if (this.items.length === 0) return undefined;
+		const weighted = this.items.reduce((sum, item) => {
+			const count = item.type === "Spray" ? item.particleCount : item.type === "Comet" && item.bigHead ? 5 : 1;
+			return sum + count * item.speed / 8;
+		}, 0);
+		return Math.min(6, Math.sqrt(weighted) / 5.7);
 	}
 
 	override getDuration(): number {
 		return this.items.reduce((duration, item) => {
 			if (item.type === "Load") {
-				return Math.max(duration, item.lifetime + (GetLoadByName(item.loadName)?.getDuration() ?? 0));
+				return Math.max(duration, item.lifetime + ((item.runtimeLoad ?? getLoad(item.loadName))?.getDuration() ?? 0));
+			}
+			// Spray particles live up to 30 ticks beyond the configured lifetime
+			if (item.type === "Spray") {
+				return Math.max(duration, item.lifetime + 30);
 			}
 			return Math.max(duration, item.lifetime + (item.burst || item.crackle ? 40 : 0));
 		}, 0);
+	}
+
+	override referencedLoadNames(): string[] {
+		return this.items
+			.filter(item => item.type === "Load")
+			.map(item => item.loadName)
+			.filter(name => name.length > 0);
+	}
+
+	override describeUse(ref: Reference): string | undefined {
+		return ref.kind === ReferenceKind.Load && this.uses(ref) ? "Precision Burst load" : super.describeUse(ref);
+	}
+
+	/** A load item of a deleted load keeps its slot, with no load selected. */
+	override removeReference(ref: Reference): boolean {
+		if (ref.kind === ReferenceKind.Load) {
+			this.items = this.items.map(item => item.type === "Load" && refersTo(item.loadName, ref) ? { ...item, loadName: "" } : item);
+		}
+		return super.removeReference(ref);
 	}
 
 	override isValid(ctx: ValidationContext, issues: ValidationIssue[], path: string): boolean {
@@ -149,7 +215,7 @@ export class PrecisionBurstEffect extends Effect {
 			if (item.type !== "Load") {
 				continue;
 			}
-			const loadName = item.loadName.trim();
+			const loadName = item.loadName;
 			if (!loadName) {
 				issues.push({ path, problem: `Precision Burst item ${i + 1} has no load selected` });
 				valid = false;
@@ -245,7 +311,7 @@ export class PrecisionBurstEffect extends Effect {
 	}
 
 	private makeLoad(posOri: CoordsXYZ, item: PrecisionBurstItem, velocity: CoordsXYZ): void {
-		const shellLoad = new ShellLoad(item.loadName, ShellLoad.explodeAtEnd);
+		const shellLoad = new ShellLoad(item.loadName, ShellLoad.explodeAtEnd, undefined, item.runtimeLoad);
 		const comet = Shell.fromBurst(
 			"",
 			shellLoad,

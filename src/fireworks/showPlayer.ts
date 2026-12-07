@@ -5,6 +5,7 @@ import { cloneSequence } from "./cloneHelpers";
 import { ResetCounts } from "./particleSpawner";
 import type { PlaybackState, SerializedShowPlayerState } from "./parkStorage";
 import { Show, ShowTrigger, ShowTriggerKind, InGameRecurringPeriod } from "./structures/Show";
+import { Sequence, SequenceItemType } from "./structures/Sequence";
 
 // ---- Constants ----
 const DAYS_IN_MONTH = [31, 30, 31, 30, 31, 31, 30, 31]; // March(0) … October(7)
@@ -25,6 +26,8 @@ interface DayShowState {
     lastFireDay: number;
     lastFireMonth: number;
     lastFireYear: number;
+    /** date.ticksElapsed when the show last fired; -1 when unknown. */
+    lastFireTicksElapsed: number;
 }
 
 const tickShowStates: TickShowState[] = [];
@@ -46,7 +49,7 @@ function validateExternalShowTrigger(name: string): GameActionResult | undefined
     if (!isShowProgrammeRunning())
         return { error: 1, errorTitle: "Fireworks show", errorMessage: "No show programme is currently running." };
 
-    const show = persistent.showMap.get(name.trim());
+    const show = persistent.showMap.get(name);
     if (!show)
         return { error: 1, errorTitle: "Fireworks show", errorMessage: `Show "${name}" does not exist.` };
     if (!show.enabled)
@@ -68,13 +71,13 @@ function registerExternalShowAction(): void
 
     context.registerAction<FireworksStartShowArgs>(
         "fireworks-start-show",
-        event => validateExternalShowTrigger(String(event.args?.name ?? "")) ?? {},
+        event => validateExternalShowTrigger(String(event.args?.name ?? "").trim()) ?? {},
         event => {
-            const name = String(event.args?.name ?? "");
+            const name = String(event.args?.name ?? "").trim();
             const error = validateExternalShowTrigger(name);
             if (error) return error;
 
-            const show = persistent.showMap.get(name.trim());
+            const show = persistent.showMap.get(name);
             if (show) StartShowSequence(show);
             return {};
         }
@@ -249,6 +252,7 @@ function sharedDayLoop(): void
             state.lastFireDay   = day;
             state.lastFireMonth = month;
             state.lastFireYear  = year;
+            state.lastFireTicksElapsed = date.ticksElapsed;
         }
     }
 }
@@ -260,9 +264,9 @@ function addTickShow(showName: string, initTicks: number, initAnnounced: boolean
         sharedTickSub = context.subscribe("interval.tick", sharedTickLoop);
 }
 
-function addDayShow(showName: string, initDay: number, initMonth: number, initYear: number): void
+function addDayShow(showName: string, initDay: number, initMonth: number, initYear: number, initTicks: number): void
 {
-    dayShowStates.push({ showName, lastFireDay: initDay, lastFireMonth: initMonth, lastFireYear: initYear });
+    dayShowStates.push({ showName, lastFireDay: initDay, lastFireMonth: initMonth, lastFireYear: initYear, lastFireTicksElapsed: initTicks });
     if (!sharedDaySub)
         sharedDaySub = context.subscribe("interval.day", sharedDayLoop);
 }
@@ -289,19 +293,19 @@ function removeAllSchedulers(): void
 
 export function StartShowProgramme(showName: string): void
 {
-    const show = persistent.showMap.get(showName.trim());
+    const show = persistent.showMap.get(showName);
     if (!show?.trigger) return;
 
-    removeScheduler(showName.trim());
+    removeScheduler(showName);
     persistent.setInterruptWhenTooManyParticles(show.interruptWhenTooManyParticles);
 
     // External plugin shows aren't scheduled; they're fired on demand via the "fireworks-start-show" game action.
     if (show.trigger.kind === ShowTriggerKind.ExternalPlugin) return;
 
     if (show.trigger.kind === ShowTriggerKind.RealTimeInterval)
-        addTickShow(showName.trim(), -1, false);
+        addTickShow(showName, -1, false);
     else
-        addDayShow(showName.trim(), -1, -1, -1);
+        addDayShow(showName, -1, -1, -1, -1);
 }
 
 export function StartAllEnabledShowProgrammes(): void
@@ -332,12 +336,34 @@ export interface ScheduledShowStatus {
     isPlaying: boolean;
 }
 
+/**
+ * Tick at which the last item of a sequence is lit, counting nested sequences.
+ * `path` holds the names of the sequences being walked; one of those nested in itself counts as a single item.
+ */
+function getSequenceEndTicks(seq: Sequence, path: string[]): number
+{
+    let endTime = 0;
+    for (const entry of seq.items)
+    {
+        let entryEnd = entry.cumulativeTimeTillLight;
+        if (entry.itemType === SequenceItemType.Sequence)
+        {
+            const nestedName = entry.itemName;
+            const nested = path.indexOf(nestedName) < 0 ? persistent.sequenceMap.get(nestedName) : undefined;
+            if (nested) entryEnd += getSequenceEndTicks(nested, [...path, nestedName]);
+        }
+        if (entryEnd > endTime) endTime = entryEnd;
+    }
+    return endTime;
+}
+
 /** Length of the show's assigned sequence, in ticks; 0 if unknown. */
 function getShowDurationTicks(show: Show): number
 {
-    const seq = persistent.sequenceMap.get(show.sequence.trim());
+    const name = show.sequence;
+    const seq = persistent.sequenceMap.get(name);
     if (!seq) return 0;
-    return seq.getEndCumulativeTime(name => persistent.sequenceMap.get(name));
+    return getSequenceEndTicks(seq, [name]);
 }
 
 function formatTickCountdown(ticksUntil: number): string
@@ -387,10 +413,10 @@ export function getScheduledShowsStatus(): ScheduledShowStatus[]
         const firedToday    = state.lastFireDay === day && state.lastFireMonth === month && state.lastFireYear === year;
         const durationTicks = getShowDurationTicks(show);
 
-        if (firedToday && durationTicks > 0)
+        if (state.lastFireTicksElapsed >= 0 && durationTicks > 0)
         {
-            const elapsedSinceFire = now % 528; // ticks into the current in-game day
-            if (elapsedSinceFire < durationTicks)
+            const elapsedSinceFire = now - state.lastFireTicksElapsed;
+            if (elapsedSinceFire >= 0 && elapsedSinceFire < durationTicks)
             {
                 results.push({ name: state.showName, status: "Playing", isPlaying: true });
                 continue;
@@ -423,8 +449,11 @@ export function StartShowSequence(show: Show): void
     }
 
     const { sequence } = show;
-    const seq = persistent.sequenceMap.get(sequence.trim());
-    if (!seq) { console.log("[StartShowSequence] sequence not found:", sequence); return; }
+    const seq = persistent.sequenceMap.get(sequence);
+    if (!seq) {
+        // console.log("[StartShowSequence] sequence not found:", sequence);
+        return;
+    }
     const startTick = persistent.effectTick;
     persistent.setInterruptWhenTooManyParticles(show.interruptWhenTooManyParticles);
     const seqClone  = cloneSequence(seq);
@@ -464,7 +493,7 @@ export function getShowPlayerSnapshot(): SerializedShowPlayerState[]
         })),
         ...dayShowStates.map(s => ({
             showName:             s.showName,
-            lastFireTicksElapsed: -1,
+            lastFireTicksElapsed: s.lastFireTicksElapsed,
             lastFireDay:          s.lastFireDay,
             lastFireMonth:        s.lastFireMonth,
             lastFireYear:         s.lastFireYear,
@@ -477,19 +506,11 @@ export function restoreShowPlayerFromSnapshot(playback: PlaybackState): void
 {
     removeAllSchedulers();
 
-    let states: SerializedShowPlayerState[];
-    if (playback.showPlayers)
-    {
-        states = playback.showPlayers;
-    }
-    else
-    {
-        states = [];
-    }
+    const states: SerializedShowPlayerState[] = Array.isArray(playback.showPlayers) ? playback.showPlayers : [];
 
     for (const sp of states)
     {
-        if (!sp.showName) continue;
+        if (!sp || !sp.showName) continue;
         const show = persistent.showMap.get(sp.showName);
         if (!show?.trigger) continue;
 
@@ -501,7 +522,7 @@ export function restoreShowPlayerFromSnapshot(playback: PlaybackState): void
         if (show.trigger.kind === ShowTriggerKind.RealTimeInterval)
             addTickShow(sp.showName, ticks, !!sp.announcementSent);
         else
-            addDayShow(sp.showName, day, mon, yr);
+            addDayShow(sp.showName, day, mon, yr, ticks);
     }
 }
 

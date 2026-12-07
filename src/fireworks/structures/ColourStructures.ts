@@ -1,5 +1,6 @@
 import { Colour } from "openrct2-flexui";
 import { PersistentDataObject } from "./PersistentDataObject";
+import { readName } from "../naming";
 
 export class ColourOverridable
 {
@@ -87,7 +88,7 @@ export class LoadColours extends PersistentDataObject
 			return this.colourList[index].colour;
 		}
 
-		console.log(`LoadColours: missing colour key '${name}', using Colour.Invisible.`);
+		// console.log(`LoadColours: missing colour key '${name}', using Colour.Invisible.`);
 		return Colour.Invisible;
 	}
 
@@ -115,6 +116,21 @@ export class LoadColours extends PersistentDataObject
 	getColourList(): Colour[]
 	{
 		return this.colourList.map(value => value.colour);
+	}
+
+	/** Picks a random pair from the colour list. Pairs are (0,1), (2,3), ...; a final unpaired colour forms a pair with itself. */
+	getRandomColourPair(): { first: Colour; second: Colour } | undefined
+	{
+		const list = this.getColourList();
+		if (list.length === 0)
+		{
+			return undefined;
+		}
+
+		const pair = Math.min(Math.floor(Math.random() * Math.ceil(list.length / 2)), Math.ceil(list.length / 2) - 1);
+		const first = list[pair * 2];
+		const second = pair * 2 + 1 < list.length ? list[pair * 2 + 1] : first;
+		return { first, second };
 	}
 
 	setColour(name: string, value: Colour | ColourOverridable): void
@@ -145,7 +161,7 @@ export class LoadColours extends PersistentDataObject
 	{
 		return new LoadColours(
 			(colours?.overridableColourList ?? colours?.colourList ?? []).map((value: ColourOverridable | Colour) => ColourOverridable.fromParkData(value)),
-			colours?.sequenceName ?? "",
+			readName(colours?.sequenceName),
 			colours?.reverseSequence ?? false,
 			colours?.pattern ?? "",
 			Object.keys(colours?.overridableNamedColours ?? colours?.namedColours ?? {}).reduce((result: { [key: string]: ColourOverridable }, key) => {
@@ -216,7 +232,7 @@ export class ColourSequence extends PersistentDataObject
 
 	static fromParkData(sequence: any): ColourSequence
 	{
-		return new ColourSequence(String(sequence?.name ?? ""), [...(sequence?.colours ?? [])]);
+		return new ColourSequence(readName(sequence?.name), [...(sequence?.colours ?? [])]);
 	}
 }
 

@@ -1,10 +1,11 @@
 ﻿import { store, compute, OpenWindow, LayoutDirection, label, textbox, listview, flexible, dropdown, groupbox, box, Colour } from "openrct2-flexui";
 import { LoadFireworks, Play, Stop } from "../../fireworks/fireworksEffectsPlayer";
 import { ResetCounts } from "../../fireworks/particleSpawner";
-import { getEditSequence, setEditSequence, resolveSequence, getSequenceList, setSequenceList, getShellList, getGroundEffectList, effectTick, definedSequences } from "../../fireworks/persistent";
+import { getEditSequence, setEditSequence, resolveSequence, getSequenceList, getSequenceMap, setSequenceList, getShellList, getGroundEffectList, effectTick, fireworkEffectsActive, definedSequences } from "../../fireworks/persistent";
 import { Shell, GroundEffect } from "../../fireworks/structures/Firework";
 import { Sequence, SequenceEntry, SequenceItemType } from "../../fireworks/structures/Sequence";
-import { findSequenceUsages, removeItemFromSequences, removeSequenceFromShows, buildValidationContext, formatValidationIssues, ValidationIssue } from "../../fireworks/usageChecker";
+import { findUsages, removeUsages, buildValidationContext, formatValidationIssues, onUnsavedEditorStateChanged, ValidationIssue } from "../../fireworks/usageChecker";
+import { ReferenceKind } from "../../fireworks/structures/Reference";
 import { openDebuggerWindow } from "../debuggerWindow";
 import { openUsageWarningWindow } from "../usageWarningWindow";
 import { getMainWindowPosition } from "../windowState";
@@ -20,6 +21,7 @@ import { addSequenceEntryAfterIndex, addSequenceEntryAt, deleteSequenceEntry, Se
 import { createCompactSequenceRows, createExpandedSequenceRows, flattenSequenceEntriesWithParents } from "../SequenceEditor/sequenceEntryRows";
 import { entryEditDelayText, entryEditDraft, entryEditIndexText, entryEditItemLabel, entryEditTimeText, getEntryEditorParkData, hasLastUsedItem, resetEntryEditor as resetEntryDraft, selectEntry, selectLastUsedItem, setEntryEditorFromParkData } from "../SequenceEditor/sequenceEntryEditorModel";
 import { openSequenceEntryOverridesPopup } from "../SequenceEditor/sequenceEntryOverrides";
+import { createNameSearch, findIndexByName, nextFreeName } from "../../fireworks/naming";
 
 /** Group for the sequence tab's "add item" pickers: only one open at a time, opening another switches to it. */
 const SEQUENCE_PICKER_GROUP = "sequence-picker";
@@ -28,7 +30,7 @@ makePopupGroupSwitchable(SEQUENCE_PICKER_GROUP);
 const DEFAULT_SEQUENCE_EDITOR = {
     name: "",
     items: [] as SequenceEntry[],
-    selectedIndex: undefined as number | undefined,
+    selectedName: undefined as string | undefined,
     selectedEntryIndex: undefined as number | undefined,
     selectedExpandedIndex: undefined as number | undefined,
     isDeleteMode: false,
@@ -36,7 +38,8 @@ const DEFAULT_SEQUENCE_EDITOR = {
     isExpandedView: false
 };
 
-const selectedSequenceIndex = store<number | undefined>(DEFAULT_SEQUENCE_EDITOR.selectedIndex);
+// Name of the defined sequence the editor was loaded from or last saved as.
+const selectedSequenceName = store<string | undefined>(DEFAULT_SEQUENCE_EDITOR.selectedName);
 const editedSequenceName = store(DEFAULT_SEQUENCE_EDITOR.name);
 const editedSequenceItems = store<SequenceEntry[]>(DEFAULT_SEQUENCE_EDITOR.items);
 const lockOnTime = store(DEFAULT_SEQUENCE_EDITOR.lockOnTime); // false = lock delay mode, true = lock time mode
@@ -50,9 +53,11 @@ const isPlaying = compute(playingRelTick, tick => tick >= 0);
 let playTickSubscription: { dispose(): void } | undefined;
 const sequencesSearch = store("");
 const filteredSequences = compute(sequencesSearch, definedSequences, () => {
-    const query = sequencesSearch.get().trim().toLowerCase();
+    const query = sequencesSearch.get().trim();
     const all = definedSequences.get();
-    return query ? all.filter(sequence => sequence.name.trim().toLowerCase().indexOf(query) === 0) : all;
+    if (!query) return all;
+    const matches = createNameSearch(query);
+    return all.filter(sequence => matches(sequence.name));
 });
 const textColourNormal = "{PALEGOLD}";
 const textColour2Normal = "{WHITE}";
@@ -64,6 +69,48 @@ function syncEditorItems(): void {
 
 function resetEntryEditor(): void {
     resetEntryDraft();
+}
+
+// A cascading delete removes entries and clears overrides in the edited sequence; show the result in the list.
+onUnsavedEditorStateChanged(() => {
+    const itemCount = getEditSequence()?.items.length ?? 0;
+    if (itemCount !== editedSequenceItems.get().length) {
+        selectedEntryIndex.set(undefined);
+        selectedExpandedIndex.set(undefined);
+    }
+    syncEditorItems();
+});
+
+function lookupSavedSequence(name: string): Sequence | undefined {
+    return getSequenceMap().get(name);
+}
+
+/** Whether adding the named sequence as an entry would make the edited sequence contain itself, under its loaded name or the one in the name box. */
+function wouldContainEditedSequence(subSequenceName: string): boolean {
+    const ownNames = [getEditSequence()?.name ?? "", editedSequenceName.get().trim()];
+    return ownNames.some(ownName => Sequence.reaches(subSequenceName, ownName, lookupSavedSequence));
+}
+
+function showContainsEditedSequenceError(subSequenceName: string): void {
+    showError("Invalid entry", `Sequence "${subSequenceName}" is or contains the sequence being edited, so it cannot be added to it.`);
+}
+
+function addEntryFromDraft(add: (options: SequenceEntryEditorOptions) => void): void {
+    const itemName = entryEditDraft.itemName;
+    if (itemName && entryEditDraft.itemType === SequenceItemType.Sequence && wouldContainEditedSequence(itemName)) {
+        showContainsEditedSequenceError(itemName);
+        return;
+    }
+    add(getSequenceEntryEditorOptions());
+}
+
+function onSameAsLastClick(): void {
+    const itemName = entryEditDraft.lastUsedItemName;
+    if (itemName && entryEditDraft.lastUsedItemType === SequenceItemType.Sequence && wouldContainEditedSequence(itemName)) {
+        showContainsEditedSequenceError(itemName);
+        return;
+    }
+    selectLastUsedItem();
 }
 
 export function getSequenceEditorState(): SerializedSequenceEditorState {
@@ -86,7 +133,7 @@ export function restoreSequenceEditorState(state?: SerializedSequenceEditorState
     sequence.recalculateCumulativeTimes(0, resolveSequence);
     setEditSequence(sequence);
     editedSequenceName.set(sequence.name);
-    selectedSequenceIndex.set(undefined);
+    selectedSequenceName.set(undefined);
     selectedEntryIndex.set(undefined);
     selectedExpandedIndex.set(undefined);
     syncEditorItems();
@@ -99,7 +146,7 @@ export function restoreSequenceEditorState(state?: SerializedSequenceEditorState
 export function resetSequenceEditor(): void {
     setEditSequence(new Sequence(""));
     editedSequenceName.set("");
-    selectedSequenceIndex.set(undefined);
+    selectedSequenceName.set(undefined);
     selectedEntryIndex.set(undefined);
     selectedExpandedIndex.set(undefined);
     isDeleteMode.set(false);
@@ -133,7 +180,7 @@ function loadSelectedSequence(index: number): void {
     if (!seq) {
         return;
     }
-    selectedSequenceIndex.set(index);
+    selectedSequenceName.set(seq.name);
     editedSequenceName.set(seq.name);
     const editSeq = cloneSequence(seq);
     editSeq.recalculateCumulativeTimes(0, resolveSequence);
@@ -168,7 +215,14 @@ function addOrUpdateSequence(): void {
     if (!validateSequenceEditor()) return;
     const seq = getEditSequence()!;
     const trimmedName = editedSequenceName.get().trim();
-    const nextName = trimmedName || `Sequence ${definedSequences.get().length + 1}`;
+    const nextName = trimmedName || nextFreeName("Sequence", definedSequences.get().map(sequence => sequence.name));
+    const selfContainingEntry = seq.findSelfContainingEntry([nextName], lookupSavedSequence);
+    if (selfContainingEntry !== undefined) {
+        showError("Invalid sequence", selfContainingEntry === nextName
+            ? `Sequence "${nextName}" cannot contain itself.`
+            : `Sequence "${nextName}" cannot contain "${selfContainingEntry}", because that sequence contains "${nextName}".`);
+        return;
+    }
     seq.name = nextName;
     const nextSeq = cloneSequence(seq);
     const updated = getSequenceList().map(cloneSequence);
@@ -181,29 +235,31 @@ function addOrUpdateSequence(): void {
     }
     if (existingIndex >= 0) {
         updated[existingIndex] = nextSeq;
-        selectedSequenceIndex.set(existingIndex);
     }
     else {
         updated.push(nextSeq);
-        selectedSequenceIndex.set(updated.length - 1);
     }
     setSequenceList(updated.map(cloneSequence));
+    selectedSequenceName.set(nextName);
     editedSequenceName.set(nextName);
 }
 
 function deleteSelectedSequence(): void {
-    const selectedIndex = selectedSequenceIndex.get();
-    if (typeof selectedIndex !== "number") {
+    const sequenceName = selectedSequenceName.get();
+    if (sequenceName === undefined) {
         return;
     }
 
-    const seq = definedSequences.get()[selectedIndex];
-    if (!seq) return;
+    const seq = definedSequences.get()[findIndexByName(definedSequences.get(), sequenceName)];
+    if (!seq) {
+        selectedSequenceName.set(undefined);
+        return;
+    }
 
-    const usages = findSequenceUsages(seq.name);
+    const usages = findUsages({ kind: ReferenceKind.Sequence, name: seq.name });
 
     const doDelete = () => {
-        const updated = getSequenceList().filter((_, i) => i !== selectedIndex).map(cloneSequence);
+        const updated = getSequenceList().filter(entry => entry.name !== sequenceName).map(cloneSequence);
         setSequenceList(updated.map(cloneSequence));
         resetSequenceEditor();
     };
@@ -214,8 +270,7 @@ function deleteSelectedSequence(): void {
             usages,
             doDelete,
             () => {
-                removeItemFromSequences(seq.name, SequenceItemType.Sequence);
-                removeSequenceFromShows(seq.name);
+                removeUsages({ kind: ReferenceKind.Sequence, name: seq.name });
                 doDelete();
             }
         );
@@ -311,10 +366,7 @@ function onPlayFromIndexClick(requestedStartRow?: number): void {
         return;
     }
 
-    if (playTickSubscription) {
-        playTickSubscription.dispose();
-        playTickSubscription = undefined;
-    }
+    endPlayingState();
     textColour.set(textColourPlaying);
     textColour2.set(textColourPlaying);
     const startTick = effectTick;
@@ -335,17 +387,28 @@ function onPlayFromIndexClick(requestedStartRow?: number): void {
     beginPaletteTestUntilIdle();
     playTickSubscription = context.subscribe("interval.tick", () => {
         const relTick = effectTick - startTick;
-        playingRelTick.set(relTick);
-        if (relTick > maxTime + 80) {
-            if (playTickSubscription) {
-                playTickSubscription.dispose();
-                playTickSubscription = undefined;
-            }
-            playingRelTick.set(-1);
-            textColour.set(textColourNormal);
-            textColour2.set(textColour2Normal);
+        // Playback stopped from anywhere (another tab, the debugger) ends the playing state as well.
+        if (!fireworkEffectsActive || relTick > maxTime + 80) {
+            endPlayingState();
+            return;
         }
+        playingRelTick.set(relTick);
     });
+}
+
+function endPlayingState(): void {
+    if (playTickSubscription) {
+        playTickSubscription.dispose();
+        playTickSubscription = undefined;
+    }
+    playingRelTick.set(-1);
+    textColour.set(textColourNormal);
+    textColour2.set(textColour2Normal);
+}
+
+/** Called when the fireworks editor window closes. */
+export function onSequenceEditorClosed(): void {
+    endPlayingState();
 }
 
 function onPlaySequenceClick(): void {
@@ -353,14 +416,8 @@ function onPlaySequenceClick(): void {
 }
 
 function onStopClick(): void {
-    if (playTickSubscription) {
-        playTickSubscription.dispose();
-        playTickSubscription = undefined;
-    }
     Stop();
-    playingRelTick.set(-1);
-    textColour.set(textColourNormal);
-    textColour2.set(textColour2Normal);
+    endPlayingState();
 }
 
 // ---- Item picker windows ----
@@ -369,12 +426,11 @@ function openShellPickerWindow(onSelect: (shell: Shell) => void): void {
     const search = store("");
     const newestFirst = createSortOrderStore();
     const filteredShells = compute(search, newestFirst, (query, reversed) => {
-        const q = query.trim().toLowerCase();
+        const matches = createNameSearch(query);
         const filtered = getShellList().filter(s => {
-            const name = s.name.trim();
+            const name = s.name;
             if (!name) return false;
-            if (!q) return true;
-            return name.toLowerCase().indexOf(q) === 0;
+            return matches(name);
         });
         return applySortOrder(filtered, reversed);
     });
@@ -389,7 +445,7 @@ function openShellPickerWindow(onSelect: (shell: Shell) => void): void {
         position,
         direction: LayoutDirection.Vertical,
         content: [
-            label({ text: "Search by prefix" }),
+            label({ text: "Search by name" }),
             flexible({
                 direction: LayoutDirection.Horizontal,
                 content: [
@@ -421,12 +477,11 @@ function openGroundEffectPickerWindow(onSelect: (ge: GroundEffect) => void): voi
     const search = store("");
     const newestFirst = createSortOrderStore();
     const filteredEffects = compute(search, newestFirst, (query, reversed) => {
-        const q = query.trim().toLowerCase();
+        const matches = createNameSearch(query);
         const filtered = getGroundEffectList().filter(ge => {
-            const name = ge.name.trim();
+            const name = ge.name;
             if (!name) return false;
-            if (!q) return true;
-            return name.toLowerCase().indexOf(q) === 0;
+            return matches(name);
         });
         return applySortOrder(filtered, reversed);
     });
@@ -441,7 +496,7 @@ function openGroundEffectPickerWindow(onSelect: (ge: GroundEffect) => void): voi
         position,
         direction: LayoutDirection.Vertical,
         content: [
-            label({ text: "Search by prefix" }),
+            label({ text: "Search by name" }),
             flexible({
                 direction: LayoutDirection.Horizontal,
                 content: [
@@ -476,14 +531,12 @@ function openSequencePickerWindow(onSelect: (seqName: string, nextItemAfterEnd: 
     const nextAfterOptions = ["Start of sequence", "End of sequence"];
     const selectedIndex = store<number | undefined>(undefined);
     const filteredSequences = compute(search, newestFirst, (query, reversed) => {
-        const q = query.trim().toLowerCase();
-        const currentName = (getEditSequence()?.name ?? "").trim();
+        const matches = createNameSearch(query);
         const filtered = getSequenceList().filter(s => {
-            const name = s.name.trim();
+            const name = s.name;
             if (!name) return false;
-            if (currentName && (name === currentName || s.containsSequenceWithName(currentName, resolveSequence))) return false; // avoid circular references
-            if (!q) return true;
-            return name.toLowerCase().indexOf(q) === 0;
+            if (wouldContainEditedSequence(name)) return false; // avoid circular references
+            return matches(name);
         });
         return applySortOrder(filtered, reversed);
     });
@@ -498,7 +551,7 @@ function openSequencePickerWindow(onSelect: (seqName: string, nextItemAfterEnd: 
         position,
         direction: LayoutDirection.Vertical,
         content: [
-            label({ text: "Search by prefix" }),
+            label({ text: "Search by name" }),
             flexible({
                 direction: LayoutDirection.Horizontal,
                 content: [
@@ -549,7 +602,7 @@ function openSequencePickerWindow(onSelect: (seqName: string, nextItemAfterEnd: 
                             const selected = selectedIndex.get();
                             const seq = selected === undefined ? undefined : filteredSequences.get()[selected];
                             if (!seq) return;
-                            onSelect(seq.name.trim(), nextItemAfterEndIndex.get() === 1);
+                            onSelect(seq.name, nextItemAfterEndIndex.get() === 1);
                             handle?.close();
                         }
                     }),
@@ -676,12 +729,12 @@ export function createSequenceTab() {
                                                         content: [
                                                             colouredButton({
                                                                 text: compute(textColour, c => `${c}Add at`), width: 85, height: 22,
-                                                                colour: Colour.DarkPurple, colourDark: Colour.Black, colourLight: Colour.LightPurple, disabled: isPlaying, onClick: () => addSequenceEntryAt(getSequenceEntryEditorOptions())
+                                                                colour: Colour.DarkPurple, colourDark: Colour.Black, colourLight: Colour.LightPurple, disabled: isPlaying, onClick: () => addEntryFromDraft(addSequenceEntryAt)
                                                             }),
                                                             label({ text: compute(textColour, c => `${c}or`), width: 20 }),
                                                             colouredButton({
                                                                 text: compute(addAfterButtonLabel, textColour, (l, c) => `${c}${l}`), width: 155, height: 22,
-                                                                colour: Colour.DarkPurple, colourDark: Colour.Black, colourLight: Colour.LightPurple, disabled: isPlaying, onClick: () => addSequenceEntryAfterIndex(getSequenceEntryEditorOptions())
+                                                                colour: Colour.DarkPurple, colourDark: Colour.Black, colourLight: Colour.LightPurple, disabled: isPlaying, onClick: () => addEntryFromDraft(addSequenceEntryAfterIndex)
                                                             }),
                                                             label({ text: "", width: 52 }),
                                                             colouredButton({
@@ -689,9 +742,7 @@ export function createSequenceTab() {
                                                                 width: 100, height: 22,
                                                                 colour: Colour.DarkPurple, colourDark: Colour.Black, colourLight: Colour.LightPurple,
                                                                 disabled: compute(isPlaying, hasLastUsedItem, (playing, hasLast) => playing || !hasLast),
-                                                                onClick: () => {
-                                                                    selectLastUsedItem();
-                                                                }
+                                                                onClick: onSameAsLastClick
                                                             })
                                                             
                                                         ]
@@ -708,8 +759,8 @@ export function createSequenceTab() {
                                                         colour: Colour.DarkPurple, colourDark: Colour.Black, colourLight: Colour.LightPurple,
                                                         disabled: isPlaying,
                                                         onClick: () => openShellPickerWindow(s => {
-                                                            const name = s.name.trim() || "[Unnamed]";
-                                                            selectEntry(s.name.trim(), SequenceItemType.Shell, name, true);
+                                                            const name = s.name || "[Unnamed]";
+                                                            selectEntry(s.name, SequenceItemType.Shell, name, true);
                                                         })
                                                     }),
                                                     colouredButton({
@@ -718,8 +769,8 @@ export function createSequenceTab() {
                                                         colour: Colour.DarkPurple, colourDark: Colour.Black, colourLight: Colour.LightPurple,
                                                         disabled: isPlaying,
                                                         onClick: () => openGroundEffectPickerWindow(ge => {
-                                                            const name = ge.name.trim() || "[Unnamed]";
-                                                            selectEntry(ge.name.trim(), SequenceItemType.GroundEffect, name, true);
+                                                            const name = ge.name || "[Unnamed]";
+                                                            selectEntry(ge.name, SequenceItemType.GroundEffect, name, true);
                                                         })
                                                     }),
                                                     colouredButton({
@@ -952,12 +1003,8 @@ export function createSequenceTab() {
                                         width: 140,
                                         height: "1w",
                                         canSelect: true,
-                                        selectedCell: compute(selectedSequenceIndex, filteredSequences, () => {
-                                            const idx = selectedSequenceIndex.get();
-                                            if (idx === undefined) return null;
-                                            const name = definedSequences.get()[idx]?.name;
-                                            if (!name) return null;
-                                            const row = filteredSequences.get().findIndex(s => s.name === name);
+                                        selectedCell: compute(selectedSequenceName, filteredSequences, (name, sequences) => {
+                                            const row = findIndexByName(sequences, name);
                                             return row >= 0 ? { row, column: 0 } : null;
                                         }),
                                         onClick: row => {

@@ -1,11 +1,14 @@
 ﻿import { Colour } from "openrct2-flexui";
 import { LoadColours } from "../../ColourStructures";
 import { SpawnLight } from "../../../particleSpawner";
-import { ColourOverrideResolver, Effect, EffectCloneLoad, EffectCloneShellLoad, EffectType, EmitterEffect } from "../../Effect";
+import { ColourOverrideResolver, Effect, EffectCloneLoad, EffectCloneShellLoad, EffectType, EmitterEffect, emitterRuntime } from "../../Effect";
 import { GetColouredEffectSprite, sprite } from "../../../../img/images";
 import { counterGravity1sec, DegreeToRad, TICKS_PER_SECOND, UNITS_PER_WORLD_UNIT } from "../../../helpers";
 import { cloneEffect } from "../../../cloneHelpers";
-import { AddFireworkToEmit } from "../../../fireworksEffectsPlayer";
+import type { ValidationContext, ValidationIssue } from "../../Validation";
+import type { Reference } from "../../Reference";
+import { fireworkAudio } from "../../../../audio/fireworkAudio";
+import { Load } from "../../Load";
 
 export const ROCKET_PAYLOAD_TYPES: EffectType[] = [
 	EffectType.Sphere, EffectType.Star, EffectType.Ring, EffectType.Diabolo,
@@ -54,15 +57,34 @@ export class RocketEffect extends EmitterEffect
 	}
 
 	override cloneNestedState(clone: Effect, _cloneLoad: EffectCloneLoad, _cloneShellLoad: EffectCloneShellLoad): void {
-		const payload = this.payload;
-		if (!payload) return;
-		const copy = Object.create(Object.getPrototypeOf(payload)) as Effect;
-		for (const key in payload) {
-			if (Object.prototype.hasOwnProperty.call(payload, key)) {
-				(copy as unknown as { [key: string]: unknown })[key] = (payload as unknown as { [key: string]: unknown })[key];
-			}
+		// The payload gets its own colours and nested state, so overrides applied to the clone stay off the stored definition
+		if (this.payload) (clone as RocketEffect).payload = cloneEffect(this.payload);
+	}
+
+	override uses(ref: Reference): boolean {
+		return super.uses(ref) || (this.payload?.uses(ref) ?? false);
+	}
+
+	override mentions(ref: Reference): boolean {
+		return super.mentions(ref) || (this.payload?.mentions(ref) ?? false);
+	}
+
+	override describeUse(ref: Reference): string | undefined {
+		return super.describeUse(ref) ?? this.payload?.describeUse(ref);
+	}
+
+	/** The payload keeps its place with the reference cleared, even when it would be lost on its own. */
+	override removeReference(ref: Reference): boolean {
+		this.payload?.removeReference(ref);
+		return super.removeReference(ref);
+	}
+
+	override isValid(ctx: ValidationContext, issues: ValidationIssue[], path: string): boolean {
+		let valid = super.isValid(ctx, issues, path);
+		if (this.payload && !this.payload.isValid(ctx, issues, `${path} > Payload`)) {
+			valid = false;
 		}
-		(clone as RocketEffect).payload = copy;
+		return valid;
 	}
 
 	override applyColourOverride(resolve: ColourOverrideResolver): void {
@@ -78,6 +100,31 @@ export class RocketEffect extends EmitterEffect
 			particleId: this.particle?.id ?? -1,
 			payload: this.payload?.toParkData()
 		};
+	}
+
+	protected override getDirtyCheckExcludedFields(): readonly string[] {
+		return [
+			"particle",
+			"particleId",
+			"position",
+			"timeLeft",
+			"posX",
+			"posY",
+			"posZ",
+			"velX",
+			"velY",
+			"velZ",
+			"age",
+			"burnActual",
+			"devTilt",
+			"devAzimuth"
+		];
+	}
+
+	override getDirtyCheckData(): any {
+		const data = super.getDirtyCheckData();
+		data.payload = this.payload?.getDirtyCheckData();
+		return data;
 	}
 
 	static fromParkData(effect: any, decodeEffect: (effect: any) => Effect): RocketEffect
@@ -98,6 +145,13 @@ export class RocketEffect extends EmitterEffect
 			effect?.timeLeft ?? 0,
 			effect?.position ?? { x: 0, y: 0, z: 0 }
 		);
+		RocketEffect.restoreFlight(rocket, effect);
+		return rocket;
+	}
+
+	/** Puts back the state of a flight that was saved while going. */
+	protected static restoreFlight(rocket: RocketEffect, effect: any): void
+	{
 		rocket.duration = effect?.duration ?? rocket.burnTime + rocket.coastTime;
 		rocket.posX = effect?.posX ?? 0;
 		rocket.posY = effect?.posY ?? 0;
@@ -109,7 +163,16 @@ export class RocketEffect extends EmitterEffect
 		rocket.burnActual = effect?.burnActual ?? rocket.burnTime;
 		rocket.devTilt = effect?.devTilt ?? 0;
 		rocket.devAzimuth = effect?.devAzimuth ?? 0;
-		return rocket;
+	}
+
+	/** Peak thrust in multiples of gravity. */
+	protected peakThrust(): number {
+		return RocketEffect.PEAK_THRUST;
+	}
+
+
+	protected playLaunchSound(position: CoordsXYZ): void {
+		fireworkAudio.playRocketLaunch(position);
 	}
 
 	override getDuration(): number {
@@ -171,7 +234,8 @@ export class RocketEffect extends EmitterEffect
 			const azimuthRad = DegreeToRad(this.azimuth + this.devAzimuth * progress);
 			const build = Math.max(1, this.thrustBuildTime);
 			const level = Math.min(1, (tau + 1) / build);
-			const thrust = level * RocketEffect.PEAK_THRUST * g;
+			const thrust = level * this.peakThrust() * g;
+			const wasStill = this.velX === 0 && this.velY === 0 && this.velZ === 0;
 			this.velX += Math.sin(azimuthRad) * Math.sin(tiltRad) * thrust;
 			this.velY += Math.cos(azimuthRad) * Math.sin(tiltRad) * thrust;
 			this.velZ += Math.cos(tiltRad) * thrust - g;
@@ -179,6 +243,10 @@ export class RocketEffect extends EmitterEffect
 			this.velY -= this.velY / 256;
 			this.velZ -= this.velZ / 256;
 			this.velZ = Math.max(0, this.velZ);
+			// The launch sound goes off as the rocket starts to move, once its thrust has overcome gravity
+			if (wasStill && (this.velX !== 0 || this.velY !== 0 || this.velZ !== 0)) {
+				this.playLaunchSound({ x: this.posX, y: this.posY, z: this.posZ });
+			}
 			this.posX += this.velX;
 			this.posY += this.velY;
 			this.posZ += this.velZ;
@@ -212,11 +280,14 @@ export class RocketEffect extends EmitterEffect
 				? { x: Math.round(this.velX * scale), y: Math.round(this.velY * scale), z: Math.round(this.velZ * scale) }
 				: this.particle.acceleration;
 			const burstPosition = { x: this.posX, y: this.posY, z: this.posZ };
+			// Sounds like a shell's load holding just the payload
+			const payloadLoad = new Load(this.payload ? [this.payload] : []);
+			if (payloadLoad.hasBurst()) fireworkAudio.playShellBurst(payloadLoad.getSize(), burstPosition);
 			if (this.payload instanceof EmitterEffect) {
 				const emitter = cloneEffect(this.payload) as EmitterEffect;
 				emitter.position = burstPosition;
 				emitter.baseVelocity = { x: v.x, y: v.y, z: v.z };
-				AddFireworkToEmit(emitter);
+				emitterRuntime().addEmitter(emitter);
 			}
 			else {
 				this.payload?.Make(burstPosition, { x: v.x, y: v.y, z: v.z });

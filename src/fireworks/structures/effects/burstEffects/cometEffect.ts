@@ -17,13 +17,15 @@ export class CometEffect extends BurstEffect {
 	}
 
 	override getDuration(): number {
-		return this.timeTillStall + this.extraLongevity * 1.5 + 20;
+		// Flight time of the comet, plus a margin for its fading trail
+		return this.extraLongevity + this.timeTillStall * 1.5 + 20;
 	}
 
 	override Make(posOri: CoordsXYZ, _velocity: CoordsXYZ): BurstEffect | undefined {
 
 		let shotColours = new ShellColours(this.colours.getColour("head"), this.colours.getColour("trail1"), this.colours.getColour("trail2"));
 		const shot = Shell.fromGround("", new ShellLoad("", ShellLoad.explodeAtEnd, undefined, new Load([])), [], ShotHeadType.Big, true, this.trailDensity, this.trailWidth, posOri, shotColours, this.timeTillStall, this.extraLongevity + this.timeTillStall * 1.5, this.azimuth, this.tilt, 0, 0, 0, false, this.trailLength);
+		shot.isComet = true;
 		shot.Light();
 		return undefined;
 	}

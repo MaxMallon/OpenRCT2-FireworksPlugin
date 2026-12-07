@@ -38,19 +38,45 @@ enum ImageMoniker {
     "effectRomanCandle",
     "effectBattery",
     "effectRocket",
-    "effectUnknown"
+    "effectScreamer",
+    "effectUnknown",
+    "fanOneSiteFlat",
+    "fanOneSiteConcave",
+    "fanOneSiteConvex",
+    "fanOneSiteDiagonalLeft",
+    "fanOneSiteDiagonalRight",
+    "fanMultiSiteFlat",
+    "fanMultiSiteConcave",
+    "fanMultiSiteConvex",
+    "fanMultiSiteDiagonalLeft",
+    "fanMultiSiteDiagonalRight",
+    "batteryRowByRow",
+    "batteryColumnByColumn",
+    "batteryRowByRowAlternating",
+    "batteryColumnByColumnAlternating",
+    "batterySpiralOutLeft",
+    "batterySpiralOutRight",
+    "batterySpiralInLeft",
+    "batterySpiralInRight",
+    "batteryRandom"
 }
 
-type ImageStringNames = keyof typeof ImageMoniker;
+export type ImageStringNames = keyof typeof ImageMoniker;
 
 const pngToBase64 = imageData as Record<ImageStringNames, string>;
 
 const imageMap: number[] = [];
+let spritesLoaded = false;
 
 /**
- * Call this function once to initialize the custom sprites, probably in your main.ts file
+ * Loads the custom sprites into the game, the first time it is called; later calls do nothing.
+ * Called when a plugin window first opens, so a park that never shows one loads no images.
  */
-export const initCustomSprites = (): void => {
+export const loadCustomSprites = (): void => {
+    if (spritesLoaded) {
+        return;
+    }
+    spritesLoaded = true;
     // In ImageMoniker order, so customImageFor() can index by the enum value.
     const images: string[] = [];
     for (let i = 0; ImageMoniker[i] !== undefined; i++) {
@@ -77,6 +103,9 @@ export const initCustomSprites = (): void => {
  *{..., width: 19, height: 20, image: customImageFor("sBendLeft"), ... }
  */
  export const customImageFor = (image: ImageStringNames): number => {
+    if (!spritesLoaded) {
+        throw new Error(`Fireworks: image "${image}" asked for before loadCustomSprites()`);
+    }
     return imageMap[ImageMoniker[image]];
 };
 
@@ -95,7 +124,7 @@ export function sprite(id: number, colour?: Colour): string
 let _colouredEffectSprites: number[][] = [];
 let _effectDict: { [key: string]: number } = {"effectSphere": 0, "effectStar": 1, "effectRing": 2, "effectPalm": 3, "effectSprayBurst": 4, "effectShellOfShells": 5, 
     "effectMicroBurst": 6, "effectCrackle": 7, "effectFlyingFish": 8, "effectSprayMine": 9, "effectSprayFan": 10, "effectCometMine": 11, "effectCometFan": 12, "effectFountain": 13, 
-    "effectWisp": 14, "effectDiabolo": 15, "effectPrecisionBurst": 16, "effectRomanCandle": 17, "effectBattery": 18, "effectRocket": 19, "effectUnknown": 20};
+    "effectWisp": 14, "effectDiabolo": 15, "effectPrecisionBurst": 16, "effectRomanCandle": 17, "effectBattery": 18, "effectRocket": 19, "effectUnknown": 20, "effectScreamer": 21};
 export function GetColouredEffectSprite(name: ImageStringNames, colour: Colour): number
 {
     const spriteId = _colouredEffectSprites[_effectDict[name]]?.[colour];

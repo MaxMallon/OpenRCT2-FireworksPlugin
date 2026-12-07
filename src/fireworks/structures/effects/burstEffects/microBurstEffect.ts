@@ -3,9 +3,14 @@ import { tilePerSecond } from "../../../helpers";
 import { SpawnLight } from "../../../particleSpawner";
 import { BurstEffect, EffectType } from "../../Effect";
 import { GetColouredEffectSprite, sprite } from "../../../../img/images";
+import { fireworkAudio } from "../../../../audio/fireworkAudio";
+import { Load } from "../../Load";
 
 export class MicroBurstEffect extends BurstEffect {
 	override readonly className: string = "MicroBurstEffect";
+
+	/** Whether it also plays the crackle sound as it pops, like the crackles of a fountain. */
+	public crackleSound: boolean = false;
 
 	constructor( colours: LoadColours, public speedMultiplier: number = 1) {
 		super(EffectType.MicroBurst, 0, 0, 0, colours);
@@ -23,6 +28,7 @@ export class MicroBurstEffect extends BurstEffect {
 	}
 
 	override Make(posOri: CoordsXYZ, velocity: CoordsXYZ): BurstEffect | undefined {
+		if (this.crackleSound) fireworkAudio.playCrackle(Load.microBurstSize, posOri);
 		for (let i = 0; i < 3; i++) {
 			let vx = velocity.x + (-2 + 4 * Math.random() ) * this.speedMultiplier * tilePerSecond;
 			let vy = velocity.y + (-2 + 4 * Math.random() ) * this.speedMultiplier * tilePerSecond;

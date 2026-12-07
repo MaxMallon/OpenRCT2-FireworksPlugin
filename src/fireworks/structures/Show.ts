@@ -1,5 +1,7 @@
-import { ValidationContext, ValidationIssue } from "../usageChecker";
+import type { ValidationContext, ValidationIssue } from "./Validation";
 import { PersistentDataObject } from "./PersistentDataObject";
+import { Reference, ReferenceKind, refersTo } from "./Reference";
+import { readName } from "../naming";
 
 export class Show extends PersistentDataObject {
 	readonly className: string = "Show";
@@ -28,10 +30,10 @@ export class Show extends PersistentDataObject {
 
 	static fromParkData(show: any): Show {
 		const trigger = show?.trigger ? showTriggerFromParkData(show.trigger) : undefined;
-		const launchTerrain = show?.launchTerrain ?? undefined;
+		const launchTerrain = readName(show?.launchTerrain) || undefined;
 		return new Show(
-			String(show?.name ?? ""),
-			String(show?.sequence ?? ""),
+			readName(show?.name),
+			readName(show?.sequence),
 			show?.interruptWhenTooManyParticles ?? true,
 			String(show?.anouncement1 ?? ""),
 			String(show?.anouncement2 ?? ""),
@@ -43,8 +45,35 @@ export class Show extends PersistentDataObject {
 		);
 	}
 
+	/** Uses a sequence to play, and a launch site to locate its news message. */
+	uses(ref: Reference): boolean {
+		if (ref.kind === ReferenceKind.Sequence) return refersTo(this.sequence, ref);
+		if (ref.kind === ReferenceKind.LaunchSite) return refersTo(this.launchTerrain, ref);
+		return false;
+	}
+
+	mentions(ref: Reference): boolean {
+		return this.uses(ref);
+	}
+
+	describeUse(ref: Reference): string | undefined {
+		return ref.kind === ReferenceKind.LaunchSite && this.uses(ref) ? "news message location" : undefined;
+	}
+
+	/** Clears the reference; a show without its sequence is switched off. */
+	removeReference(ref: Reference): boolean {
+		if (ref.kind === ReferenceKind.Sequence && refersTo(this.sequence, ref)) {
+			this.sequence = "";
+			this.enabled = false;
+		}
+		if (ref.kind === ReferenceKind.LaunchSite && refersTo(this.launchTerrain, ref)) {
+			this.launchTerrain = undefined;
+		}
+		return false;
+	}
+
 	isValid(ctx: ValidationContext, issues: ValidationIssue[], path: string): boolean {
-		const seqName = this.sequence.trim();
+		const seqName = this.sequence;
 		if (!seqName) {
 			issues.push({ path, problem: "No sequence assigned" });
 			return false;

@@ -79,6 +79,19 @@ export function isPopupOpen(key: string): boolean
 	return openPopups.has(key);
 }
 
+/** Brings the popup with the given key to the front. Returns whether it was open. */
+export function focusPopup(key: string): boolean
+{
+	const existing = openPopups.get(key);
+	if (!existing)
+	{
+		return false;
+	}
+
+	existing.focus();
+	return true;
+}
+
 /** Opens a popup window, focusing an existing instance with the same key. */
 export function openPopupWindow(key: string, params: WindowParams, group?: string): OpenWindow | undefined
 {

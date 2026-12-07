@@ -1,6 +1,7 @@
 import { Colour, store } from "openrct2-flexui";
 import { SprayEffectFromGround } from "../../fireworks/structures/effects/burstEffects/sprayEffect";
 import { createColourPickerRow, createEffectSizePresetRow, createNumberRow, EffectSizePreset, ExplanationParagraph, openEffectWindow } from "./effectWindowTemplate";
+import { ColourOverridable } from "../../fireworks/structures/ColourStructures";
 import { Effect } from "../../fireworks/structures/Effect";
 
 const explanation: ExplanationParagraph[] = [
@@ -18,7 +19,7 @@ export function openSprayEffectWindow(effect: SprayEffectFromGround | undefined,
 {
 	const amount = store(effect?.amount ?? 20);
 	const extraLongevity = store(effect?.extraLongevity ?? 0);
-	const colour = store(effect?.colour ?? Colour.BrightYellow);
+	const colour = store(ColourOverridable.fromParkData(effect?.colour ?? Colour.BrightYellow));
 	const azimuthBase = store(effect?.azimuthBase ?? 0);
 	const tiltBase = store(effect?.tiltBase ?? 0);
 	const timeTillStall = store(effect?.timeTillStall ?? 45);

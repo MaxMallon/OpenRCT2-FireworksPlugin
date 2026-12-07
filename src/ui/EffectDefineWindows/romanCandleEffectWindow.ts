@@ -33,7 +33,7 @@ const sizePresets: RomanCandlePreset[] = [
 
 const patternOptions = ["one-colour", "colour-sequence"];
 
-export function openRomanCandleEffectWindow(effect: RomanCandleEffect | undefined, onSave: (effect: Effect) => void, onClose?: () => void): void
+export function openRomanCandleEffectWindow(effect: RomanCandleEffect | undefined, onSave: (effect: Effect) => void, onClose?: () => void, isEditing: boolean = effect !== undefined): void
 {
 	const shotCount = store(effect?.shotCount ?? 10);
 	const interval = store(effect?.interval ?? 10);
@@ -58,14 +58,14 @@ export function openRomanCandleEffectWindow(effect: RomanCandleEffect | undefine
 		openRomanCandleEffectWindow(new RomanCandleEffect(
 			shotCount.get(), interval.get(), tilt.get(), azimuth.get(), timeTillStall.get(), extraLongevity.get(),
 			colours.colours, effect?.shotsFired ?? 0, effect?.ticksUntilNextShot ?? 0, undefined, effect?.timeLeft, effect?.position ?? ""
-		), onSave, onClose);
+		), onSave, onClose, isEditing);
 	};
 
 	handle = openEffectWindow({
 		title: "Roman Candle Effect",
 		width: 340,
 		height: 380,
-		saveText: effect ? "Update Effect" : "Add Effect",
+		saveText: isEditing ? "Update Effect" : "Add Effect",
 		explanation,
 		onClose: () => {
 			if (isReopening) {
@@ -93,7 +93,7 @@ export function openRomanCandleEffectWindow(effect: RomanCandleEffect | undefine
 			...colourRows
 		],
 		onSave: () => {
-			applyLoadColoursEditor(colours);
+			applyLoadColoursEditor(colours, usesSequence);
 			onSave(new RomanCandleEffect(
 				shotCount.get(), interval.get(), tilt.get(), azimuth.get(), timeTillStall.get(), extraLongevity.get(),
 				colours.colours, 0, 0, undefined, undefined, effect?.position ?? ""

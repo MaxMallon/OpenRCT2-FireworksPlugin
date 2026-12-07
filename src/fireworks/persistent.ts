@@ -9,6 +9,7 @@ import { Load } from "./structures/Load";
 import { Sequence, SequenceEntry } from "./structures/Sequence";
 import { ShellLoad } from "./structures/ShellLoad";
 import { Show } from "./structures/Show";
+import { setNamedDefinitions } from "./structures/lookups";
 import { pluginVersion, downloadURL } from "../pluginInfo";
 import { openNewerPluginVersionWarningWindow } from "../ui/newerPluginVersionWarningWindow";
 
@@ -49,6 +50,19 @@ export let showTick: number = 0;
 export let externalShowTriggerActive: boolean = false;
 
 let isRestoringParkState = false;
+// Runtime only: true once the park has saved plugin data or the user has defined something.
+let pluginUsed = false;
+// Whether the park's stored state could not be read. While set, saving leaves the stored state alone until the user
+// defines something.
+let storedStateUnreadable = false;
+
+function markPluginUsed(): void
+{
+	if (!isRestoringParkState)
+	{
+		pluginUsed = true;
+	}
+}
 
 function isNewerPluginVersion(savedVersion: string, currentVersion: string): boolean
 {
@@ -106,20 +120,14 @@ export function GetSequenceByName(name: string): Sequence | undefined {
 export function GetShowByName(name: string): Show | undefined {
 	return showMap.get(name);
 }
-function normalizeLaunchSiteName(name: string): string
-{
-	return name.trim();
-}
-
 export function getLaunchSiteByName(name: string): LaunchSite | undefined
 {
-	const normalizedName = normalizeLaunchSiteName(name);
-	if (!normalizedName)
+	if (!name)
 	{
 		return undefined;
 	}
 
-	return launchSites.find(site => site.name === normalizedName);
+	return launchSites.find(site => site.name === name);
 }
 
 export function GetLaunchSiteByName(name: string): LaunchSite | undefined {
@@ -159,7 +167,7 @@ export function resolveLaunchSitePosition(position: string | CoordsXYZ): CoordsX
 
 export function registerLaunchSite(name: string, position: CoordsXYZ): void
 {
-	const normalizedName = normalizeLaunchSiteName(name);
+	const normalizedName = name.trim();
 	if (!normalizedName)
 	{
 		return;
@@ -170,13 +178,12 @@ export function registerLaunchSite(name: string, position: CoordsXYZ): void
 
 export function unregisterLaunchSite(name: string): void
 {
-	const normalizedName = normalizeLaunchSiteName(name);
-	if (!normalizedName)
+	if (!name)
 	{
 		return;
 	}
 
-	setLaunchSites(launchSites.filter(site => site.name !== normalizedName));
+	setLaunchSites(launchSites.filter(site => site.name !== name));
 }
 export function GetColourSequenceByName(name: string): ColourSequence | undefined {
 	return colourSequences.get().find(seq => seq.name === name);
@@ -289,6 +296,21 @@ export function resetPersistentStateToDefaults(): void
 	colourSequences.set(defaultColourSequences());
 	launchSitesRevision.set(0);
 	clearTransientState();
+	pluginUsed = false;
+}
+
+function warnParkStateUnreadable(): void
+{
+	const title = "Fireworks data could not be read";
+	const message = "The fireworks stored in this park could not be read and are left untouched. They are only replaced if you define new fireworks here and save.";
+	// A headless server has no ui; the console is all there is.
+	if (typeof ui !== "undefined")
+	{
+		ui.showError(title, message);
+		return;
+	}
+
+	console.log(`Warning: ${title}: ${message}`);
 }
 
 export function saveParkState(): void
@@ -301,6 +323,24 @@ export function saveParkState(): void
 	const storage = getParkStorage();
 	if (!storage)
 	{
+		return;
+	}
+
+	// Nothing was defined since the load, so the state that could not be read stays as it is.
+	if (storedStateUnreadable && !pluginUsed)
+	{
+		return;
+	}
+	storedStateUnreadable = false;
+
+	// Nothing is defined: a park without stored data stays without. Data stored earlier, by "Delete all data" or a
+	// version that stored its defaults in every park, is emptied, as park storage cannot delete a key.
+	if (!pluginUsed)
+	{
+		if (storage.get<string>(parkStorageKey))
+		{
+			storage.set(parkStorageKey, "");
+		}
 		return;
 	}
 
@@ -332,6 +372,8 @@ export function loadParkState(): void
 {
 	const storage = getParkStorage();
 	resetPersistentStateToDefaults();
+	pluginUsed = false;
+	storedStateUnreadable = false;
 
 	if (!storage)
 	{
@@ -344,10 +386,11 @@ export function loadParkState(): void
 		return;
 	}
 
+	let readable = false;
 	isRestoringParkState = true;
 	try
 	{
-		deserializeParkState(rawState, {
+		readable = deserializeParkState(rawState, {
 			setLaunchSites,
 			setLoadMap,
 			setShellMap,
@@ -356,17 +399,28 @@ export function loadParkState(): void
 			setShotShowMap,
 			setColourSequences,
 			resetTransientState: clearTransientState,
-			onPluginVersionLoaded: warnIfParkUsesNewerPluginVersion,
+			onPluginVersionLoaded: (version: string, hasDefinedData: boolean) => {
+				pluginUsed = hasDefinedData;
+				if (hasDefinedData)
+				{
+					warnIfParkUsesNewerPluginVersion(version);
+				}
+			},
 			restorePlaybackState: (playback: PlaybackState) => {
 				effectTick = isFinite(playback.ticks) ? Math.max(0, Math.floor(playback.ticks)) : 0;
 				fireworkEffectsActive = !!playback.fireworkEffectsActive;
 				interruptWhenTooManyParticles = playback.interruptWhenTooManyParticles !== false;
 				externalShowTriggerActive = !!playback.externalShowTriggerActive;
-				if (_restorePlayersFromSnapshot) {
-					_restorePlayersFromSnapshot(playback);
+				// The show schedule is restored even when the running effects cannot be.
+				try {
+					if (_restorePlayersFromSnapshot) {
+						_restorePlayersFromSnapshot(playback);
+					}
 				}
-				if (_restoreShowPlayer) {
-					_restoreShowPlayer(playback);
+				finally {
+					if (_restoreShowPlayer) {
+						_restoreShowPlayer(playback);
+					}
 				}
 			},
 			restoreEditorState: (editors, decodeEffectFn) => {
@@ -376,10 +430,21 @@ export function loadParkState(): void
 			}
 		});
 	}
-	finally
+	catch (error)
 	{
-		isRestoringParkState = false;
+		console.log(`Fireworks: failed to load park state: ${error}`);
+		readable = false;
 	}
+
+	if (!readable)
+	{
+		// Start from an empty state rather than a partly loaded one, and keep what is stored.
+		resetPersistentStateToDefaults();
+		storedStateUnreadable = true;
+		warnParkStateUnreadable();
+	}
+
+	isRestoringParkState = false;
 }
 
 export function getLoadMap(): Map<string, Load> { return loadMap; }
@@ -397,26 +462,31 @@ export function getShotShow(): Show[] { return [...showMap.values()]; }
 
 // Map setters
 export function setLoadMap(value: Map<string, Load>): void {
+	markPluginUsed();
 	loadMap.clear();
 	value.forEach((v, k) => loadMap.set(k, v));
 	definedLoads.set([...loadMap.values()]);
 }
 export function setShellMap(value: Map<string, Shell>): void {
+	markPluginUsed();
 	shellMap.clear();
 	value.forEach((v, k) => shellMap.set(k, v));
 	definedShells.set([...shellMap.values()]);
 }
 export function setGroundEffectMap(value: Map<string, GroundEffect>): void {
+	markPluginUsed();
 	groundEffectMap.clear();
 	value.forEach((v, k) => groundEffectMap.set(k, v));
 	definedGroundEffects.set([...groundEffectMap.values()]);
 }
 export function setSequenceMap(value: Map<string, Sequence>): void {
+	markPluginUsed();
 	sequenceMap.clear();
 	value.forEach((v, k) => sequenceMap.set(k, v));
 	definedSequences.set([...sequenceMap.values()]);
 }
 export function setShotShowMap(value: Map<string, Show>): void {
+	markPluginUsed();
 	showMap.clear();
 	value.forEach((v, k) => showMap.set(k, v));
 	definedShows.set([...showMap.values()]);
@@ -424,42 +494,46 @@ export function setShotShowMap(value: Map<string, Show>): void {
 
 // Array setters — rebuild map from array keyed by item name
 export function setLoadList(value: Load[]): void {
+	markPluginUsed();
 	loadMap.clear();
 	for (const item of value) { loadMap.set(item.name, item); }
 	definedLoads.set([...loadMap.values()]);
 }
 export function setShellList(value: Shell[]): void {
+	markPluginUsed();
 	shellMap.clear();
 	for (const item of value) { shellMap.set(item.name, item); }
 	definedShells.set([...shellMap.values()]);
 }
 export function setGroundEffectList(value: GroundEffect[]): void {
+	markPluginUsed();
 	groundEffectMap.clear();
 	for (const item of value) { groundEffectMap.set(item.name, item); }
 	definedGroundEffects.set([...groundEffectMap.values()]);
 }
 export function setSequenceList(value: Sequence[]): void {
+	markPluginUsed();
 	sequenceMap.clear();
 	for (const item of value) { sequenceMap.set(item.name, item); }
 	definedSequences.set([...sequenceMap.values()]);
 }
 export function setShotShow(value: Show[]): void {
+	markPluginUsed();
 	showMap.clear();
 	for (const item of value) { showMap.set(item.name, item); }
 	definedShows.set([...showMap.values()]);
 }
 
 // Name-based lookup helpers
-export function resolveLoad(name: string): Load | undefined { return loadMap.get(name.trim()); }
-export function resolveShell(name: string): Shell | undefined { return shellMap.get(name.trim()); }
-export function resolveGroundEffect(name: string): GroundEffect | undefined { return groundEffectMap.get(name.trim()); }
+export function resolveLoad(name: string): Load | undefined { return loadMap.get(name); }
+export function resolveShell(name: string): Shell | undefined { return shellMap.get(name); }
+export function resolveGroundEffect(name: string): GroundEffect | undefined { return groundEffectMap.get(name); }
 export function resolveSequence(name: string, visited: Set<string> = new Set<string>()): Sequence | undefined {
-	const trimmed = name.trim();
-	if (visited.has(trimmed)) return undefined;
-	const seq = sequenceMap.get(trimmed);
+	if (visited.has(name)) return undefined;
+	const seq = sequenceMap.get(name);
 	if (!seq) return undefined;
 
-	visited.add(trimmed);
+	visited.add(name);
 	const clone = new Sequence(seq.name, seq.items.map(e => new SequenceEntry(
 		e.itemName, e.itemType, e.timeTillLight, e.cumulativeTimeTillLight, e.nextItemAfterEnd, undefined, e.positionOverride,
 		e.colourOverrides.map((value, index) => ColourOverrideSlot.fromParkData(value, index + 1)), e.colourOverrideMode, e.colourOverrideSequenceName
@@ -489,16 +563,15 @@ export function setExternalShowTriggerActive(value: boolean): void { externalSho
 
 export function setColourSequences(value: ColourSequence[]): void
 {
+	markPluginUsed();
 	colourSequences.set(value);
 }
 
 export function setLaunchSites(value: LaunchSite[]): void
 {
+	markPluginUsed();
 	const normalizedSites = value
-		.map(site => {
-			const name = normalizeLaunchSiteName(site.name);
-			return name ? new LaunchSite(name, site.position, site.entityId) : undefined;
-		})
+		.map(site => site.name ? new LaunchSite(site.name, site.position, site.entityId) : undefined)
 		.filter((site): site is LaunchSite => site !== undefined);
 	launchSites.splice(0, launchSites.length, ...normalizedSites);
 	launchSitesRevision.set(launchSitesRevision.get() + 1);
@@ -516,12 +589,11 @@ export function UpdateLaunchSiteMapResize(shiftX: number, shiftY: number): void 
 
 export function getColourSequenceByName(name: string): Colour[] | undefined
 {
-	const normalizedName = name.trim();
 	const sequences = colourSequences.get();
 	for (let index = 0; index < sequences.length; index++)
 	{
 		const item = sequences[index];
-		if (item.name === normalizedName)
+		if (item.name === name)
 		{
 			return [...item.colours];
 		}
@@ -563,4 +635,10 @@ export function setHasSeenTutorial(value: boolean): void
 	getSharedStorage()?.set(sharedStorageKey_HasSeenTutorial, value);
 }
 
-
+// The definitions look up the others they refer to by name through lookups.ts, which does not import this module.
+setNamedDefinitions({
+	load: GetLoadByName,
+	shell: GetShellByName,
+	groundEffect: GetGroundEffectByName,
+	colourSequence: GetConfiguredColourSequence
+});

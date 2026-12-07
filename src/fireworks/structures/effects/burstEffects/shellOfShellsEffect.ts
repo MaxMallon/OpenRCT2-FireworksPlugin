@@ -5,17 +5,21 @@ import { BurstEffect, Effect, EffectCloneLoad, EffectCloneShellLoad, EffectType 
 import { Shell, ShotHeadType } from "../../Firework";
 import { Load } from "../../Load";
 import { ShellLoad } from "../../ShellLoad";
-import { ValidationContext, ValidationIssue } from "../../../usageChecker";
+import type { ValidationContext, ValidationIssue } from "../../Validation";
+import { Reference, ReferenceKind, refersTo } from "../../Reference";
 import { SphereEffect } from "./sphereEffect";
 import { StarEffect } from "./starEffect";
 import { GetColouredEffectSprite, sprite } from "../../../../img/images";
-import { GetLoadByName } from "../../../persistent";
+import { getLoad } from "../../lookups";
 import { Colour } from "openrct2-flexui";
 
 export class ShellOfShellsEffect extends BurstEffect {
 	override readonly className: string = "ShellOfShellsEffect";
 
-	constructor(public subSize: number, public subPhysicalSize: number, physicalSize: number, public numberSubShots: number, extraLongevity: number, colours: LoadColours, public subLoads: ShellLoad[] = []) {
+	/** How far the ticks the sub shells fly before they pop may differ from averageDelay, either way. */
+	static readonly delaySpread = 10;
+
+	constructor(public subSize: number, public subPhysicalSize: number, physicalSize: number, public numberSubShots: number, extraLongevity: number, colours: LoadColours, public subLoads: ShellLoad[] = [], public averageDelay: number = 110) {
 		super(EffectType.ShellOfShells, 0, physicalSize, extraLongevity, colours);
 		// Rebuild colourList from the named colours (excluding "heads") every time so
 		// edits to the colours in the editor are always reflected in random selection.
@@ -39,11 +43,29 @@ export class ShellOfShellsEffect extends BurstEffect {
 		};
 	}
 
+	override referencedLoadNames(): string[] {
+		return this.subLoads.map(sl => sl.loadName).filter(name => name.length > 0);
+	}
+
+	override describeUse(ref: Reference): string | undefined {
+		return ref.kind === ReferenceKind.Load && this.uses(ref) ? "Shell of Shells sub-load" : super.describeUse(ref);
+	}
+
+	/** A deleted load is dropped from the sub-loads. */
+	override removeReference(ref: Reference): boolean {
+		if (ref.kind === ReferenceKind.Load) this.subLoads = this.subLoads.filter(sl => !refersTo(sl.loadName, ref));
+		return super.removeReference(ref);
+	}
+
 	override isValid(ctx: ValidationContext, issues: ValidationIssue[], path: string): boolean {
 		let valid = super.isValid(ctx, issues, path);
+		if (this.colours.pattern === "custom-load" && this.subLoads.length === 0) {
+			issues.push({ path, problem: "Shell of Shells uses custom loads but has no load selected" });
+			valid = false;
+		}
 		for (let i = 0; i < this.subLoads.length; i++) {
 			const sl = this.subLoads[i];
-			const subLoadName = sl.loadName.trim();
+			const subLoadName = sl.loadName;
 			if (subLoadName) {
 				const load = ctx.loadMap.get(subLoadName);
 				if (!load) {
@@ -65,7 +87,8 @@ export class ShellOfShellsEffect extends BurstEffect {
 			effect?.numberSubShots ?? 0,
 			effect?.extraLongevity ?? 0,
 			LoadColours.fromParkData(effect?.colours),
-			(effect?.subLoads ?? []).map((entry: any) => ShellLoad.fromParkData(entry))
+			(effect?.subLoads ?? []).map((entry: any) => ShellLoad.fromParkData(entry)),
+			effect?.averageDelay ?? 110
 		);
 	}
 
@@ -80,15 +103,22 @@ export class ShellOfShellsEffect extends BurstEffect {
 		}
 	}
 
+	/** Its Size (3 to 10) is how far the sub shells spread, not a burst: the break sounds like 1.8 to 6, the sub shells pop on their own. */
+	override getSize(): number {
+		return 0.6 * this.physicalSize;
+	}
+
 	override getDuration(): number {
-		// Make() spends the extra longevity on the first sub-shot's burst only; every
-		// sub-shot's ascent delay is a flat 100 + up to 20.
-		const subShotDelay = 120;
+		// The last sub shell pops at the longest delay; the extra longevity goes to their bursts.
+		const subShotDelay = this.averageDelay + ShellOfShellsEffect.delaySpread;
 
 		let effectDuration = this.extraLongevity + this.subPhysicalSize * 35;
+		if (this.colours.pattern === "mono-colour-stars" || this.colours.pattern === "duo-colour-stars") {
+			effectDuration = new StarEffect(this.subSize, this.subPhysicalSize, this.extraLongevity, new LoadColours(), 5).getDuration();
+		}
 		if (this.colours.pattern === "custom-load") {
 			for (const sl of this.subLoads) {
-				const subLoad = sl.runtimeLoad ?? GetLoadByName(sl.loadName);
+				const subLoad = sl.runtimeLoad ?? getLoad(sl.loadName);
 				effectDuration = Math.max(effectDuration, subLoad?.getDuration() ?? 0);
 			}
 		}
@@ -97,6 +127,8 @@ export class ShellOfShellsEffect extends BurstEffect {
 	}
 
 	override Make(posOri: CoordsXYZ, _velocity: CoordsXYZ): BurstEffect | undefined {
+		// Without any custom load there is nothing for the sub shells to carry
+		if (this.colours.pattern == "custom-load" && this.subLoads.length === 0) return undefined;
 		for (let i = 0; i < this.numberSubShots; i++) {
 			let x = Math.random() * this.physicalSize - this.physicalSize / 2;
 			let y = Math.random() * this.physicalSize - this.physicalSize / 2;
@@ -138,7 +170,7 @@ export class ShellOfShellsEffect extends BurstEffect {
 
 			const shell = Shell.fromBurst("", load, [], ShotHeadType.Small, false, 0, 0, posOri, new ShellColours(this.colours.getColour("heads")), 
 			{ x: tilePerSecond * x, y: tilePerSecond * y, z: 1.5 * counterGravity1sec + tilePerSecond * z }, 
-				100 + Math.random() * 20);
+				this.averageDelay + ShellOfShellsEffect.delaySpread * (2 * Math.random() - 1));
 			shell.Light();
 		}
 		return undefined;
@@ -147,8 +179,8 @@ export class ShellOfShellsEffect extends BurstEffect {
 	override GetSpriteString(): string {
 		if (this.colours.pattern == "custom-load" && this.subLoads.length > 0) {
 			const subLoad = this.subLoads[0];
-			const load = subLoad.runtimeLoad ?? GetLoadByName(subLoad.loadName);
-			return sprite(GetColouredEffectSprite("effectShellOfShells", Colour.Yellow))  + load?.GetSpriteString();
+			const load = subLoad.runtimeLoad ?? getLoad(subLoad.loadName);
+			return sprite(GetColouredEffectSprite("effectShellOfShells", Colour.Yellow)) + (load?.GetSpriteString() ?? "");
 		}
 		return sprite(GetColouredEffectSprite("effectShellOfShells", this.colours.getColourList()[0]));
 	}

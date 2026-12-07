@@ -82,7 +82,8 @@ export interface EffectWindowTemplateOptions
 	height: number;
 	content: FlexibleLayoutContainer;
 	saveText: string;
-	onSave: () => void;
+	/** Return false to keep the window open, e.g. when the input is not valid. */
+	onSave: () => void | boolean;
 	onClose?: () => void;	
 	popupKey?: string;
 	explanation?: ExplanationParagraph[];//For help window
@@ -132,7 +133,7 @@ export function openEffectWindow(options: EffectWindowTemplateOptions): OpenWind
 						height: 22,
 						colour: Colour.SaturatedGreen, colourDark: Colour.GrassGreenDark, colourLight: Colour.BrightGreen,
 						onClick: () => {
-							options.onSave();
+							if (options.onSave() === false) return;
 							handle?.close();
 						}
 					}),
@@ -222,9 +223,10 @@ export function createLoadColoursEditorWithDefaultPattern(source: LoadColours | 
 	return model;
 }
 
-export function applyLoadColoursEditor(model: LoadColoursEditorModel): void
+/** Writes the editor's values to its colours. Pass `usesSequence` false when the chosen pattern takes no colour sequence, so none is kept. */
+export function applyLoadColoursEditor(model: LoadColoursEditorModel, usesSequence: boolean = true): void
 {
-	model.colours.sequenceName = model.sequenceName.get().trim();
+	model.colours.sequenceName = usesSequence ? model.sequenceName.get() : "";
 	model.colours.reverseSequence = model.reverseSequence.get();
 	model.colours.pattern = model.pattern.get().trim();
 	const namedColours: { [key: string]: ColourOverridable } = {};
@@ -310,7 +312,7 @@ export function createSequenceDropdownRowWithReverse(sequenceName: ReturnType<ty
 	const sequenceNames = compute(colourSequences, sequences => sequences.map(sequence => sequence.name));
 	const initialSequenceNames = sequenceNames.get();
 	let selectedIndexValue = 0;
-	const sequenceNameValue = sequenceName.get().trim();
+	const sequenceNameValue = sequenceName.get();
 	if (sequenceNameValue)
 	{
 		for (let index = 0; index < initialSequenceNames.length; index++)
@@ -322,8 +324,14 @@ export function createSequenceDropdownRowWithReverse(sequenceName: ReturnType<ty
 			}
 		}
 	}
+	// A stored name without a matching sequence gets its own entry, so it is shown and can be replaced or cleared.
+	const missingName = sequenceNameValue && selectedIndexValue === 0 ? sequenceNameValue : "";
+	if (missingName)
+	{
+		selectedIndexValue = initialSequenceNames.length + 1;
+	}
 	const selectedIndex = store(selectedIndexValue);
-	const items = compute(sequenceNames, names => ["No sequence", ...names]);
+	const items = compute(sequenceNames, names => ["No sequence", ...names, ...(missingName ? [`${missingName} (missing)`] : [])]);
 
 	return flexible({
 		direction: LayoutDirection.Horizontal,
@@ -335,7 +343,7 @@ export function createSequenceDropdownRowWithReverse(sequenceName: ReturnType<ty
 				selectedIndex,
 				onChange: index => {
 					const names = sequenceNames.get();
-					sequenceName.set(index === 0 ? "" : names[index - 1] ?? "");
+					sequenceName.set(index === 0 ? "" : names[index - 1] ?? missingName);
 				},
 				width: 124,
 				height: 14
@@ -392,7 +400,7 @@ export function createTextRow(labelText: string, valueStore: ReturnType<typeof s
 	});
 }
 
-export function createNumberRow(labelText: string, valueStore: ReturnType<typeof store<number>>, minimum: number, maximum: number, step: number = 1, width: number = 90, inputPrecision?: number)
+export function createNumberRow(labelText: string, valueStore: ReturnType<typeof store<number>>, minimum: number, maximum: number, step: number = 1, width: number = 90, inputPrecision?: number, onChange?: (value: number) => void)
 {
 	return numberInputSpinner({
 		labelText,
@@ -401,7 +409,8 @@ export function createNumberRow(labelText: string, valueStore: ReturnType<typeof
 		maximum,
 		step,
 		inputPrecision,
-		width
+		width,
+		onChange
 	});
 }
 

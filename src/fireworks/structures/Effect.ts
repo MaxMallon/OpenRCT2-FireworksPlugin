@@ -1,12 +1,14 @@
+import type { Colour } from "openrct2-flexui";
 import { ColourOverridable, LoadColours } from "./ColourStructures";
-import { GetConfiguredColourSequence } from "../persistent";
-import { ValidationContext, ValidationIssue } from "../usageChecker";
+import { getColourSequenceColours } from "./lookups";
+import type { ValidationContext, ValidationIssue } from "./Validation";
 import { GetColouredEffectSprite, sprite } from "../../img/images";
 import { PersistentDataObject } from "./PersistentDataObject";
-import { Load } from "./Load";
-import { ShellLoad } from "./ShellLoad";
+import type { Load } from "./Load";
+import type { ShellLoad } from "./ShellLoad";
 import type { Firework } from "./Firework";
 import type { Sequence } from "./Sequence";
+import { Reference, ReferenceKind, refersTo } from "./Reference";
 
 export enum EffectType {
     Star = "Star",
@@ -31,6 +33,7 @@ export enum EffectType {
     FlyingFish = "Flying Fish",
     TourbillionRisingWisp = "Tourbillion Rising Wisp",
     Rocket = "Rocket",
+    Screamer = "Screamer",
     Battery = "Battery",
     Unknown = "Unknown"
 }
@@ -67,19 +70,58 @@ export class Effect extends PersistentDataObject {
 
     applyNestedLoadOverrides(_resolveLoad: (name: string) => Load | undefined, _applyLoad: (load: Load) => Load): void {}
     LoadColoursFromSequence(sequenceName?: string): void {
-        const resolvedSequenceName = (sequenceName ?? this.colours?.sequenceName ?? "").trim();
+        const resolvedSequenceName = sequenceName ?? this.colours?.sequenceName ?? "";
         if (!resolvedSequenceName) {
             return;
         }
 
-        const sequenceColours = GetConfiguredColourSequence(resolvedSequenceName, this.colours.reverseSequence);
+        const sequenceColours = getColourSequenceColours(resolvedSequenceName, this.colours.reverseSequence);
         if (sequenceColours) {
             this.colours.setColourList(sequenceColours);
         }
     }
 
+    /** How big this effect bursts, on the scale of its Size setting (about 1 to 6); undefined for an effect without one. */
+    getSize(): number | undefined {
+        return undefined;
+    }
+
+    /** Names of the loads this effect bursts by name, such as Shell of Shells sub-loads. */
+    referencedLoadNames(): string[] {
+        return [];
+    }
+
+    /** Whether this effect uses the referenced definition: its colour sequence, or a load it bursts. */
+    uses(ref: Reference): boolean {
+        if (ref.kind === ReferenceKind.ColourSequence) return refersTo(this.colours?.sequenceName, ref);
+        if (ref.kind === ReferenceKind.Load) return this.referencedLoadNames().indexOf(ref.name) >= 0;
+        return false;
+    }
+
+    /** Whether this effect names the reference anywhere, also where it is not in use. */
+    mentions(ref: Reference): boolean {
+        return this.uses(ref);
+    }
+
+    /** How this effect uses the reference, for the delete prompt. */
+    describeUse(_ref: Reference): string | undefined {
+        return undefined;
+    }
+
+    /**
+     * Clears the reference from this effect. Returns whether the effect is lost without it, so the
+     * load or support effect holding it drops it: an effect coloured by a deleted colour sequence.
+     */
+    removeReference(ref: Reference): boolean {
+        if (ref.kind === ReferenceKind.ColourSequence && refersTo(this.colours?.sequenceName, ref)) {
+            this.colours.sequenceName = "";
+            return true;
+        }
+        return false;
+    }
+
     isValid(ctx: ValidationContext, issues: ValidationIssue[], path: string): boolean {
-        const seqName =  (this.colours?.sequenceName ?? "").trim();
+        const seqName =  this.colours?.sequenceName ?? "";
         if (seqName && !ctx.colourSequences.some(cs => cs.name === seqName)) {
             issues.push({ path, problem: `Colour sequence "${seqName}" not found` });
             return false;
@@ -92,6 +134,18 @@ export class Effect extends PersistentDataObject {
             ...super.toParkData(),
             colours: this.colours?.toParkData ? this.colours.toParkData() : this.colours
         };
+    }
+
+    protected getDirtyCheckExcludedFields(): readonly string[] {
+        return [];
+    }
+
+    getDirtyCheckData(): any {
+        const data = this.toParkData();
+        for (const field of this.getDirtyCheckExcludedFields()) {
+            delete data[field];
+        }
+        return data;
     }
 
     /** Returns the coloured sprites to represent the effect */
@@ -119,6 +173,29 @@ export class BurstEffect extends Effect {
     ) {
         super(type, colours);
     }
+
+    override getSize(): number | undefined {
+        return this.physicalSize;
+    }
+}
+
+/** What the player does for effects that keep emitting: the player registers it, so the effects need not import it. */
+export interface EmitterRuntime {
+    /** Plays an emitter every tick until it is done. */
+    addEmitter(effect: EmitterEffect): void;
+    /** Follows a particle with a trail. */
+    addTrail(timeLeft: number, width: number, density: number, colour1: Colour, colour2: Colour, particle: CrashedVehicleParticle, trailLength?: number): void;
+}
+let _emitterRuntime: EmitterRuntime | undefined;
+export function setEmitterRuntime(runtime: EmitterRuntime): void {
+    _emitterRuntime = runtime;
+}
+/** The player's handling of emitters and trails; an error before the player has registered it. */
+export function emitterRuntime(): EmitterRuntime {
+    if (!_emitterRuntime) {
+        throw new Error("Fireworks: an effect started emitting before the player registered itself");
+    }
+    return _emitterRuntime;
 }
 
 type SequenceLauncherFn = (sequence: Sequence) => void;
@@ -131,6 +208,10 @@ export function setSequenceLauncher(fn: SequenceLauncherFn): void {
 export class SequenceProducingEffect extends Effect {
     /** Runtime only: launch site name the generated shots keep following (e.g. one attached to a moving entity). */
     launchSite?: string;
+
+    protected override getDirtyCheckExcludedFields(): readonly string[] {
+        return ["launchSite"];
+    }
 
     /** Builds the sequence to play, with times relative to the moment the effect is made. */
     produceSequence(_origin: CoordsXYZ): Sequence | undefined {
