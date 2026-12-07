@@ -392,7 +392,7 @@ export function createConfigTab()
 						}),
 						colouredButton({
 							width: 290,
-							height: 58,
+							height: 50,
 							colour: Colour.SaturatedRed, colourDark: Colour.BordeauxRedDark, colourLight: Colour.BrightRed,
 							text: "{WHITE}Delete all data",
 							onClick: () => openDeleteAllDataConfirmWindow(() => {
@@ -401,21 +401,21 @@ export function createConfigTab()
 						}),
 						colouredButton({
 							width: 290,
-							height: 58,
+							height: 50,
 							colour: Colour.Grey, colourDark: Colour.Black, colourLight: Colour.White,
 							text: "Export Data",
 							onClick: openExportWindow
 						}),
 						colouredButton({
 							width: 290,
-							height: 58,
+							height: 50,
 							colour: Colour.Grey, colourDark: Colour.Black, colourLight: Colour.White,
 							text: "Import Data",
 							onClick: openImportWindow
 						}),
 						colouredButton({
 							width: 290,
-							height: 58,
+							height: 50,
 							colour: Colour.Grey, colourDark: Colour.Black, colourLight: Colour.White,
 							text: "Open Tutorial",
 							onClick: openTutorialWindow
