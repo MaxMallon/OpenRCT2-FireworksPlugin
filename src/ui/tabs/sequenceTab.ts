@@ -21,7 +21,7 @@ import { addSequenceEntryAfterIndex, addSequenceEntryAt, deleteSequenceEntry, Se
 import { createCompactSequenceRows, createExpandedSequenceRows, flattenSequenceEntriesWithParents } from "../SequenceEditor/sequenceEntryRows";
 import { entryEditDelayText, entryEditDraft, entryEditIndexText, entryEditItemLabel, entryEditTimeText, getEntryEditorParkData, hasLastUsedItem, resetEntryEditor as resetEntryDraft, selectEntry, selectLastUsedItem, setEntryEditorFromParkData } from "../SequenceEditor/sequenceEntryEditorModel";
 import { openSequenceEntryOverridesPopup } from "../SequenceEditor/sequenceEntryOverrides";
-import { findIndexByName, nextFreeName } from "../../fireworks/naming";
+import { createNameSearch, findIndexByName, nextFreeName } from "../../fireworks/naming";
 
 /** Group for the sequence tab's "add item" pickers: only one open at a time, opening another switches to it. */
 const SEQUENCE_PICKER_GROUP = "sequence-picker";
@@ -53,9 +53,11 @@ const isPlaying = compute(playingRelTick, tick => tick >= 0);
 let playTickSubscription: { dispose(): void } | undefined;
 const sequencesSearch = store("");
 const filteredSequences = compute(sequencesSearch, definedSequences, () => {
-    const query = sequencesSearch.get().trim().toLowerCase();
+    const query = sequencesSearch.get().trim();
     const all = definedSequences.get();
-    return query ? all.filter(sequence => sequence.name.toLowerCase().indexOf(query) === 0) : all;
+    if (!query) return all;
+    const matches = createNameSearch(query);
+    return all.filter(sequence => matches(sequence.name));
 });
 const textColourNormal = "{PALEGOLD}";
 const textColour2Normal = "{WHITE}";
@@ -424,12 +426,11 @@ function openShellPickerWindow(onSelect: (shell: Shell) => void): void {
     const search = store("");
     const newestFirst = createSortOrderStore();
     const filteredShells = compute(search, newestFirst, (query, reversed) => {
-        const q = query.trim().toLowerCase();
+        const matches = createNameSearch(query);
         const filtered = getShellList().filter(s => {
             const name = s.name;
             if (!name) return false;
-            if (!q) return true;
-            return name.toLowerCase().indexOf(q) === 0;
+            return matches(name);
         });
         return applySortOrder(filtered, reversed);
     });
@@ -444,7 +445,7 @@ function openShellPickerWindow(onSelect: (shell: Shell) => void): void {
         position,
         direction: LayoutDirection.Vertical,
         content: [
-            label({ text: "Search by prefix" }),
+            label({ text: "Search by name" }),
             flexible({
                 direction: LayoutDirection.Horizontal,
                 content: [
@@ -476,12 +477,11 @@ function openGroundEffectPickerWindow(onSelect: (ge: GroundEffect) => void): voi
     const search = store("");
     const newestFirst = createSortOrderStore();
     const filteredEffects = compute(search, newestFirst, (query, reversed) => {
-        const q = query.trim().toLowerCase();
+        const matches = createNameSearch(query);
         const filtered = getGroundEffectList().filter(ge => {
             const name = ge.name;
             if (!name) return false;
-            if (!q) return true;
-            return name.toLowerCase().indexOf(q) === 0;
+            return matches(name);
         });
         return applySortOrder(filtered, reversed);
     });
@@ -496,7 +496,7 @@ function openGroundEffectPickerWindow(onSelect: (ge: GroundEffect) => void): voi
         position,
         direction: LayoutDirection.Vertical,
         content: [
-            label({ text: "Search by prefix" }),
+            label({ text: "Search by name" }),
             flexible({
                 direction: LayoutDirection.Horizontal,
                 content: [
@@ -531,13 +531,12 @@ function openSequencePickerWindow(onSelect: (seqName: string, nextItemAfterEnd: 
     const nextAfterOptions = ["Start of sequence", "End of sequence"];
     const selectedIndex = store<number | undefined>(undefined);
     const filteredSequences = compute(search, newestFirst, (query, reversed) => {
-        const q = query.trim().toLowerCase();
+        const matches = createNameSearch(query);
         const filtered = getSequenceList().filter(s => {
             const name = s.name;
             if (!name) return false;
             if (wouldContainEditedSequence(name)) return false; // avoid circular references
-            if (!q) return true;
-            return name.toLowerCase().indexOf(q) === 0;
+            return matches(name);
         });
         return applySortOrder(filtered, reversed);
     });
@@ -552,7 +551,7 @@ function openSequencePickerWindow(onSelect: (seqName: string, nextItemAfterEnd: 
         position,
         direction: LayoutDirection.Vertical,
         content: [
-            label({ text: "Search by prefix" }),
+            label({ text: "Search by name" }),
             flexible({
                 direction: LayoutDirection.Horizontal,
                 content: [

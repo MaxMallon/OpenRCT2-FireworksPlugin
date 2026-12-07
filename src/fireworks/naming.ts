@@ -1,4 +1,9 @@
-// Names of definitions: the editors' default names, and finding a definition by its name.
+// Names of definitions: the editors' default names, and finding or searching by name.
+
+export function createNameSearch(query: string): (name: string) => boolean {
+	const normalizedQuery = query.trim().toLowerCase();
+	return name => name.toLowerCase().indexOf(normalizedQuery) >= 0;
+}
 
 /** First unused "<prefix> <n>" name, counting up from 1. */
 export function nextFreeName(prefix: string, existingNames: string[]): string {

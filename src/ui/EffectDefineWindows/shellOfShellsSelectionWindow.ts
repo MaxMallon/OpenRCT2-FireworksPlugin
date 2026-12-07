@@ -6,6 +6,7 @@ import { isPopupOpen, openPopupCustom } from "../popupWindows";
 import { EFFECT_SUB_WINDOW_GROUP } from "./effectWindowTemplate";
 import { Load } from "../../fireworks/structures/Load";
 import { colouredButton } from "../ColouredButton";
+import { createNameSearch } from "../../fireworks/naming";
 
 function openLoadSelectionWindow(title: string, loads: Load[], isExcluded: (load: Load) => boolean, onSelect: (load: Load) => void): void
 {
@@ -15,7 +16,7 @@ function openLoadSelectionWindow(title: string, loads: Load[], isExcluded: (load
 	}
 	const search = store("");
 	const filteredLoads = compute(search, query => {
-		const normalizedQuery = query.trim().toLowerCase();
+		const matches = createNameSearch(query);
 		return loads.filter(load => {
 			const loadName = load.name;
 			if (!loadName || isExcluded(load))
@@ -23,12 +24,7 @@ function openLoadSelectionWindow(title: string, loads: Load[], isExcluded: (load
 				return false;
 			}
 
-			if (!normalizedQuery)
-			{
-				return true;
-			}
-
-			return loadName.toLowerCase().indexOf(normalizedQuery) === 0;
+			return matches(loadName);
 		});
 	});
 	let handle: OpenWindow | undefined;
@@ -46,7 +42,7 @@ function openLoadSelectionWindow(title: string, loads: Load[], isExcluded: (load
 		onClose,
 		direction: LayoutDirection.Vertical,
 		content: [
-			label({ text: "Search by prefix" }),
+			label({ text: "Search by name" }),
 			textbox({
 				text: search,
 				onChange: value => search.set(value),

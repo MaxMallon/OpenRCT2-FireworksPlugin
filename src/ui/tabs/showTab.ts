@@ -27,7 +27,7 @@ import { openDebuggerWindow } from "../debuggerWindow";
 import { SerializedShowEditorState } from "../../fireworks/parkStorage";
 import { confirmDiscardChanges } from "../discardChangesWindow";
 import { deepEqual } from "../../fireworks/helpers";
-import { findIndexByName, nextFreeName } from "../../fireworks/naming";
+import { createNameSearch, findIndexByName, nextFreeName } from "../../fireworks/naming";
 import { rideDropdownIndex, rideDropdownItems, rideDropdownSelection } from "../dropdownRows";
 
 // ---- Schedule constants & helpers ----
@@ -439,10 +439,10 @@ function openSequenceSelectionWindow(): void
 {
     const search = store("");
     const filteredSequences = compute(search, query => {
-        const norm = query.trim().toLowerCase();
+        const matches = createNameSearch(query);
         return getSequenceList().filter(seq => {
             const n = seq.name;
-            return n && (!norm || n.toLowerCase().indexOf(norm) === 0);
+            return n && matches(n);
         });
     });
 
@@ -457,7 +457,7 @@ function openSequenceSelectionWindow(): void
         position,
         direction: LayoutDirection.Vertical,
         content: [
-            label({ text: "Search by prefix" }),
+            label({ text: "Search by name" }),
             textbox({
                 text: search,
                 onChange: value => search.set(value),
@@ -492,10 +492,10 @@ function openLaunchSiteSelectionWindow(): void
 {
     const search = store("");
     const filteredSites = compute(search, launchSitesRevision, () => {
-        const norm = search.get().trim().toLowerCase();
+        const matches = createNameSearch(search.get());
         return launchSites.filter(site => {
             const n = site.name;
-            return n && (!norm || n.toLowerCase().indexOf(norm) === 0);
+            return n && matches(n);
         });
     });
 
@@ -510,7 +510,7 @@ function openLaunchSiteSelectionWindow(): void
         position,
         direction: LayoutDirection.Vertical,
         content: [
-            label({ text: "Search by prefix" }),
+            label({ text: "Search by name" }),
             textbox({
                 text: search,
                 onChange: value => search.set(value),

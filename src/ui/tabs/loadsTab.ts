@@ -18,7 +18,7 @@ import { beginPaletteTest } from "../../fireworks/testPaletteMode";
 import { SerializedLoadEditorState } from "../../fireworks/parkStorage";
 import { confirmDiscardChanges } from "../discardChangesWindow";
 import { deepEqual } from "../../fireworks/helpers";
-import { findIndexByName, nextFreeName } from "../../fireworks/naming";
+import { createNameSearch, findIndexByName, nextFreeName } from "../../fireworks/naming";
 
 const DEFAULT_LOAD_EDITOR = {
 	name: "",
@@ -39,10 +39,11 @@ const isEffectDeleteMode = store(DEFAULT_LOAD_EDITOR.isEffectDeleteMode);
 
 const loadsSearch = store("");
 const filteredLoads = compute(loadsSearch, definedLoads, () => {
-	const q = loadsSearch.get().trim().toLowerCase();
+	const q = loadsSearch.get().trim();
 	const all = definedLoads.get();
 	if (!q) return all;
-	return all.filter(l => l.name.toLowerCase().indexOf(q) === 0);
+	const matches = createNameSearch(q);
+	return all.filter(l => matches(l.name));
 });
 
 let addEffectTypeLabels: string[] | undefined;

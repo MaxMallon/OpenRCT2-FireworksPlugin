@@ -22,7 +22,7 @@ import { decodeEffect, SerializedShellEditorState } from "../../fireworks/parkSt
 import { confirmDiscardChanges } from "../discardChangesWindow";
 import { applySortOrder, createSortOrderStore, sortToggleButton } from "../sortToggleButton";
 import { createColourPickerRow } from "../EffectDefineWindows/effectWindowTemplate";
-import { findIndexByName, nextFreeName } from "../../fireworks/naming";
+import { createNameSearch, findIndexByName, nextFreeName } from "../../fireworks/naming";
 import { launchSiteDropdownIndex, launchSiteDropdownItems, launchSiteDropdownSelection } from "../dropdownRows";
 
 const DEFAULT_SHELL_EDITOR = {
@@ -81,10 +81,11 @@ const showAscendEffectsPanel = store(DEFAULT_SHELL_EDITOR.showAscendEffectsPanel
 
 const shellsSearch = store("");
 const filteredShells = compute(shellsSearch, definedShells, () => {
-    const q = shellsSearch.get().trim().toLowerCase();
+    const q = shellsSearch.get().trim();
     const all = definedShells.get();
     if (!q) return all;
-    return all.filter(s => s.name.toLowerCase().indexOf(q) === 0);
+    const matches = createNameSearch(q);
+    return all.filter(s => matches(s.name));
 });
 
 interface ShellSizePreset {
@@ -546,10 +547,10 @@ function openAddAscendEffectWindow(): void {
     const newestFirst = createSortOrderStore();
 
     const filteredLoads = compute(search, newestFirst, (query, reversed) => {
-        const norm = query.trim().toLowerCase();
+        const matches = createNameSearch(query);
         const filtered = getLoadList().filter(load => {
             const n = load.name;
-            return n && (!norm || n.toLowerCase().indexOf(norm) === 0);
+            return n && matches(n);
         });
         return applySortOrder(filtered, reversed);
     });
@@ -565,7 +566,7 @@ function openAddAscendEffectWindow(): void {
         position,
         direction: LayoutDirection.Vertical,
         content: [
-            label({ text: "Search by prefix" }),
+            label({ text: "Search by name" }),
             flexible({
                 direction: LayoutDirection.Horizontal,
                 content: [
@@ -646,18 +647,14 @@ function openShellLoadSelectionWindow(onSelect: (load: Load) => void): void {
     const search = store("");
     const newestFirst = createSortOrderStore();
     const filteredLoads = compute(search, newestFirst, (query, reversed) => {
-        const normalizedQuery = query.trim().toLowerCase();
+        const matches = createNameSearch(query);
         const filtered = getLoadList().filter(load => {
             const name = load.name;
             if (!name) {
                 return false;
             }
 
-            if (!normalizedQuery) {
-                return true;
-            }
-
-            return name.toLowerCase().indexOf(normalizedQuery) === 0;
+            return matches(name);
         });
         return applySortOrder(filtered, reversed);
     });
@@ -673,7 +670,7 @@ function openShellLoadSelectionWindow(onSelect: (load: Load) => void): void {
         position,
         direction: LayoutDirection.Vertical,
         content: [
-            label({ text: "Search by prefix" }),
+            label({ text: "Search by name" }),
             flexible({
                 direction: LayoutDirection.Horizontal,
                 content: [

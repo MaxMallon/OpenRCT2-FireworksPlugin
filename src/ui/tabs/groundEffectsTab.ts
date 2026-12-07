@@ -17,7 +17,7 @@ import { beginPaletteTest } from "../../fireworks/testPaletteMode";
 import { SerializedGroundEffectEditorState } from "../../fireworks/parkStorage";
 import { confirmDiscardChanges } from "../discardChangesWindow";
 import { deepEqual } from "../../fireworks/helpers";
-import { findIndexByName, nextFreeName } from "../../fireworks/naming";
+import { createNameSearch, findIndexByName, nextFreeName } from "../../fireworks/naming";
 import { launchSiteDropdownIndex, launchSiteDropdownItems, launchSiteDropdownSelection } from "../dropdownRows";
 
 const DEFAULT_GROUND_EFFECT_EDITOR = {
@@ -41,10 +41,11 @@ const isEffectDeleteMode = store(DEFAULT_GROUND_EFFECT_EDITOR.isEffectDeleteMode
 
 const groundEffectsSearch = store("");
 const filteredGroundEffects = compute(groundEffectsSearch, definedGroundEffects, () => {
-	const q = groundEffectsSearch.get().trim().toLowerCase();
+	const q = groundEffectsSearch.get().trim();
 	const all = definedGroundEffects.get();
 	if (!q) return all;
-	return all.filter(e => e.name.toLowerCase().indexOf(q) === 0);
+	const matches = createNameSearch(q);
+	return all.filter(e => matches(e.name));
 });
 
 let addEffectTypeLabels: string[] | undefined;

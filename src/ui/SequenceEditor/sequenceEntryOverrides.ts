@@ -7,6 +7,7 @@ import { focusPopup, makePopupGroupSwitchable, openPopupWindow } from "../popupW
 import { colouredButton } from "../ColouredButton";
 import { numberInputSpinner } from "../numberInputSpinner";
 import { overridesHelpPage, paragraphLabels, tutorialParagraphGap, tutorialWindowWidth } from "../tutorialWindow";
+import { createNameSearch } from "../../fireworks/naming";
 
 const SEQUENCE_PICKER_GROUP = "sequence-picker";
 makePopupGroupSwitchable(SEQUENCE_PICKER_GROUP);
@@ -83,8 +84,10 @@ export function openSequenceEntryOverridesPopup(options: SequenceEntryOverridesO
     const openSitePicker = (onSelect: (name: string) => void): void => {
         const search = store("");
         const filtered = compute(search, launchSitesRevision, () => {
-            const query = search.get().trim().toLowerCase();
-            return query ? launchSites.filter(site => site.name.toLowerCase().indexOf(query) === 0) : launchSites;
+            const query = search.get().trim();
+            if (!query) return launchSites;
+            const matches = createNameSearch(query);
+            return launchSites.filter(site => matches(site.name));
         });
         let handle: { close(): void } | undefined;
         const mainPos = getMainWindowPosition();
@@ -93,7 +96,7 @@ export function openSequenceEntryOverridesPopup(options: SequenceEntryOverridesO
             position: mainPos ? { x: mainPos.x + 20, y: mainPos.y + 20 } : "center",
             direction: LayoutDirection.Vertical,
             content: [
-                label({ text: "Search by prefix" }),
+                label({ text: "Search by name" }),
                 textbox({ text: search, onChange: value => search.set(value), width: 220, maxLength: 64 }),
                 listview({
                     items: compute(filtered, sites => sites.map(site => [site.name])),
