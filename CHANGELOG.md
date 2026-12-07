@@ -36,7 +36,7 @@ Comet fans and spray fans are reworked and share one set of settings. A fan used
 - **Multiple launch Sites**: Allow firing a fan from multiple sites without needing to define extra, or real defined sites.
 - **All angles** Aim the fan anywhere anyhow, even allow paralell shots, or shooting inwards.
 - **Fire Order**: No longer just every shot at once, left to right, right to left, inside out, whatever you want. 
-- **Profile**: set the shape of the fan's to
+- **Profile**: set the shape of the fan's top: flat, concave, convex, or diagonal to either side, and how deep that shape goes.
 
 #### Trails
 
