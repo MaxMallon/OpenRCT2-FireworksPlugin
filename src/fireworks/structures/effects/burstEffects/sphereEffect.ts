@@ -54,7 +54,7 @@ export class SphereEffect extends BurstEffect {
 			let angle = (Math.PI / rows) * i;
 			let radius = this.size * Math.sin(angle);
 			let circumferance = radius * Math.PI * 2;
-			let adjustedZRadius = this.size * zScaleOffset * radiusRatio;
+			let adjustedZRadius = this.physicalSize;
 			const baseZ = this.getBaseZ(adjustedZRadius, angle);
 			let stepsAtHeight = Math.ceil(circumferance / distance);
 			switch (this.colours.pattern) {
@@ -82,7 +82,8 @@ export class SphereEffect extends BurstEffect {
 				const zTilted = rawY * Math.sin(tiltRad) + baseZ * Math.cos(tiltRad);
 				let x = rawX * Math.cos(azimuthRad) - yTilted * Math.sin(azimuthRad);
 				let y = rawX * Math.sin(azimuthRad) + yTilted * Math.cos(azimuthRad);
-				let z = zTilted;
+				// stretch the height only after turning, so a tilted burst keeps its shape
+				let z = zTilted * zScaleOffset;
 
 				switch (this.colours.pattern) {
 					case "2-mixed":
@@ -166,7 +167,7 @@ export class SphereEffect extends BurstEffect {
 						let f = 0;
 						c1 = this.colours.getColour("baseColour");
 						const xyThreshold = this.physicalSize * 0.85;
-						const zThreshold = adjustedZRadius * 0.85;
+						const zThreshold = adjustedZRadius * zScaleOffset * 0.85;
 						if (x > xyThreshold) {
 							c2 = this.colours.getColour("colour1");
 							f = 0;

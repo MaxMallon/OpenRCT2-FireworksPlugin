@@ -26,6 +26,7 @@ import { TrailEffect } from "../src/fireworks/structures/effects/EmitterEffects/
 import { BatteryEffect, BatteryProjectile } from "../src/fireworks/structures/effects/sequenceEffects/batteryEffect";
 import { DEFAULT_FAN_SETTINGS, FanLaunchMode } from "../src/fireworks/structures/effects/sequenceEffects/fanEffect";
 import type { ValidationContext, ValidationIssue } from "../src/fireworks/usageChecker";
+import { counterGravity1sec, tilePerSecond, zScaleOffset } from "../src/fireworks/helpers";
 
 const state = vi.hoisted(() => ({
 	sequences: new Map<string, number[]>(),
@@ -486,6 +487,23 @@ describe("one colour of a pair invisible", () => {
 			effect.Make(origin, still);
 			expect(state.light).toHaveBeenCalled();
 			expect(state.light.mock.calls.every(call => call[2] === Colour.BrightRed && call[3] === Colour.Invisible)).toBe(true);
+		}
+	});
+});
+
+describe("a tilted sphere", () => {
+	it("stretches its height only after turning, so it stays as tall and as wide as an upright one", () => {
+		const pair = new LoadColours([], "", false, "one-pair", { colour1: Colour.BrightRed, colour2: Colour.BrightRed });
+		for (const tilt of [0, 90, 45]) {
+			state.light.mockClear();
+			new SphereEffect(20, 2, 0, pair, 30, tilt).Make(origin, still);
+			expect(state.light).toHaveBeenCalled();
+			for (const [, velocity] of state.light.mock.calls) {
+				const x = velocity.x / tilePerSecond;
+				const y = velocity.y / tilePerSecond;
+				const z = (velocity.z - 1.5 * counterGravity1sec) / tilePerSecond / zScaleOffset;
+				expect(Math.hypot(x, y, z)).toBeCloseTo(2);
+			}
 		}
 	});
 });

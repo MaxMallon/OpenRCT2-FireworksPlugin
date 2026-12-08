@@ -44,7 +44,7 @@ export class PalmEffect extends BurstEffect {
 			let angle = (Math.PI / rows) * i;
 			let radius = this.size * Math.sin(angle);
 			let circumferance = radius * Math.PI * 2;
-			let adjustedZRadius = this.size * zScaleOffset * radiusRatio;
+			let adjustedZRadius = this.physicalSize;
 			let baseZ = adjustedZRadius * Math.cos(angle);
 			let stepsAtHeight = Math.ceil(circumferance / distance);
 
@@ -64,7 +64,8 @@ export class PalmEffect extends BurstEffect {
 				const zTilted = rawY * Math.sin(tiltRad) + baseZ * Math.cos(tiltRad);
 				let x = rawX * Math.cos(azimuthRad) - yTilted * Math.sin(azimuthRad);
 				let y = rawX * Math.sin(azimuthRad) + yTilted * Math.cos(azimuthRad);
-				let z = zTilted;
+				// stretch the height only after turning, so a tilted burst keeps its shape
+				let z = zTilted * zScaleOffset;
 				let lineColours = new ShellColours();
 
 				let load: ShellLoad = new ShellLoad("", ShellLoad.explodeAtEnd, undefined, new Load([]));
