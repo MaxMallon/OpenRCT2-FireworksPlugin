@@ -119,6 +119,10 @@ const launchDuckRange = { smallest: 4, biggest: 30 };
 /** Rockets and screamers have no tiers; screamers are loud by nature. */
 const rocketDuckRange = 4;
 const screamerDuckRange = 10;
+/** The chance that a duck startled by a firework quacks, at about one and a half times the normal pitch, give or take. */
+const quackChance = 1 / 40;
+const quackRate = 1.5;
+const quackRateSpread = 0.1;
 /** A fountain from no height to its full height. */
 const fountainDuckRange = { smallest: 3, biggest: 8 };
 
@@ -338,7 +342,7 @@ export class FireworkAudio {
 		}
 	}
 
-	/** Makes the ducks within the range (world units across the map) fly away, unless they do already or their position is frozen. */
+	/** Makes the ducks within the range (world units across the map) fly away, unless they do already or their position is frozen; now and then one quacks. */
 	private scareDucks(position: CoordsXYZ, range: number): void {
 		const tick = date.ticksElapsed;
 		if (tick !== this.ducksTick) {
@@ -352,6 +356,9 @@ export class FireworkAudio {
 			if (dx * dx + dy * dy > range * range) continue;
 			duck.orientation = awayOrientation(position, duck);
 			duck.animation = "flyAway";
+			if (Math.random() < quackChance) {
+				audio.playSound("quack", { x: duck.x, y: duck.y, z: duck.z }, quackRate + quackRateSpread * (2 * Math.random() - 1));
+			}
 		}
 	}
 
