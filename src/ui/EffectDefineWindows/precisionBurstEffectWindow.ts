@@ -96,7 +96,7 @@ function heartItems(): PrecisionBurstItem[] {
 		const x = 16 * Math.sin(angle) ** 3;
 		const y = 13 * Math.cos(angle) - 5 * Math.cos(2 * angle) - 2 * Math.cos(3 * angle) - Math.cos(4 * angle);
 		const aimed = direction(x, y);
-		items.push(comet({ colour: Colour.BrightPink, azimuth: aimed.azimuth, tilt: 90, speed: 0.5 + aimed.distance * 0.42 }));
+		items.push(comet({ colour: Colour.BrightPink, azimuth: aimed.azimuth, tilt: 90, speed: 0.5 + aimed.distance * 0.32 }));
 	}
 	return items;
 }

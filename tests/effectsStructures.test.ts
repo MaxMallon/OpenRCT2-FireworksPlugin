@@ -626,17 +626,20 @@ describe("load size", () => {
 		expect(new Load([new StarEffect(50, 4, 10, colours, 20), ...microBursts(5)]).getSize()).toBeCloseTo(4.0804);
 	});
 
-	it("sizes a flying fish at 3/4, a shell of shells at 0.6 and a precision burst by what it shoots out", () => {
+	it("sizes a flying fish at 3/4, a shell of shells at 0.6 and a precision burst by how fast and how much it shoots out", () => {
 		const colours = new LoadColours();
 		expect(new FlyingFishEffect(50, 4, 10, colours).getSize()).toBeCloseTo(3);
 		expect(new ShellOfShellsEffect(32, 1.8, 10, 30, 10, colours).getSize()).toBeCloseTo(6);
 		const spray = createPrecisionBurstItem("Spray");
 		spray.particleCount = 200;
-		expect(new PrecisionBurstEffect([spray]).getSize()).toBeCloseTo(Math.sqrt(200) / 5.7);
+		// 200 particles at the default speed 8
+		expect(new PrecisionBurstEffect([spray]).getSize()).toBeCloseTo(Math.sqrt(8 * Math.sqrt(200) / 5.7));
 		const comet = createPrecisionBurstItem("Comet");
-		comet.speed = 16;
-		// A big head counts 5, at twice the default speed
-		expect(new PrecisionBurstEffect([comet]).getSize()).toBeCloseTo(Math.sqrt(10) / 5.7);
+		comet.speed = 12;
+		spray.particleCount = 100;
+		spray.speed = 2;
+		// A big head counts 5: 105 particles at an average speed of (100 * 2 + 5 * 12) / 105
+		expect(new PrecisionBurstEffect([spray, comet]).getSize()).toBeCloseTo(Math.sqrt(260 / 105 * Math.sqrt(105) / 5.7));
 		spray.particleCount = 300;
 		spray.speed = 20;
 		expect(new PrecisionBurstEffect(Array.from({ length: 20 }, () => spray)).getSize()).toBe(6);

@@ -38,9 +38,8 @@ const bands = [ZoomBand.Near, ZoomBand.Mid, ZoomBand.Far];
 
 
 // Where each tier above Tiny starts. The presets fall in Small to Huge: the S, M, L and XL load sizes (1.5, 2.5, 4, 5)
-// and the shell heights (55, 75, 95, 115). Biggest starts above the biggest single effect (6), so only a load of several
-// big effects reaches it, ex. a 6 with a 5.
-const sizeTierStarts = [1, 2, 3.25, 4.5, 6.2];
+// and the shell heights (55, 75, 95, 115). Biggest starts at 6, the biggest Size an effect can have, past the XL preset.
+const sizeTierStarts = [1, 2, 3.25, 4.5, 6];
 const stallTierStarts = [45, 65, 85, 105, 125];
 
 /** How much the playback rate changes across a tier: its small end plays this much faster, its big end this much slower. */
@@ -120,6 +119,10 @@ const launchDuckRange = { smallest: 4, biggest: 30 };
 /** Rockets and screamers have no tiers; screamers are loud by nature. */
 const rocketDuckRange = 4;
 const screamerDuckRange = 10;
+/** The chance that a duck startled by a firework quacks, at about 1.4 times the normal pitch, give or take. */
+const quackChance = 1 / 40;
+const quackRate = 1.4;
+const quackRateSpread = 0.1;
 /** A fountain from no height to its full height. */
 const fountainDuckRange = { smallest: 3, biggest: 8 };
 
@@ -339,7 +342,7 @@ export class FireworkAudio {
 		}
 	}
 
-	/** Makes the ducks within the range (world units across the map) fly away, unless they do already or their position is frozen. */
+	/** Makes the ducks within the range (world units across the map) fly away, unless they do already or their position is frozen; now and then one quacks. */
 	private scareDucks(position: CoordsXYZ, range: number): void {
 		const tick = date.ticksElapsed;
 		if (tick !== this.ducksTick) {
@@ -353,6 +356,9 @@ export class FireworkAudio {
 			if (dx * dx + dy * dy > range * range) continue;
 			duck.orientation = awayOrientation(position, duck);
 			duck.animation = "flyAway";
+			if (Math.random() < quackChance) {
+				audio.playSound("quack", { x: duck.x, y: duck.y, z: duck.z }, quackRate + quackRateSpread * (2 * Math.random() - 1));
+			}
 		}
 	}
 

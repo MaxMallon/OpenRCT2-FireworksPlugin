@@ -8,7 +8,7 @@ vi.mock("../src/fireworks/globalSettings", () => ({ getScareDucks: () => state.s
 
 interface Game {
 	/** One entry for every sound played, however many copies of it. */
-	played: { id: number; position: CoordsXYZ; rate: number }[];
+	played: { id: number | string; position: CoordsXYZ; rate: number }[];
 	loudness: { copies: number; volume: number }[];
 	/** How often the Fireworks Sounds plugin was asked for the sounds. */
 	requests: number;
@@ -28,7 +28,7 @@ function output(names: string[], zoom: number | null = 0, random = 0): Game {
 	vi.stubGlobal("map", { getAllEntities: () => { game.duckLookups++; return game.duckList; } });
 	vi.stubGlobal("context", { executeAction: () => { game.requests++; } });
 	vi.stubGlobal("audio", {
-		playSound: (id: number, position: CoordsXYZ, rate: number, volume: number) => {
+		playSound: (id: number | string, position: CoordsXYZ, rate: number, volume: number) => {
 			// The copies of one sound follow each other with the same rate
 			const last = game.played[game.played.length - 1];
 			if (last && last.id === id && last.position === position && last.rate === rate && game.loudness[game.loudness.length - 1].volume === volume) {
@@ -69,8 +69,8 @@ describe("sound tiers", () => {
 		expect(tierOf(burstLevel(4))).toBe(SoundTier.Large);
 		expect(tierOf(burstLevel(5))).toBe(SoundTier.Huge);
 		expect(tierOf(burstLevel(5.5))).toBe(SoundTier.Huge);
-		expect(tierOf(burstLevel(6))).toBe(SoundTier.Huge);
-		expect(tierOf(burstLevel(6.2))).toBe(SoundTier.Biggest);
+		expect(tierOf(burstLevel(5.9))).toBe(SoundTier.Huge);
+		expect(tierOf(burstLevel(6))).toBe(SoundTier.Biggest);
 		expect(tierOf(burstLevel(10))).toBe(SoundTier.Biggest);
 	});
 
@@ -194,7 +194,7 @@ describe("playing", () => {
 
 		// Mid variants: launchSmall1 -> 2, burstHuge1 -> 5.
 		// The launch is in the middle of Small, the burst near the big end of Huge; random 0 takes 0.04 off both.
-		expect(game.played).toEqual([{ id: 2, position: at, rate: 0.96 }, { id: 5, position: at, rate: expect.closeTo(0.92706, 4) }]);
+		expect(game.played).toEqual([{ id: 2, position: at, rate: 0.96 }, { id: 5, position: at, rate: expect.closeTo(0.912, 4) }]);
 	});
 
 	it("plays a crackle sized like a burst, once for all crackles starting in the same tick", () => {
@@ -384,6 +384,20 @@ describe("ducks", () => {
 
 		expect(close.animation).toBe("flyAway");
 		expect(further.animation).toBe("swim");
+	});
+
+	it("now and then quack as they fly away, higher than normal", () => {
+		const game = output([], 0, 0);
+		const near = duck(1100, 1000);
+		game.duckList = [near];
+		prepared().playShellBurst(8, origin);
+		// Random 0: always quacks, at the low end of 1.4 give or take 0.1
+		expect(game.played).toEqual([{ id: "quack", position: { x: 1100, y: 1000, z: near.z }, rate: expect.closeTo(1.3, 10) }]);
+
+		const quiet = output([], 0, 1 / 40);
+		quiet.duckList = [duck(1100, 1000)];
+		prepared().playShellBurst(8, origin);
+		expect(quiet.played).toEqual([]);
 	});
 
 	it("are left alone when the setting is off", () => {
