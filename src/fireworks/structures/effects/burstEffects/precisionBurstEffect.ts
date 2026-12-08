@@ -163,17 +163,22 @@ export class PrecisionBurstEffect extends Effect {
 	}
 
 	/**
-	 * Sized like a sphere with as many particles (S has about 50, XL about 800): the square root of what it shoots out,
-	 * each weighted by its speed against the default 8. A spray counts its particles, a comet 1 or 5 with a big head, a
-	 * load 1 as it bursts with its own sound. At most 6, like the other effects.
+	 * Sized between how fast and how much it shoots out, as a sphere is: a sphere's particles fly at its Size in tiles per
+	 * second, the unit of an item's Speed, and its presets S to XL have about 50 to 800 particles, about the square of
+	 * 5.7 times their Size. So the size is the geometric mean of the average speed of what it shoots out and the square
+	 * root of how much, divided by 5.7. A spray counts its particles, a comet 1 or 5 with a big head, a load 1 as it
+	 * bursts with its own sound. At most 6, like the other effects.
 	 */
 	override getSize(): number | undefined {
 		if (this.items.length === 0) return undefined;
-		const weighted = this.items.reduce((sum, item) => {
-			const count = item.type === "Spray" ? item.particleCount : item.type === "Comet" && item.bigHead ? 5 : 1;
-			return sum + count * item.speed / 8;
-		}, 0);
-		return Math.min(6, Math.sqrt(weighted) / 5.7);
+		let count = 0;
+		let speedSum = 0;
+		for (const item of this.items) {
+			const itemCount = item.type === "Spray" ? item.particleCount : item.type === "Comet" && item.bigHead ? 5 : 1;
+			count += itemCount;
+			speedSum += itemCount * item.speed;
+		}
+		return Math.min(6, Math.sqrt(speedSum / count * Math.sqrt(count) / 5.7));
 	}
 
 	override getDuration(): number {

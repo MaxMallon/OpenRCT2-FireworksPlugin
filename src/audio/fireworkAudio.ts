@@ -38,9 +38,8 @@ const bands = [ZoomBand.Near, ZoomBand.Mid, ZoomBand.Far];
 
 
 // Where each tier above Tiny starts. The presets fall in Small to Huge: the S, M, L and XL load sizes (1.5, 2.5, 4, 5)
-// and the shell heights (55, 75, 95, 115). Biggest starts above the biggest single effect (6), so only a load of several
-// big effects reaches it, ex. a 6 with a 5.
-const sizeTierStarts = [1, 2, 3.25, 4.5, 6.2];
+// and the shell heights (55, 75, 95, 115). Biggest starts at 6, the biggest Size an effect can have, past the XL preset.
+const sizeTierStarts = [1, 2, 3.25, 4.5, 6];
 const stallTierStarts = [45, 65, 85, 105, 125];
 
 /** How much the playback rate changes across a tier: its small end plays this much faster, its big end this much slower. */
