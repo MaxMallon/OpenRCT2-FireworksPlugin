@@ -119,9 +119,9 @@ const launchDuckRange = { smallest: 4, biggest: 30 };
 /** Rockets and screamers have no tiers; screamers are loud by nature. */
 const rocketDuckRange = 4;
 const screamerDuckRange = 10;
-/** The chance that a duck startled by a firework quacks, at about one and a half times the normal pitch, give or take. */
+/** The chance that a duck startled by a firework quacks, at about 1.4 times the normal pitch, give or take. */
 const quackChance = 1 / 40;
-const quackRate = 1.5;
+const quackRate = 1.4;
 const quackRateSpread = 0.1;
 /** A fountain from no height to its full height. */
 const fountainDuckRange = { smallest: 3, biggest: 8 };

@@ -391,8 +391,8 @@ describe("ducks", () => {
 		const near = duck(1100, 1000);
 		game.duckList = [near];
 		prepared().playShellBurst(8, origin);
-		// Random 0: always quacks, at the low end of 1.5 give or take 0.1
-		expect(game.played).toEqual([{ id: "quack", position: { x: 1100, y: 1000, z: near.z }, rate: 1.4 }]);
+		// Random 0: always quacks, at the low end of 1.4 give or take 0.1
+		expect(game.played).toEqual([{ id: "quack", position: { x: 1100, y: 1000, z: near.z }, rate: expect.closeTo(1.3, 10) }]);
 
 		const quiet = output([], 0, 1 / 40);
 		quiet.duckList = [duck(1100, 1000)];
